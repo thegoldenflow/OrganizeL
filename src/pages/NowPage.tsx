@@ -10,10 +10,12 @@ import {
   ChevronDown,
   CircleCheck,
   Clock3,
+  Feather,
   FileText,
   Focus,
   Footprints,
   History,
+  Hourglass,
   LifeBuoy,
   Lightbulb,
   ListChecks,
@@ -21,6 +23,7 @@ import {
   PenLine,
   Scissors,
   Sparkles,
+  Sunrise,
   Target,
   Undo2,
   X,
@@ -30,6 +33,7 @@ import {
   artifactById,
   attentionItems,
   focusTask,
+  inboxItems,
   restRule,
   stageTasks,
   stepsFor,
@@ -38,9 +42,10 @@ import {
   useBackHandler,
   VISIT_GAP_DAYS,
 } from '../state/store'
-import { aiHelp, stuckAdjust } from '../lib/mockAI'
+import { aiHelp, stuckAdjust, THOUGHTS } from '../lib/mockAI'
 import { clockLabel, dueLabel, daysFromToday, greeting, minutesOf, relativeTime } from '../lib/dates'
 import { focusPrimary, reveal, useNow } from '../lib/hooks'
+import { calibrationFor } from '../lib/calibrate'
 import { afterDoneCaption, stageCaption, stepTag } from '../lib/progress'
 import { downloadFile, firstStepOf, planIcs, planLabel, planOptions, planRulesFor, ruleConflict, toLocalInput } from '../lib/plan'
 import { Button, CheckDraw, IconButton, Pill, Spinner, cx } from '../components/ui'
@@ -66,6 +71,7 @@ function useRestBoundary(task?: Task) {
 function NowHome() {
   const { state, go, restDecision, onboarding } = useApp()
   const task = focusTask(state)
+  const [recoveryOff, setRecoveryOff] = useState(false)
   const low = state.energy === 'low'
   const resuming = !!state.resume && state.resume.taskId === task?.id
   const rest = useRestBoundary(task)
@@ -127,6 +133,10 @@ function NowHome() {
       {restPrompt && rest.rule && <RestBanner ruleTitle={rest.rule.title} clock={clockLabel(rest.now)} />}
 
       {state.justCompleted && <CompletedBanner />}
+
+      {task && VISIT_GAP_DAYS >= 3 && !recoveryOff && !resting && !booked && !restPrompt && !low && !state.justCompleted && (
+        <RecoveryCard inbox={inboxItems(state).length} onClose={() => setRecoveryOff(true)} />
+      )}
 
       {task ? (
         resting ? (
@@ -451,6 +461,9 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
   const startedSteps = stepsDone.size > 0 && nextStep !== -1
   const allStepsDone = steps.length > 0 && nextStep === -1
   const displayTitle = adjust?.reason === 'too_big' ? adjust.smallTitle : task.title
+  const reframing = adjust?.reason === 'afraid' || adjust?.reason === 'boring'
+  // 同类事过去实际花了多久：至少 5 件才显示，只给参考，不评价快慢
+  const cal = calibrationFor(state.tasks, task.category, task.id)
   // AI 只在能做出东西的事上出现在主按钮里（写草稿、写消息、做判断）；修车、交电费这类，主按钮就是“开始第一步”
   const help = aiHelp(task)
   const aiPrimary = !!help && artifact?.status !== 'adopted'
@@ -511,8 +524,11 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
               </Pill>
             )}
             {adjust && (
-              <Pill tone="amber" icon={adjust.reason === 'too_big' ? <Scissors size={12} aria-hidden /> : <Lightbulb size={12} aria-hidden />}>
-                {adjust.reason === 'too_big' ? '已缩小' : '有示例'}
+              <Pill
+                tone="amber"
+                icon={adjust.reason === 'too_big' ? <Scissors size={12} aria-hidden /> : reframing ? <Feather size={12} aria-hidden /> : <Lightbulb size={12} aria-hidden />}
+              >
+                {adjust.reason === 'too_big' ? '已缩小' : reframing ? '换个说法' : '有示例'}
               </Pill>
             )}
           </span>
@@ -585,7 +601,7 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
           )
         )}
 
-        {!adjust && !low && (task.criteria || task.estimate) && (
+        {!adjust && !low && (task.criteria || task.estimate || cal) && (
           <div className="mt-5 rounded-xl bg-accent-softer px-4 py-3 text-[14px] leading-relaxed">
             {task.criteria && (
               <p className="flex items-start gap-3">
@@ -600,6 +616,12 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
             {task.estimate && (
               <p className={cx('flex items-center gap-1.5 text-[13px] text-accent-ink-2', task.criteria && 'mt-1 pl-[29px]')}>
                 <Clock3 size={14} aria-hidden /> {task.estimate}
+              </p>
+            )}
+            {cal && (
+              <p className={cx('text-[13px] text-accent-ink-2', (task.criteria || task.estimate) && 'mt-1 pl-[29px]', !(task.criteria || task.estimate) && 'flex items-center gap-1.5')}>
+                {!(task.criteria || task.estimate) && <Clock3 size={14} aria-hidden />}
+                你过去 {cal.count} 件“{task.category}”的事，实际专注用时中位数约 {cal.median} 分钟
               </p>
             )}
           </div>
@@ -632,6 +654,8 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
             <ShrinkPanel task={task} />
           ) : adjust?.reason === 'unknown' ? (
             <ExamplePanel task={task} />
+          ) : reframing ? (
+            <ReframePanel task={task} cal={cal?.median} />
           ) : enough ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <Button
@@ -823,6 +847,10 @@ const STUCK_OPTIONS: { id: StuckReason; label: string; hint: string; icon: React
   { id: 'unknown', label: '不知道怎么做', hint: '给我一个能直接改的开头', icon: <Lightbulb size={18} aria-hidden /> },
   { id: 'too_big', label: '这一步太大', hint: '缩小成几分钟能做完的一步', icon: <Scissors size={18} aria-hidden /> },
   { id: 'distracted', label: '容易分心', hint: '换成只有这件事的简洁视图', icon: <Focus size={18} aria-hidden /> },
+  // 下面三个来自成人 ADHD-CBT 手册的拖延触发因素：不是“行为”卡住，而是想法和身体状态
+  { id: 'afraid', label: '担心做不好', hint: '换个说法，先只做 5 分钟', icon: <Feather size={18} aria-hidden /> },
+  { id: 'boring', label: '无聊、提不起劲', hint: '换个说法，先只做 10 分钟', icon: <Hourglass size={18} aria-hidden /> },
+  { id: 'tired', label: '太累或没睡好', hint: '今天只做最小的一步', icon: <BatteryLow size={18} aria-hidden /> },
 ]
 
 export function useApplyStuck() {
@@ -830,6 +858,13 @@ export function useApplyStuck() {
   return (taskId: string, reason: StuckReason) => {
     const task = taskById(state, taskId)
     if (!task) return
+    if (reason === 'tired') {
+      // 累不是意志力问题：不改这件事，只把今天的要求降到最小一步
+      dispatch({ type: 'set_energy', energy: 'low' })
+      setStuckFor(null)
+      say('那今天只做最小的一步，做完就够了。累的时候先照顾好自己，进度都记着。')
+      return
+    }
     const adjust = stuckAdjust(task, reason)
     dispatch({ type: 'set_adjust', taskId, adjust })
     setStuckFor(null)
@@ -838,6 +873,8 @@ export function useApplyStuck() {
       say('切到简洁视图了，只留当前这件事和下一小步。想回来随时点“退出”。')
     } else if (reason === 'too_big') {
       say(`那先只做一小步：${adjust.reason === 'too_big' ? adjust.smallTitle : ''}。确认几项信息就行，不用改写。`)
+    } else if (reason === 'afraid' || reason === 'boring') {
+      say('先看看脑子里冒出的是哪句话，换个说法，再只开始几分钟。不想选也可以直接开始。')
     } else {
       say('给了一个可以直接改的开头，在首页卡片里。改成你的说法，保存就算推进了一步。')
     }
@@ -1166,6 +1203,136 @@ function ExamplePanel({ task }: { task: Task }) {
         </Button>
       </div>
     </div>
+  )
+}
+
+/* ---------------- 卡住了：换个说法（CBT 想法改写） ---------------- */
+
+/**
+ * 担心做不好 / 无聊时：①选一句最像脑子里的话 ②给一个能马上行动的说法，可以改 ③只承诺开始 5／10 分钟。
+ * 不追问、不打分；不想选可以直接开始。
+ */
+function ReframePanel({ task, cal }: { task: Task; cal?: number }) {
+  const { dispatch, setFocusMode, say } = useApp()
+  const adj = task.adjust?.reason === 'afraid' || task.adjust?.reason === 'boring' ? task.adjust : null
+  const [picked, setPicked] = useState<string | null>(null)
+  const [text, setText] = useState('')
+  if (!adj) return null
+  const thoughts = THOUGHTS[adj.reason]
+  const pick = (id: string) => {
+    const t = thoughts.find((x) => x.id === id)!
+    setPicked(id)
+    // “来得及”这类过度乐观的想法：有真实数据时，用数据说话
+    setText(id === 'plenty' && cal ? `同类事过去实际要 ${cal} 分钟左右，比感觉的久。先做 ${adj.minutes} 分钟，看看这次要多久。` : t.reframe)
+  }
+  const start = () => {
+    const thought = thoughts.find((x) => x.id === picked)
+    dispatch({
+      type: 'log_progress',
+      taskId: task.id,
+      title: `换了个说法，开始 ${adj.minutes} 分钟：${adj.step}`,
+      detail: thought ? `原来的想法：${thought.text} → ${text.trim() || thought.reframe}` : task.title,
+    })
+    setFocusMode(true)
+    say(`只说好开始 ${adj.minutes} 分钟，到了想停就停。`)
+  }
+  return (
+    <div className="animate-rise">
+      <p className="flex items-start gap-2 text-[14px] leading-relaxed text-ink-2">
+        <Feather size={16} aria-hidden className="mt-0.5 shrink-0 text-amber-ink" />
+        {adj.reason === 'afraid' ? '担心做不好的时候，脑子里最像哪一句？' : '提不起劲的时候，脑子里最像哪一句？'}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="脑子里的想法">
+        {thoughts.map((t) => (
+          <button
+            key={t.id}
+            role="radio"
+            aria-checked={picked === t.id}
+            onClick={() => pick(t.id)}
+            className={cx(
+              'rounded-full border px-3 py-1.5 text-[14px] transition-colors touch:py-2.5',
+              picked === t.id ? 'border-accent bg-accent-softer text-accent-ink' : 'border-line bg-surface text-ink-2 hover:border-accent/50',
+            )}
+          >
+            {t.text}
+          </button>
+        ))}
+      </div>
+      {picked && (
+        <>
+          <label htmlFor="reframe-text" className="mt-4 block text-[13px] text-muted">
+            换个说法（可以改成你自己的话）
+          </label>
+          <textarea
+            id="reframe-text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={2}
+            className="mt-1.5 w-full resize-y rounded-xl border border-line-strong bg-surface px-4 py-3 text-[15px] leading-relaxed text-ink outline-none transition-[border-color,box-shadow] focus:border-accent/60 focus:ring-4 focus:ring-accent/10"
+          />
+        </>
+      )}
+      <p className="mt-3 text-[14px] text-ink-2">
+        先只做：<span className="font-medium text-ink">{adj.step}</span>
+      </p>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Button data-primary-action variant="primary" size="lg" className="w-full sm:w-auto" icon={<Focus size={17} aria-hidden />} onClick={start}>
+          开始 {adj.minutes} 分钟，到了可以停
+        </Button>
+        <Button
+          variant="ghost"
+          icon={<Undo2 size={15} aria-hidden />}
+          onClick={() => {
+            dispatch({ type: 'set_adjust', taskId: task.id, adjust: undefined })
+            focusPrimary()
+          }}
+        >
+          换回原来的行动
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/* ---------------- 断档回来：24 小时恢复 ---------------- */
+
+/** 隔了几天再打开：不提隔了多久，只给三件就够的事（成人 ADHD-CBT 手册的“24 小时恢复”） */
+function RecoveryCard({ inbox, onClose }: { inbox: number; onClose: () => void }) {
+  const { go, setFocusMode } = useApp()
+  return (
+    <section aria-labelledby="recovery-title" className="mb-4 animate-rise rounded-2xl border border-line bg-surface p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <h2 id="recovery-title" className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+          <Sunrise size={17} aria-hidden className="text-accent" /> 回来就好，先做这三件就够
+        </h2>
+        <IconButton label="收起" onClick={onClose}>
+          <X size={18} aria-hidden />
+        </IconButton>
+      </div>
+      <ol className="mt-2 space-y-1.5 text-[14px] leading-relaxed text-ink-2">
+        <li>1. {inbox > 0 ? `清一下待整理（${inbox} 件），不用都处理，看一眼就行` : '待整理是空的，这一件可以跳过'}</li>
+        <li>2. 只看下面这一件，别的先不管</li>
+        <li>3. 做一段 15 分钟，到了可以停</li>
+      </ol>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {inbox > 0 && (
+          <Button variant="secondary" size="sm" onClick={() => go('inbox')}>
+            去待整理
+          </Button>
+        )}
+        <Button
+          variant="soft"
+          size="sm"
+          icon={<Focus size={14} aria-hidden />}
+          onClick={() => {
+            onClose()
+            setFocusMode(true)
+          }}
+        >
+          开始 15 分钟
+        </Button>
+      </div>
+    </section>
   )
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, LifeBuoy, LogOut, Timer } from 'lucide-react'
-import { focusTask, useApp, useBackHandler } from '../state/store'
+import { Check, CornerDownLeft, LifeBuoy, LogOut, Timer } from 'lucide-react'
+import { focusTask, uid, useApp, useBackHandler } from '../state/store'
 import { STORAGE_KEY } from '../data/seed'
 import { useDialog, useMedia, useNow } from '../lib/hooks'
 import { Button, KeepPhrases, cx } from './ui'
@@ -42,6 +42,10 @@ export function FocusOverlay() {
   const task = focusTask(state)
   const ref = useRef<HTMLDivElement>(null)
   const doneHere = useRef(0)
+  // 分心延迟：走神时冒出来的念头先记下，放进“待整理”，人留在这里（成人 ADHD-CBT 的 distractibility delay）
+  const captured = useRef(0)
+  const [note, setNote] = useState('')
+  const [justNoted, setJustNoted] = useState<string | null>(null)
   const [finished, setFinished] = useState(false)
   const [showTimer, setShowTimer] = useState(readTimerPref)
   // 每次进入简洁视图都从 0 开始算；在渲染时就重置，避免先闪一下上一次的时长
@@ -57,6 +61,9 @@ export function FocusOverlay() {
   useEffect(() => {
     if (focusMode) {
       doneHere.current = 0
+      captured.current = 0
+      setNote('')
+      setJustNoted(null)
       setFinished(false)
     }
   }, [focusMode])
@@ -87,17 +94,29 @@ export function FocusOverlay() {
     if (!task) return setFocusMode(false)
     // 打开了计时才提专注时长；没打开就不统计给用户看
     const mins = showTimer ? minutesSince(startedAt) : 0
+    const n = captured.current
+    // 成功不是“一次都没走神”，而是走神后回来了：记下一件、回到这里，就算一次
+    const back = n > 0 ? `走神时记下 ${n} 件、回来了 ${n} 次` : ''
     if (doneHere.current > 0) {
       dispatch({
         type: 'log_progress',
         taskId: task.id,
         title: `在简洁视图里完成了 ${doneHere.current} 步`,
-        detail: mins >= 1 ? `${task.title} · 专注 ${mins} 分钟` : task.title,
+        detail: [task.title, mins >= 1 ? `专注 ${mins} 分钟` : '', back].filter(Boolean).join(' · '),
       })
+    } else if (n > 0) {
+      dispatch({ type: 'log_progress', taskId: task.id, title: `专注时把 ${n} 个念头先记下，回到了“${task.title}”`, detail: back })
     }
+    // 实际用时：只在打开计时时记，用来校准同类事的预计时间
+    if (mins >= 1) dispatch({ type: 'add_actual', taskId: task.id, mins })
     dispatch({ type: 'set_adjust', taskId: task.id, adjust: undefined })
     setFocusMode(false)
-    if (doneHere.current > 0) showToast(`推进了 ${doneHere.current} 步${mins >= 1 ? `，专注了 ${mins} 分钟` : ''}，已记到进展`)
+    const parts = [
+      doneHere.current > 0 ? `推进了 ${doneHere.current} 步` : '',
+      mins >= 1 ? `专注了 ${mins} 分钟` : '',
+      n > 0 ? `记下的 ${n} 件已放进待整理` : '',
+    ].filter(Boolean)
+    if (parts.length) showToast(`${parts.join('，')}${doneHere.current > 0 ? '，已记到进展' : ''}`)
     extra?.()
   }
 
@@ -110,6 +129,17 @@ export function FocusOverlay() {
   const done = new Set(task.stepsDone ?? [])
   const idx = steps.findIndex((_, i) => !done.has(i))
   const allDone = idx === -1
+
+  const saveNote = () => {
+    const text = note.trim()
+    if (!text) return
+    dispatch({ type: 'add_item', id: uid('i'), text })
+    captured.current += 1
+    setNote('')
+    setJustNoted(text)
+  }
+
+  const promise = task.adjust && (task.adjust.reason === 'afraid' || task.adjust.reason === 'boring') ? task.adjust.minutes : 0
 
   const stepDone = () => {
     dispatch({ type: 'toggle_step', taskId: task.id, index: idx })
@@ -181,7 +211,44 @@ export function FocusOverlay() {
                 第 {idx + 1} 步，共 {steps.length} 步 · {idx === steps.length - 1 && steps.length > 1 ? '最后一步了' : '现在只做这一步'}
                 <span className="block">{task.title}</span>
               </p>
+              {promise > 0 && (
+                <p className="mt-3 text-[13px] leading-relaxed text-ink-2">这次只说好开始 {promise} 分钟，到了想停就停，停下也算数。</p>
+              )}
             </div>
+          )}
+
+          {!(finished || allDone) && (
+            <form
+              className="mt-8"
+              onSubmit={(e) => {
+                e.preventDefault()
+                saveNote()
+              }}
+            >
+              <label htmlFor="focus-note" className="block text-[13px] text-muted">
+                想起别的事？先记一句，等会儿再管
+              </label>
+              <div className="mt-1.5 flex gap-2">
+                <input
+                  id="focus-note"
+                  value={note}
+                  onChange={(e) => {
+                    setNote(e.target.value)
+                    if (justNoted) setJustNoted(null)
+                  }}
+                  placeholder="比如：回小王消息"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  className="h-10 min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 text-[15px] text-ink outline-none transition-[border-color,box-shadow] focus:border-accent/60 focus:ring-4 focus:ring-accent/10 touch:h-11"
+                />
+                <Button type="submit" variant="secondary" size="md" icon={<CornerDownLeft size={14} aria-hidden />} disabled={!note.trim()}>
+                  记下来
+                </Button>
+              </div>
+              <p className="mt-1.5 min-h-[18px] text-[12px] text-muted" aria-live="polite">
+                {justNoted ? `已放进待整理：${justNoted}。回到这一步就好。` : ''}
+              </p>
+            </form>
           )}
         </div>
 

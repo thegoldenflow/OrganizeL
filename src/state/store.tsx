@@ -120,6 +120,8 @@ export type Action =
   | { type: 'save_example'; taskId: string; text: string }
   | { type: 'toggle_step'; taskId: string; index: number }
   | { type: 'log_progress'; taskId?: string; title: string; detail?: string }
+  /** 简洁视图里实际专注的分钟数（只在打开计时时记），累加到任务上，用来校准预计时间 */
+  | { type: 'add_actual'; taskId: string; mins: number }
   | { type: 'add_item'; id: string; text: string }
   | { type: 'rename_task'; id: string; title: string }
   | { type: 'set_due'; id: string; due?: string }
@@ -340,11 +342,22 @@ function baseReducer(s: AppState, a: Action): AppState {
       // 卡住了也是“现在在做”：之前约的时间作废
       const out = patchTask(s, a.taskId, a.adjust ? { adjust: a.adjust, planAt: undefined, planEventId: undefined, planCal: undefined } : { adjust: undefined })
       if (!a.adjust || a.adjust.reason === 'distracted') return out
+      const adj = a.adjust
       const title =
-        a.adjust.reason === 'too_big'
-          ? `当前行动缩小为：${a.adjust.smallTitle}`
-          : `为“${task.title}”给出第一段示例`
-      return { ...out, events: [...out.events, ev('adjust', title, { taskId: task.id, detail: a.adjust.reason === 'too_big' ? '原因：这一步太大' : '原因：不知道怎么做' })] }
+        adj.reason === 'too_big'
+          ? `当前行动缩小为：${adj.smallTitle}`
+          : adj.reason === 'unknown'
+            ? `为“${task.title}”给出第一段示例`
+            : `换个说法，先开始 ${adj.minutes} 分钟：${adj.step}`
+      const detail =
+        adj.reason === 'too_big'
+          ? '原因：这一步太大'
+          : adj.reason === 'unknown'
+            ? '原因：不知道怎么做'
+            : adj.reason === 'afraid'
+              ? '原因：担心做不好'
+              : '原因：无聊、回报太晚'
+      return { ...out, events: [...out.events, ev('adjust', title, { taskId: task.id, detail })] }
     }
 
     case 'update_check':
@@ -398,6 +411,9 @@ function baseReducer(s: AppState, a: Action): AppState {
 
     case 'log_progress':
       return { ...s, events: [...s.events, ev('progress', a.title, { taskId: a.taskId, detail: a.detail })] }
+
+    case 'add_actual':
+      return a.mins >= 1 ? patchTask(s, a.taskId, (t) => ({ actualMins: (t.actualMins ?? 0) + Math.round(a.mins) })) : s
 
     case 'add_item': {
       const task: Task = {
