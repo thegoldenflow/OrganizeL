@@ -636,7 +636,11 @@ export function organize(text: string, existingDue?: string): OrganizeResult {
 /* ---------------- 卡住了：调整当前行动 ---------------- */
 
 export function stuckAdjust(task: Task, reason: StuckReason): Adjust {
-  if (reason === 'distracted') return { reason: 'distracted' }
+  if (reason === 'distracted' || reason === 'tired') return { reason: 'distracted' }
+  if (reason === 'afraid' || reason === 'boring') {
+    // 换个说法，再只承诺开始几分钟：怕做不好先 5 分钟（门槛越低越好），无聊先 10 分钟（给大脑一点启动时间）
+    return { reason, minutes: reason === 'afraid' ? 5 : 10, step: firstStepOf(task) }
+  }
 
   if (task.aiKind === 'project') {
     if (reason === 'unknown') {
@@ -691,6 +695,37 @@ export function stuckAdjust(task: Task, reason: StuckReason): Adjust {
   }
 }
 
+/** 第一个还没做的步骤；没有步骤时用任务本身 */
+export function firstStepOf(task: Task): string {
+  if (task.adjust?.reason === 'too_big') return task.adjust.smallTitle.replace(/^先(只做：)?/, '')
+  const steps = task.steps ?? []
+  const done = new Set(task.stepsDone ?? [])
+  const step = steps.find((_, k) => !done.has(k))
+  return step ?? task.title
+}
+
+/* ---------------- 卡住了：换个说法（CBT 想法改写） ---------------- */
+
+export type Thought = { id: string; text: string; reframe: string }
+
+/**
+ * 拖延时常见的几种自动想法，和一个更平衡、能马上行动的说法。
+ * 来源：Safren 成人 ADHD CBT 的“想法记录”，以及手册里的“过度乐观想法”（时间还多、等有状态）。
+ * 改写不是“想开点”，而是换成一个能检验、能马上做的说法；用户可以再改成自己的话。
+ */
+export const THOUGHTS: Record<'afraid' | 'boring', Thought[]> = {
+  afraid: [
+    { id: 'perfect', text: '必须一次做好', reframe: '先做一个粗糙的版本，之后还能改。粗糙的初稿也比空白强。' },
+    { id: 'useless', text: '做了也没用，会被拒', reframe: '结果我控制不了，能控制的是先做出来。先做 5 分钟，再看看是不是真的那么糟。' },
+    { id: 'late', text: '已经拖太久，来不及了', reframe: '今天做一点，就比不做多一点。先做 5 分钟，不用一次补回来。' },
+  ],
+  boring: [
+    { id: 'mood', text: '等有状态再做', reframe: '状态往往是开始以后才来的。先做 10 分钟，到点可以停。' },
+    { id: 'just5', text: '先看五分钟别的就回来', reframe: '“五分钟”常常变成一小时。先做这件 10 分钟，再奖励自己看别的。' },
+    { id: 'plenty', text: '时间还多，肯定来得及', reframe: '同类事过去往往比预计更久。先做 10 分钟，看看真实要多久。' },
+  ],
+}
+
 /* ---------------- 助手：关键词意图 ---------------- */
 
 export type Intent =
@@ -725,11 +760,13 @@ export function matchIntent(raw: string): Intent {
     return { kind: 'schedule', when }
   }
   if (/^(继续|接着|下一步|开始|go)/i.test(text) || /接着做|继续做|往下/.test(text)) return { kind: 'continue' }
-  if (/卡住|卡了|做不下去|不会|不知道怎么|太大|太多|太难|分心|走神|专注不了/.test(text)) {
+  if (/卡住|卡了|做不下去|不会|不知道怎么|太大|太多|太难|分心|走神|专注不了|怕做不好|做不好|完美|被拒|好无聊|太无聊|没意思|提不起劲/.test(text)) {
     let reason: StuckReason | undefined
     if (/不知道怎么|不会|没思路/.test(text)) reason = 'unknown'
     else if (/太大|太多|太难|一大堆/.test(text)) reason = 'too_big'
     else if (/分心|走神|专注|刷手机/.test(text)) reason = 'distracted'
+    else if (/怕|做不好|完美|被拒/.test(text)) reason = 'afraid'
+    else if (/无聊|没意思|提不起劲/.test(text)) reason = 'boring'
     return { kind: 'stuck', reason }
   }
   if (/帮我整理|^整理(一下)?$|整理待整理/.test(text)) return { kind: 'organize' }
