@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { AppProvider, useApp } from './state/store'
+import type { Boot } from './lib/sync'
 import { AssistantFab, MobileTabBar, PAGE_TITLE, Sidebar, SkipLink, ToastHost, TopBar } from './components/Layout'
 import { AssistantOverlay, AssistantPanel } from './components/AssistantPanel'
 import { Drawer } from './components/Drawer'
@@ -60,9 +61,9 @@ function Shell() {
   )
 }
 
-export default function App() {
+export default function App({ boot }: { boot: Boot }) {
   return (
-    <AppProvider>
+    <AppProvider boot={boot}>
       <Shell />
     </AppProvider>
   )
