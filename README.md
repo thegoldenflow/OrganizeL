@@ -6,16 +6,18 @@ AI 帮你整理杂事、排优先级、规划路径，并直接代办能代办�
 
 ## 启动
 
-需要 Node 22.18 以上（后端的 `.ts` 文件直接用 Node 运行）和 PostgreSQL。
-
-1. 启动 PostgreSQL 服务（Windows：服务里的 `postgresql-x64-17`，或管理员 PowerShell 里 `Start-Service postgresql-x64-17`）。
-2. 把 `.env.example` 复制成 `.env`，在 `DATABASE_URL` 里填上 postgres 用户的密码。库（默认 `nextstep`）不存在的话，后端第一次启动时会自动建库建表。
-3. 安装并启动：
+需要 Node 22.18 以上（后端的 `.ts` 文件直接用 Node 运行），以及 Docker Desktop（用来跑 PostgreSQL）。
 
 ```bash
 npm install
+cp .env.example .env     # Windows PowerShell：Copy-Item .env.example .env
+npm run db:start         # 启动 Docker 里的 PostgreSQL 17（第一次会下载镜像），端口 5440
 npm run dev
 ```
+
+`npm run db:stop` 停止数据库。数据存在 Docker 卷 `nextstep-pgdata` 里，停掉、删掉容器都不会丢。
+
+不用 Docker、改用本机直接安装的 PostgreSQL 也行：把 `.env` 里的 `DATABASE_URL` 换成它的用户、密码和端口。库（默认 `nextstep`）不存在的话，后端第一次启动时会自动建库建表。
 
 `npm run dev` 同时启动后端（`[api]`，8787 端口）和前端（`[web]`，5173 端口）。打开 http://localhost:5173 。端口被占用时 Vite 会自动换一个，终端里会显示实际地址。前端请求 `/api/...` 时由 Vite 转给后端。
 
@@ -48,7 +50,7 @@ npm run dev
 用 psql 看数据：
 
 ```bash
-psql -U postgres -d nextstep -c "select id, title, bucket, status from tasks order by position"
+docker exec -it nextstep-db psql -U postgres -d nextstep -c "select id, title, bucket, status from tasks order by position"
 ```
 
 ## 三条演示路径

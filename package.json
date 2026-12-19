@@ -12,6 +12,8 @@
     "dev:api": "node --watch --env-file-if-exists=.env server/index.ts",
     "build": "tsc --noEmit && tsc -p server --noEmit && vite build",
     "start": "node --env-file-if-exists=.env server/index.ts",
+    "db:start": "docker compose up -d --wait",
+    "db:stop": "docker compose stop",
     "preview": "vite preview --port 5173"
   },
   "dependencies": {

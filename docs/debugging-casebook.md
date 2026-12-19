@@ -92,3 +92,52 @@ pg-pool 收到错误后会自己把那条坏连接从池子里移掉，下一次
 - **测失败路径，要真的让依赖挂掉。** 只停后端测不出这个问题；停数据库，问题才出现。
 - **验证要排除“修复动作本身”的影响。** 这次改文件会触发自动重启，第一次看到的“恢复正常”其实是重启的效果。必须在修好的进程上再复现一次原来的场景，才能算证明。
 - **“前端在重试”和“后端活着”是两件事。** 前端提示和重试都正常，不代表后端没事。直接请求健康检查接口、看后端日志，比盯着页面提示更快找到问题。
+
+---
+
+## 案例 2：`npm run db:start` 报端口已被占用，可端口检查明明是空的
+
+- 日期：2026-12-19
+- 分支：`feat/postgres`（加入 Docker 数据库配置的那个提交）
+- 相关代码：`compose.yaml`、`.env.example`
+
+### 现象
+
+第一次 `npm run db:start`（`docker compose up -d --wait`），容器建好了，启动时失败：
+
+```
+Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint nextstep-db (...): Bind for 127.0.0.1:5433 failed: port is already allocated
+```
+
+奇怪的是，启动前刚查过 5433：`Get-NetTCPConnection -LocalPort 5433 -State Listen` 返回 0 条，没人在用。
+
+### 怎么查的
+
+1. **猜测：本机直接安装的 PostgreSQL 占着。** 不对：它的服务是 Disabled，而且端口是 5432。
+2. **注意报错的来源：`Error response from daemon` 和 `port is already allocated`。** 这是 Docker 自己记的端口分配，不是操作系统层面的“端口被占用”（那种报错一般是 `bind: address already in use`）。所以先查别的容器：
+
+   ```
+   docker ps -a --format '{{.Names}} | {{.Image}} | {{.Status}} | {{.Ports}}'
+   ```
+
+   找到 `imaging-ops-copilot-postgres-1 | postgres:16-alpine | Up 39 seconds (healthy) | 127.0.0.1:5433->5432/tcp`。
+
+3. **为什么之前的检查是空的？** 注意 `Up 39 seconds`：这个容器是刚刚才启动的。查端口的时候 Docker Desktop 还没运行，是我为了这次启动才把它打开的；它一启动，就把别的项目设了自动重启的容器一起拉了起来，5433 才被占上。再查主机端口，`127.0.0.1:5433` 已经在 Listen 了。
+
+### 根因
+
+另一个项目的 Postgres 容器发布在 `127.0.0.1:5433`，Docker Desktop 启动时自动把它拉起来了。之前的端口检查发生在 Docker Desktop 启动之前，看到的不是之后的状态。
+
+### 怎么修
+
+不动别的项目的容器，NextStep 换一个端口：`compose.yaml` 改成 `127.0.0.1:5440:5432`，`.env.example`（和本机的 `.env`）的 `DATABASE_URL` 改成 `localhost:5440`。换之前确认过：`docker ps -a` 的发布端口里没有 5440，主机上也没有进程监听 5440。
+
+### 怎么证明
+
+`npm run db:start` 输出 `Container nextstep-db Healthy`，`docker ps` 显示 `127.0.0.1:5440->5432/tcp`。`npm run dev` 的后端日志是 `[db] 已连接 localhost:5440/nextstep，表已就绪`，页面侧栏显示“数据存在 PostgreSQL”。
+
+### 经验
+
+- **`port is already allocated` 先查 `docker ps -a`。** 这是 Docker 的报错，占端口的多半是另一个容器（包括已停止、设了自动重启的）。
+- **检查环境要在“它最终会处于的状态”下做。** 启动 Docker Desktop 本身就会改变端口占用；该在引擎起来之后再查端口。
+- **开发用的端口别选常见值的邻居。** 5433、5434 是大家给第二个 Postgres 的常用端口，最容易撞。
