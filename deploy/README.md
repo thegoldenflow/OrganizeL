@@ -12,7 +12,7 @@
 - 两个容器：`nextstep_app`（Node，只绑 `127.0.0.1:8787`，页面和 API 同一个进程）、`nextstep_db`（`postgres:17-alpine`，不对外开端口）。内存上限 256 MiB / 384 MiB，不允许用 swap。
 - 数据在 Docker 卷 `nextstep_pgdata`。`docker compose down` 不会删它，`down -v` 会：不要用。
 - 域名：Cloudflare 上 `nextstep` 一条 A 记录指向服务器；Caddy 的站点块在 `/etc/caddy/Caddyfile` 末尾（`basicauth` + `reverse_proxy 127.0.0.1:8787`）。服务器上的 Caddy 是 2.6.2，指令叫 `basicauth`，不是新版的 `basic_auth`。
-- v0.1.x 的应用本身没有登录，**全靠 Caddy 的基本认证挡着**。v0.2.0 起应用有了账号（用户名密码，凭邀请码注册，另有免密的演示账号），Caddy 的共用密码暂时保留作为外层。要去掉 Caddy 认证之前想清楚：演示账号谁都能进、能改；其他账号靠密码和登录失败次数限制挡着。
+- v0.1.x 的应用本身没有登录，**全靠 Caddy 的基本认证挡着**。v0.2.0 起应用有了账号（用户名密码，凭邀请码注册，另有公开的演示账号：用户名和密码都是 `guest`，登录页也能免密进入），Caddy 的共用密码暂时保留作为外层。要去掉 Caddy 认证之前想清楚：演示账号谁都能进、能改；其他账号靠密码和登录失败次数限制挡着。
 
 ## 发新版本
 
@@ -107,7 +107,7 @@ docker exec -it nextstep_app node server/admin.ts set-password 用户名  # 设�
 docker exec nextstep_app node server/admin.ts rename 旧用户名 新用户名
 ```
 
-邀请码发给对方，对方在登录页点“注册一个账号”填进去。演示账号（`demo`）没有密码，不能改名，也不用管。
+邀请码发给对方，对方在登录页点“注册一个账号”填进去。演示账号是 `guest`，密码固定是 `guest`（公开的），不能改密码也不能改名，不用管。v0.2.0 时它叫 `demo`，v0.2.1 启动时会自动改名。
 
 ## 改 Caddy 的共用密码
 

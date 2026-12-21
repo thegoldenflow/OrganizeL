@@ -17,8 +17,14 @@ export interface User {
   isDemo: boolean
 }
 
-/** 演示账号的用户名：启动时自动建，没有密码，登录页点“看看演示”进入 */
-export const DEMO_USERNAME = 'demo'
+/**
+ * 演示账号：启动时自动建。用户名和密码都是 guest，是公开的（登录页上写着）；
+ * 登录页点“看看演示”也能免密进入。只有它有演示数据，大家共用一份。
+ */
+export const DEMO_USERNAME = 'guest'
+export const DEMO_PASSWORD = 'guest'
+/** v0.2.0 时演示账号叫 demo（启动时会改名为 guest）。这两个名字都不让别人注册，免得被当成演示账号 */
+const RESERVED = [DEMO_USERNAME, 'demo']
 
 /** 登录状态保持多久。每天第一次用到时顺延，常用的话不会掉线 */
 export const SESSION_DAYS = 30
@@ -29,7 +35,7 @@ export function usernameProblem(name: unknown): string | null {
   if (n.length < 2 || n.length > 32) return '用户名要 2 到 32 个字'
   // 字母（含中文）、数字、下划线、点、短横线
   if (!/^[\p{L}\p{N}_.-]+$/u.test(n)) return '用户名只能用字母、汉字、数字和 _ . -'
-  if (n.toLowerCase() === DEMO_USERNAME) return '这个用户名留给演示账号了，换一个吧'
+  if (RESERVED.includes(n.toLowerCase())) return '这个用户名留给演示账号了，换一个吧'
   return null
 }
 
@@ -99,6 +105,13 @@ export async function demoUser(): Promise<User> {
 /** 建演示账号（已经有了就不动；不用 on conflict，免得每次启动都白白用掉一个 id） */
 export async function ensureDemoUser(db: PoolClient) {
   await db.query(`insert into users (username, is_demo) select $1, true where not exists (select 1 from users where is_demo)`, [DEMO_USERNAME])
+  // v0.2.0 的演示账号叫 demo：改名为 guest（万一已经有普通账号叫 guest，就不动，免得撞名启动失败）
+  await db.query(
+    `update users set username = $1
+      where is_demo and username <> $1
+        and not exists (select 1 from users where lower(username) = lower($1) and not is_demo)`,
+    [DEMO_USERNAME],
+  )
 }
 
 export async function touchLogin(userId: number) {

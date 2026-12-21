@@ -117,7 +117,7 @@ async function setPassword(args: string[]) {
   const { rows } = await pool.query('select id, username, is_demo from users where lower(username) = lower($1)', [name])
   const u = rows[0]
   if (!u) throw new Error(`没有账号 ${name}`)
-  if (u.is_demo) throw new Error('演示账号不用密码，从登录页的“看看演示”进入')
+  if (u.is_demo) throw new Error('演示账号的密码固定是 guest（公开的），不能改')
   const pw = await readPassword(`给 ${u.username} 设新密码：`)
   const problem = passwordProblem(pw)
   if (problem) throw new Error(problem)

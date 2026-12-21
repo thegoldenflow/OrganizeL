@@ -1,5 +1,6 @@
 import { Router, type NextFunction, type Request, type Response } from 'express'
 import {
+  DEMO_PASSWORD,
   createSession,
   deleteSession,
   demoUser,
@@ -19,7 +20,7 @@ import {
  *   GET  /me        现在登录的是谁：{ user }，没登录时 user 是 null
  *   POST /login     { username, password }
  *   POST /register  { username, password, invite }：凭邀请码注册，注册完直接登录
- *   POST /demo      免密进入演示账号
+ *   POST /demo      免密进入演示账号（也可以走 /login：用户名 guest、密码 guest）
  *   POST /logout
  *
  * 登录状态放在 cookie 里（HttpOnly：页面脚本读不到；SameSite=Lax：别的网站发来的请求不带它）。
@@ -135,6 +136,16 @@ auth.post('/login', async (req, res) => {
     res.status(400).json({ error: '请填写用户名和密码' })
     return
   }
+  const found = await findUser(username)
+  // 演示账号的密码是公开的（guest），不存在“猜密码”，所以不计失败次数，也不会被别人试错连累到登不进去
+  if (found?.isDemo) {
+    if (password !== DEMO_PASSWORD) {
+      res.status(401).json({ error: `演示账号的密码是 ${DEMO_PASSWORD}` })
+      return
+    }
+    await signIn(req, res, { id: found.id, username: found.username, isDemo: true })
+    return
+  }
   const keys: [string, number][] = [
     [`u:${username.trim().toLowerCase()}`, LIMITS.user],
     [`ip:${ipOf(req)}`, LIMITS.ip],
@@ -143,9 +154,7 @@ auth.post('/login', async (req, res) => {
     res.status(429).json({ error: TOO_MANY })
     return
   }
-  const found = await findUser(username)
-  // 演示账号没有密码，不能走这里登录
-  const ok = await verifyPassword(password, found && !found.isDemo ? found.passwordHash : null)
+  const ok = await verifyPassword(password, found?.passwordHash)
   if (!found || !ok) {
     fail(keys.map(([k]) => k))
     res.status(401).json({ error: '用户名或密码不对' })
