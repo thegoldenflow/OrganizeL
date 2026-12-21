@@ -15,8 +15,9 @@ import type {
   Task,
   TimelineEvent,
 } from '../data/types'
-import { buildScenario, STORAGE_KEY } from '../data/seed'
-import { createSync, type Boot, type Storage } from '../lib/sync'
+import { buildScenario } from '../data/seed'
+import { createSync, dropLocalCopy, type Boot, type Storage } from '../lib/sync'
+import { currentUser, logout, storageKey, type User } from '../lib/account'
 import { aiHelp, breakdownFor, draftFor, organize, type OrganizeResult, type PlanTemplate } from '../lib/mockAI'
 import { daysFromToday, fromIso, parseDue, restTimeFromText, todayKey } from '../lib/dates'
 import { firstStepOf, planAbsolute, planLabel } from '../lib/plan'
@@ -44,15 +45,20 @@ function writeLS(key: string, value: string | null) {
   }
 }
 
-/** 距离上次打开过了几天（模块加载时只算一次；开发模式下组件会重复渲染，放在这里不会算错） */
-export const VISIT_GAP_DAYS = (() => {
-  const key = `${STORAGE_KEY}-last-visit`
+/**
+ * 距离这个账号上次打开过了几天。第一次用到时算一次并记下（登录之后才知道是哪个账号，所以不能在模块加载时算）；
+ * 之后一直返回同一个数，开发模式下组件重复渲染也不会算错
+ */
+let visitGap: number | null = null
+export function visitGapDays() {
+  if (visitGap !== null) return visitGap
+  const key = storageKey('last-visit')
   const prev = readLS(key)
   const today = todayKey()
   writeLS(key, today)
-  if (!prev) return 0
-  return Math.max(0, Math.round((fromIso(today).getTime() - fromIso(prev).getTime()) / 86400000))
-})()
+  visitGap = prev ? Math.max(0, Math.round((fromIso(today).getTime() - fromIso(prev).getTime()) / 86400000)) : 0
+  return visitGap
+}
 
 /** 分组名称：全应用只用这一套叫法 */
 export const BUCKET_LABEL: Record<Bucket, string> = {
@@ -689,7 +695,8 @@ function baseReducer(s: AppState, a: Action): AppState {
         justCompleted: null,
         events: [
           ...s.events,
-          ev('adjust', `按新方向重新规划：${a.title}`, {
+          // 新账号第一次写方向时，进展里记“定下近期方向”，而不是“重新规划”
+          ev('adjust', s.direction.title.trim() ? `按新方向重新规划：${a.title}` : `定下近期方向：${a.title}`, {
             detail: `${stages.length} 个阶段${pending.size ? `；原来没做完的 ${pending.size} 件放到了稍后考虑` : ''}`,
           }),
         ],
@@ -815,6 +822,10 @@ interface AppContextValue {
   registerBack: (fn: () => void) => () => void
   /** 数据存在哪：db 是 PostgreSQL；local 是这次没连上数据库，只存在本机 */
   storage: Storage
+  /** 现在登录的账号 */
+  user: User
+  /** 先把没存的改动存进去，再退出登录，回到登录页 */
+  signOut: () => Promise<void>
 }
 
 const Ctx = createContext<AppContextValue | null>(null)
@@ -824,14 +835,15 @@ const pageFromHash = (): Page => {
   return (['now', 'plan', 'inbox', 'progress', 'all'] as Page[]).includes(h as Page) ? (h as Page) : 'now'
 }
 
-const VIEW_KEY = `${STORAGE_KEY}-view`
-const ONBOARD_KEY = `${STORAGE_KEY}-onboarded`
+// 本机存储的键都带账号（lib/account.ts）：登录之后才知道，所以写成函数，用到时再取
+const viewKey = () => storageKey('view')
+const onboardKey = () => storageKey('onboarded')
 let reloadCleaned = false
 /** “今天到这里”的有效期：到第二天早上 5 点为止 */
 const restKey = () => {
   const d = new Date()
   if (d.getHours() < 5) d.setDate(d.getDate() - 1)
-  return `${STORAGE_KEY}-rest-${todayKey(d)}`
+  return storageKey(`rest-${todayKey(d)}`)
 }
 
 export function AppProvider({ boot, children }: { boot: Boot; children: ReactNode }) {
@@ -842,17 +854,17 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
   const [assistantOpen, setAssistantOpenRaw] = useState<boolean>(() => {
     // 窄屏上助手是浮层，进入时默认收起
     if (window.innerWidth < 1280) return false
-    const v = readLS(`${STORAGE_KEY}-assistant`)
+    const v = readLS(storageKey('assistant'))
     if (v !== null) return v === '1'
     return window.innerWidth >= 1360
   })
   const [processing, setProcessing] = useState<{ taskId: string; step: number } | null>(null)
   const [organizingAll, setOrganizingAll] = useState(false)
-  const [nowView, setNowViewRaw] = useState<'home' | 'self'>(() => (readLS(VIEW_KEY) === 'self' ? 'self' : 'home'))
+  const [nowView, setNowViewRaw] = useState<'home' | 'self'>(() => (readLS(viewKey()) === 'self' ? 'self' : 'home'))
   const [focusMode, setFocusMode] = useState(false)
   const [stuckFor, setStuckForRaw] = useState<string | null>(null)
   const [planFor, setPlanFor] = useState<string | null>(null)
-  const [onboarding, setOnboardingRaw] = useState<false | 'first'>(() => (readLS(ONBOARD_KEY) === '1' ? false : 'first'))
+  const [onboarding, setOnboardingRaw] = useState<false | 'first'>(() => (readLS(onboardKey()) === '1' ? false : 'first'))
   const [toast, setToast] = useState<Toast | null>(null)
   const [restDecision, setRestDecision] = useState<RestDecision>(() => readLS(restKey()) as RestDecision)
   const timers = useRef<number[]>([])
@@ -886,7 +898,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     (v: 'home' | 'self') => {
       if (v === 'self') startNow(stateRef.current.focusTaskId)
       setNowViewRaw(v)
-      writeLS(VIEW_KEY, v === 'self' ? 'self' : null)
+      writeLS(viewKey(), v === 'self' ? 'self' : null)
     },
     [startNow],
   )
@@ -904,7 +916,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
 
   const setOnboarding = useCallback((v: false | 'first') => {
     setOnboardingRaw(v)
-    writeLS(ONBOARD_KEY, v ? null : '1')
+    writeLS(onboardKey(), v ? null : '1')
   }, [])
 
   /* -------- 浏览器返回键：先关掉浮层，再在页面之间后退 -------- */
@@ -981,13 +993,13 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
       history.pushState(null, '', `#${p}`)
     }
     setNowViewRaw('home')
-    writeLS(VIEW_KEY, null)
+    writeLS(viewKey(), null)
     window.scrollTo({ top: 0 })
   }, [])
 
   const setAssistantOpen = useCallback((v: boolean) => {
     setAssistantOpenRaw(v)
-    writeLS(`${STORAGE_KEY}-assistant`, v ? '1' : '0')
+    writeLS(storageKey('assistant'), v ? '1' : '0')
   }, [])
 
   const say = useCallback((text: string, action?: ChatAction) => {
@@ -1012,6 +1024,11 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     },
     onFail: () => showToast('暂时没存进数据库，改动先留在本机，会自动重试'),
     onRecover: () => showToast('数据库连上了，改动都已存好'),
+    onAuthLost: () => {
+      // 改动已经在本机副本里记着“没存进去”，重新登录同一个账号后会补存
+      showToast('登录已过期，请重新登录。刚才的改动留在本机，登录后会补存')
+      window.setTimeout(() => location.reload(), 2500)
+    },
   })
 
   useEffect(() => {
@@ -1222,7 +1239,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
 
   const resetDemo = useCallback(() => {
     clearTransient()
-    writeLS(STORAGE_KEY, null)
+    writeLS(storageKey(), null)
     // 恢复成第一次打开的样子，引导也回来
     setOnboarding('first')
     rawDispatch({ type: 'load', state: buildScenario('normal') })
@@ -1243,6 +1260,15 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     // driver.js 只有开始导览时才需要：按需加载，不占首屏的包
     void import('../lib/tour').then((m) => m.runTour(go))
   }, [setStuckFor, setNowView, wide, setAssistantOpen, setOnboarding, go])
+
+  const user = currentUser()
+  const signOut = useCallback(async () => {
+    await syncRef.current!.flushNow()
+    dropLocalCopy()
+    await logout()
+    // 整页重新加载：内存里这个账号的状态全部丢掉，回到登录页
+    location.replace(location.pathname)
+  }, [])
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -1289,8 +1315,10 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
       decideRest,
       registerBack,
       storage: boot.storage,
+      user,
+      signOut,
     }),
-    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, onboarding, setOnboarding, startTour, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage],
+    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, onboarding, setOnboarding, startTour, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage, user, signOut],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

@@ -25,6 +25,7 @@ import { Button, CategoryTag, Pill, SectionHeader, cx, menuItem, menuPanel } fro
 import { useMenu } from '../lib/hooks'
 import { routeCaption } from '../lib/progress'
 import { directionKind, planDirection, type PlanTemplate } from '../lib/mockAI'
+import { hasDirection } from '../data/seed'
 
 export function PlanPage() {
   const { go } = useApp()
@@ -61,7 +62,9 @@ export function PlanPage() {
 
 function DirectionCard() {
   const { state, dispatch, showToast, say } = useApp()
-  const [editing, setEditing] = useState(false)
+  // 还没写方向（新账号）：直接打开输入框
+  const empty = !hasDirection(state)
+  const [editing, setEditing] = useState(empty)
   const [value, setValue] = useState(state.direction.title)
   // 换了方向时，系统拟一条新路线让用户确认（系统提议，用户决定）
   const [proposal, setProposal] = useState<{ title: string; plan: PlanTemplate; changed: boolean } | null>(null)
@@ -81,8 +84,10 @@ function DirectionCard() {
     const v = value.trim()
     setEditing(false)
     if (!v || v === state.direction.title) return setValue(state.direction.title)
-    // 只是改改措辞（还是同一类方向），不打扰；换了一类方向，才主动提议重新规划
-    const changedKind = directionKind(v) !== directionKind(state.direction.title)
+    // 第一次写方向：先给路线看，确认了再连方向一起定下来（只写方向不排路线，首页就没有事可做）
+    if (empty) return propose(v, true)
+    // 只是改改措辞（还是同一类方向），不打扰；换了一类方向，或者原来还没有方向，才主动提议规划
+    const changedKind = empty || directionKind(v) !== directionKind(state.direction.title)
     dispatch({ type: 'set_direction', title: v })
     if (changedKind) propose(v, true)
     else showToast('近期方向已更新，首页同步显示')
@@ -90,7 +95,7 @@ function DirectionCard() {
 
   const pending = state.tasks.filter((t) => t.bucket === 'plan' && t.status !== 'done').length
   // 现在的阶段是按哪类方向排的（示例数据是求职）；和方向对不上时，才给“重新规划阶段”的入口
-  const mismatch = directionKind(state.direction.title) !== (state.planKind ?? 'job')
+  const mismatch = !empty && directionKind(state.direction.title) !== (state.planKind ?? 'job')
 
   const apply = () => {
     if (!proposal) return
@@ -99,13 +104,15 @@ function DirectionCard() {
     const booked = state.tasks.find((t) => t.bucket === 'plan' && t.status !== 'done' && t.planAt && new Date(t.planAt).getTime() > Date.now())
     dispatch({ type: 'replan', title: proposal.title, plan: proposal.plan })
     setProposal(null)
-    showToast('已按新方向重新规划', () => {
+    showToast(empty ? '近期方向定好了，首页从第一件开始' : '已按新方向重新规划', () => {
       dispatch({ type: 'load', state: snap })
-      showToast('已撤销，回到原来的阶段')
+      showToast(empty ? '已撤销' : '已撤销，回到原来的阶段')
     })
     const first = proposal.plan.stages[0]
     say(
-      `按“${proposal.title}”重新规划了 ${proposal.plan.stages.length} 个阶段。现在从“${first.title}”开始，第一件是：${first.tasks[0].title}。` +
+      (empty
+        ? `定好了近期方向：“${proposal.title}”。路线分 ${proposal.plan.stages.length} 个阶段，现在从“${first.title}”开始，第一件是：${first.tasks[0].title}。`
+        : `按“${proposal.title}”重新规划了 ${proposal.plan.stages.length} 个阶段。现在从“${first.title}”开始，第一件是：${first.tasks[0].title}。`) +
         (booked ? `原来给“${booked.title}”约的时间取消了${booked.planCal ? '，日历里那条提醒需要你自己删掉' : ''}。` : ''),
     )
     focusById('direction-title')
@@ -142,17 +149,23 @@ function DirectionCard() {
               </Button>
             </form>
           ) : (
-            <p id="direction-title" tabIndex={-1} className="text-[19px] font-semibold leading-snug tracking-tight outline-none">
-              {state.direction.title}
+            <p id="direction-title" tabIndex={-1} className={cx('text-[19px] font-semibold leading-snug tracking-tight outline-none', empty && 'text-muted')}>
+              {empty ? (proposal?.title ?? '还没写近期方向') : state.direction.title}
             </p>
           )}
-          <p className="mt-1 text-[13px] text-muted">近期方向 · {state.direction.horizon}</p>
+          <p className="mt-1 text-[13px] text-muted">
+            {!empty
+              ? `近期方向 · ${state.direction.horizon}`
+              : proposal
+                ? '确认下面的路线后定下来'
+                : '写下接下来几周最想推进的事，系统会拟一条路线给你确认'}
+          </p>
           <RouteProgress />
         </div>
         {!editing && (
           <div className="flex items-center gap-1 self-start sm:flex-col sm:items-end sm:self-center">
-            <Button variant="ghost" size="sm" icon={<Pencil size={14} />} onClick={() => setEditing(true)}>
-              编辑
+            <Button variant={empty ? 'soft' : 'ghost'} size="sm" icon={<Pencil size={14} />} onClick={() => setEditing(true)}>
+              {empty ? '写下方向' : '编辑'}
             </Button>
             {!proposal && mismatch && (
               <button onClick={() => propose(state.direction.title, false)} className="hit rounded-md px-2 py-1 text-[12px] text-muted hover:text-ink">
@@ -166,47 +179,56 @@ function DirectionCard() {
       {proposal && (
         <section aria-labelledby="replan-title" className="card mt-3 animate-rise border-accent/30 p-5 sm:p-6">
           <h2 id="replan-title" tabIndex={-1} className="text-[16px] font-semibold leading-snug text-ink outline-none">
-            {proposal.changed ? '方向变了，要按新方向重新规划阶段吗？' : '按现在的方向重新规划阶段？'}
+            {empty ? '按这个方向拟了一条路线，从这里开始吗？' : proposal.changed ? '方向变了，要按新方向重新规划阶段吗？' : '按现在的方向重新规划阶段？'}
           </h2>
           <p className="mt-1 text-[13px] leading-relaxed text-muted">
             系统按“{proposal.title}”拟了一条路线（{proposal.plan.horizon}），你看看合不合适：
           </p>
-          <ol className="mt-4 space-y-3">
-            {proposal.plan.stages.map((st, i) => (
-              <li key={st.title} className="flex gap-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-semibold tabular-nums text-accent-ink">
-                  {i + 1}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[14px] font-semibold text-ink">{st.title}</p>
-                  <p className="text-[13px] leading-relaxed text-muted">阶段成果：{st.outcome}</p>
-                  <p className="mt-0.5 text-[13px] leading-relaxed text-ink-2">{st.tasks.map((x) => x.title).join('；')}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <RoutePreview plan={proposal.plan} />
           <p className="mt-4 rounded-lg bg-canvas px-3 py-2 text-[13px] leading-relaxed text-ink-2">
             {pending ? `现在规划里还没做完的 ${pending} 件事会放到“稍后考虑”，随时能拿回来；` : ''}
             做完的记录都留在进展里。先只拆第一件事的步骤，后面的事用到时再拆。
           </p>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
             <Button variant="primary" className="w-full sm:w-auto" onClick={apply}>
-              按这个重新规划
+              {empty ? '就按这个开始' : '按这个重新规划'}
             </Button>
             <Button
               variant="ghost"
               onClick={() => {
                 setProposal(null)
+                // 第一次写方向时不满意：回到输入框接着改
+                if (empty) return setEditing(true)
                 showToast('好，阶段保持不变')
                 focusById('direction-title')
               }}
             >
-              保留现在的阶段
+              {empty ? '换个说法' : '保留现在的阶段'}
             </Button>
           </div>
         </section>
       )}
     </>
+  )
+}
+
+/** 系统按方向拟的路线：几个阶段，每个阶段的成果和要做的事。规划页换方向、首页第一次写方向都用它 */
+export function RoutePreview({ plan }: { plan: PlanTemplate }) {
+  return (
+    <ol className="mt-4 space-y-3">
+      {plan.stages.map((st, i) => (
+        <li key={st.title} className="flex gap-3">
+          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-semibold tabular-nums text-accent-ink">
+            {i + 1}
+          </span>
+          <div className="min-w-0">
+            <p className="text-[14px] font-semibold text-ink">{st.title}</p>
+            <p className="text-[13px] leading-relaxed text-muted">阶段成果：{st.outcome}</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-ink-2">{st.tasks.map((x) => x.title).join('；')}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -278,6 +300,9 @@ function StagePath() {
   return (
     <section className="card p-5 sm:p-6">
       <SectionHeader title="阶段路径" hint="每个阶段有一个看得见的成果，完成后自动进入下一阶段。" />
+      {state.stages.length === 0 && (
+        <p className="py-2 text-[14px] text-muted">还没有阶段。写下近期方向后，系统会拟一条路线，你确认了才会放到这里。</p>
+      )}
       <ol className="relative mt-2">
         {state.stages.map((s, i) => (
           <StageItem key={s.id} stage={s} index={i} last={i === state.stages.length - 1} />
@@ -581,6 +606,8 @@ function AdjustCondition() {
   const applyTask = state.tasks.find((t) => t.id === 't-apply')
   const applied = applyTask?.status === 'done'
   const outcomesReceived = applied ? state.outcomes.filter((o) => o.status !== 'waiting' && o.at > (applyTask?.doneAt ?? '')).length : 0
+  // 新账号还没有路线，也就还没有“什么时候重新检查”
+  if (!state.adjustCondition.trim()) return null
   return (
     <section className="rounded-2xl border border-dashed border-line-strong bg-surface/50 p-5 sm:p-6">
       <div className="flex items-center gap-2">

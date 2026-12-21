@@ -6,6 +6,8 @@
 # 同目录的 .env（权限 600，不进 git）里要有：
 #   POSTGRES_PASSWORD=...   数据库密码，用十六进制字符串（openssl rand -hex 24），放进连接串不用转义
 #   IMAGE_TAG=v0.1.0        要运行的镜像版本
+# 可选：
+#   LEGACY_OWNER=...        从单用户版本（v0.1.x）升级时，旧数据归到这个用户名（默认 owner），见 deploy/README.md
 #
 # 镜像在本机构建，用 docker save | ssh docker load 传到服务器，没有推到 Docker Hub，
 # 所以 pull_policy 设成 never：万一有人执行 docker compose pull，也不会去 Hub 找一个不存在的镜像。
@@ -50,6 +52,7 @@ services:
     environment:
       PORT: "8787"
       DATABASE_URL: postgres://nextstep:${POSTGRES_PASSWORD}@db:5432/nextstep
+      LEGACY_OWNER: ${LEGACY_OWNER:-owner}
     ports:
       - "127.0.0.1:8787:8787"
     mem_limit: 256m

@@ -173,19 +173,19 @@ function fromDb(kind: Kind, v: unknown) {
 const CHUNK = 500
 
 /**
- * 把一个列表同步进表：有的更新、没有的插入，表里多出来的删掉。
+ * 把一个账号的一个列表同步进表：有的更新、没有的插入，这个账号在表里多出来的删掉。
  * where ... is distinct from ...：内容没变的行不重写，省得每存一次就把所有行都改一遍。
  */
-async function syncTable(db: PoolClient, t: Table, rows: readonly object[]) {
-  const names = ['position', ...t.cols.map((c) => c.col)]
-  const kinds: Kind[] = ['int', ...t.cols.map((c) => c.kind)]
-  const updates = names.filter((n) => n !== 'id').map((n) => `${n} = excluded.${n}`)
+async function syncTable(db: PoolClient, userId: number, t: Table, rows: readonly object[]) {
+  const names = ['user_id', 'position', ...t.cols.map((c) => c.col)]
+  const kinds: Kind[] = ['int', 'int', ...t.cols.map((c) => c.kind)]
+  const updates = names.filter((n) => n !== 'id' && n !== 'user_id').map((n) => `${n} = excluded.${n}`)
 
   for (let start = 0; start < rows.length; start += CHUNK) {
     const params: unknown[] = []
     const tuples = rows.slice(start, start + CHUNK).map((row, i) => {
       const r = row as Record<string, unknown>
-      const values = [start + i, ...t.cols.map((c) => toDb(c.kind, r[c.key]))]
+      const values = [userId, start + i, ...t.cols.map((c) => toDb(c.kind, r[c.key]))]
       const slots = values.map((v, j) => {
         params.push(v)
         return `$${params.length}::${CAST[kinds[j]]}`
@@ -194,18 +194,18 @@ async function syncTable(db: PoolClient, t: Table, rows: readonly object[]) {
     })
     await db.query(
       `insert into ${t.name} as cur (${names.join(', ')}) values ${tuples.join(',\n')}
-       on conflict (id) do update set ${updates.join(', ')}
+       on conflict (user_id, id) do update set ${updates.join(', ')}
        where cur is distinct from excluded`,
       params,
     )
   }
 
   const ids = rows.map((r) => (r as { id: string }).id)
-  await db.query(`delete from ${t.name} where id <> all($1::text[])`, [ids])
+  await db.query(`delete from ${t.name} where user_id = $1 and id <> all($2::text[])`, [userId, ids])
 }
 
-async function readTable(db: PoolClient, t: Table) {
-  const { rows } = await db.query(`select * from ${t.name} order by position`)
+async function readTable(db: PoolClient, userId: number, t: Table) {
+  const { rows } = await db.query(`select * from ${t.name} where user_id = $1 order by position`, [userId])
   return rows.map((row: Record<string, unknown>) => {
     const out: Record<string, unknown> = {}
     for (const c of t.cols) {
@@ -222,14 +222,14 @@ export interface Snapshot {
   revision: number
 }
 
-/** 在同一个连接里读出整份状态；没存过数据时返回 null */
-async function readWith(db: PoolClient): Promise<Snapshot | null> {
-  const { rows } = await db.query('select * from app_state where id = 1')
+/** 在同一个连接里读出一个账号的整份状态；没存过数据时返回 null */
+async function readWith(db: PoolClient, userId: number): Promise<Snapshot | null> {
+  const { rows } = await db.query('select * from app_state where user_id = $1', [userId])
   const a = rows[0]
   if (!a || a.revision === 0) return null
 
   const lists: Record<string, unknown[]> = {}
-  for (const [key, t] of LISTS) lists[key] = await readTable(db, t)
+  for (const [key, t] of LISTS) lists[key] = await readTable(db, userId, t)
 
   const state = {
     version: a.version,
@@ -247,15 +247,15 @@ async function readWith(db: PoolClient): Promise<Snapshot | null> {
 }
 
 /**
- * 读出整份状态。
+ * 读出一个账号的整份状态。
  * 7 张表分 7 条 SQL 读，放进一个 repeatable read 的只读事务里：
  * 这样读到的是同一时刻的快照，不会读到一半时别人刚好存了新版本、拼出一份前后不一致的数据。
  */
-export async function readState(): Promise<Snapshot | null> {
+export async function readState(userId: number): Promise<Snapshot | null> {
   const db = await pool.connect()
   try {
     await db.query('begin isolation level repeatable read read only')
-    const snap = await readWith(db)
+    const snap = await readWith(db, userId)
     await db.query('commit')
     return snap
   } catch (e) {
@@ -269,22 +269,22 @@ export async function readState(): Promise<Snapshot | null> {
 export type WriteResult = { ok: true; revision: number } | { ok: false; current: Snapshot }
 
 /**
- * 存一整份状态，整个过程是一个事务：要么全部存进去，要么一条都不改。
+ * 存一个账号的一整份状态，整个过程是一个事务：要么全部存进去，要么一条都不改。
  *
  * baseRevision 是前端手里这份数据所基于的版本号（乐观锁）：
  * 如果数据库里已经是更新的版本（比如另一个标签页先存了），就不覆盖，把最新版本返回去让前端换上。
  */
-export async function writeState(state: AppState, baseRevision: number | null): Promise<WriteResult> {
+export async function writeState(userId: number, state: AppState, baseRevision: number | null): Promise<WriteResult> {
   const db = await pool.connect()
   try {
     await db.query('begin')
-    // 第一次存的时候这一行还不存在：先补上，再用 for update 锁住它。
-    // 之后同时到达的保存会在这里排队，一个存完下一个才能继续
-    await db.query('insert into app_state (id) values (1) on conflict (id) do nothing')
-    const { rows } = await db.query<{ revision: number }>('select revision from app_state where id = 1 for update')
+    // 这个账号第一次存的时候这一行还不存在：先补上，再用 for update 锁住它。
+    // 之后同一个账号同时到达的保存会在这里排队，一个存完下一个才能继续（不同账号互不影响）
+    await db.query('insert into app_state (user_id) values ($1) on conflict (user_id) do nothing', [userId])
+    const { rows } = await db.query<{ revision: number }>('select revision from app_state where user_id = $1 for update', [userId])
     const current = rows[0].revision
     if (current !== 0 && baseRevision !== current) {
-      const snap = await readWith(db)
+      const snap = await readWith(db, userId)
       await db.query('rollback')
       return { ok: false, current: snap! }
     }
@@ -297,7 +297,7 @@ export async function writeState(state: AppState, baseRevision: number | null): 
          adjust_condition = $6, plan_kind = $7, focus_task_id = $8,
          resume = $9::jsonb, just_completed = $10::jsonb,
          updated_at = now()
-       where id = 1
+       where user_id = $11
        returning revision`,
       [
         state.version,
@@ -310,9 +310,10 @@ export async function writeState(state: AppState, baseRevision: number | null): 
         state.focusTaskId,
         toDb('json', state.resume),
         toDb('json', state.justCompleted),
+        userId,
       ],
     )
-    for (const [key, t] of LISTS) await syncTable(db, t, state[key])
+    for (const [key, t] of LISTS) await syncTable(db, userId, t, state[key])
     await db.query('commit')
     return { ok: true, revision: res.rows[0].revision }
   } catch (e) {
