@@ -35,6 +35,16 @@ curl -s http://127.0.0.1:8787/api/health      # 应该返回 {"ok":true}
 
 `server/schema.sql` 全是 `create table if not exists`，应用启动时会执行。**只加表或加列可以直接发；改列、删列要自己写迁移**，启动时不会替你做。
 
+## 改登录密码
+
+```bash
+ssh -t $SERVER /opt/myapp/nextstep/set-password.sh
+```
+
+密码在终端里输入（不回显，输两遍，至少 8 个字符）。脚本只替换 Caddyfile 里 `nextstep` 站点块中那一行哈希，先备份、再校验、再平滑重载，失败会自动换回备份。脚本是 `deploy/set-password.sh`，服务器上的那份要和它保持一致（改了脚本要重新 `scp`）。
+
+忘了用户名：看服务器上的 `/etc/caddy/Caddyfile` 里 `nextstep.jasonyao.dev` 站点块的 `basicauth` 下面那一行，第一个词就是。
+
 ## 备份
 
 数据只在服务器的卷里，没有自动备份。手动导出一份：
