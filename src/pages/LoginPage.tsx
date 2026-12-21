@@ -8,7 +8,7 @@ import { Button, Spinner, cx } from '../components/ui'
  * 登录页。三条路：
  *   - 登录：用户名 + 密码
  *   - 注册：凭邀请码（服务器上 node server/admin.ts invite 生成），注册完直接进入，新账号是空白的
- *   - 看看演示：免密进入演示账号，里面是虚构的示例数据，大家共用一份
+ *   - 看看演示：免密进入演示账号（也可以用用户名 guest、密码 guest 登录），里面是虚构的示例数据，大家共用一份
  */
 
 type Mode = 'login' | 'register'
@@ -157,7 +157,10 @@ export function LoginPage({ notice, onSignedIn }: { notice?: string; onSignedIn:
           <h2 id="demo-title" className="text-[14px] font-semibold text-ink">
             先看看怎么用？
           </h2>
-          <p className="mt-1 text-[13px] text-muted">演示账号里是虚构的求职示例，不用注册。大家共用这一份，可以随便点，随时能重置。</p>
+          <p className="mt-1 text-[13px] text-muted">
+            演示账号里是虚构的求职示例，不用注册：点下面的按钮，或者用用户名 <span className="font-medium text-ink-2">guest</span>、密码{' '}
+            <span className="font-medium text-ink-2">guest</span> 登录。大家共用这一份，可以随便点，随时能重置。
+          </p>
           <Button
             variant="soft"
             className="mt-3"
