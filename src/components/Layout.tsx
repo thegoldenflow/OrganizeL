@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { BatteryLow, BatteryMedium, Check, ChevronDown, CircleHelp, Footprints, Inbox, ListTodo, MessageCircle, PanelRightClose, RotateCcw, Route, Sprout, X } from 'lucide-react'
+import { BatteryLow, BatteryMedium, Bot, Check, ChevronDown, CircleHelp, Footprints, Inbox, ListTodo, MessageCircle, PanelRightClose, RotateCcw, Route, Sprout, X } from 'lucide-react'
 import type { Page, Scenario } from '../data/types'
 import { inboxItems, useApp } from '../state/store'
 import { todayLabel } from '../lib/dates'
@@ -13,7 +13,7 @@ export const NAV: { id: Page; label: string; icon: ReactNode; iconSm: ReactNode 
   { id: 'progress', label: '进展', icon: <Sprout size={18} aria-hidden />, iconSm: <Sprout size={22} aria-hidden /> },
 ]
 
-export const PAGE_TITLE: Record<Page, string> = { now: '现在', plan: '规划', inbox: '待整理', progress: '进展', all: '全部事项' }
+export const PAGE_TITLE: Record<Page, string> = { now: '现在', plan: '规划', inbox: '待整理', progress: '进展', all: '全部事项', ai: 'AI 模型' }
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
@@ -89,6 +89,17 @@ export function Sidebar() {
           <span className="flex-1 text-left">全部事项</span>
           <span className="text-[12px] tabular-nums">{openCount}</span>
         </button>
+        <button
+          onClick={() => go('ai')}
+          aria-current={page === 'ai' ? 'page' : undefined}
+          className={cx(
+            'group flex h-9 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors',
+            page === 'ai' ? 'bg-surface font-semibold text-ink shadow-[var(--shadow-card)] ring-1 ring-line' : 'text-muted hover:bg-sunken hover:text-ink',
+          )}
+        >
+          <Bot size={16} aria-hidden className={page === 'ai' ? 'text-accent' : undefined} />
+          <span className="flex-1 text-left">AI 模型</span>
+        </button>
       </nav>
 
       <p className="mt-auto px-2 text-[12px] leading-relaxed text-muted">
@@ -108,7 +119,7 @@ const SCENARIOS: { id: Scenario; label: string; hint: string }[] = [
 
 /** 顶部低调标识“演示数据”，同时也是切换演示场景的菜单 */
 function DemoMenu() {
-  const { state, loadScenario, resetDemo, startTour, storage } = useApp()
+  const { state, loadScenario, resetDemo, startTour, storage, go } = useApp()
   const m = useMenu()
   return (
     <div className={cx('relative', m.open && 'z-40')} ref={m.rootRef}>
@@ -177,6 +188,19 @@ function DemoMenu() {
             <CircleHelp size={15} className="text-muted" aria-hidden />
             新手引导
             <span className="ml-auto text-[12px] text-muted">带我走一遍</span>
+          </button>
+          {/* 手机上没有侧栏，AI 模型设置从这里进 */}
+          <button
+            role="menuitem"
+            onClick={() => {
+              m.close(false)
+              go('ai')
+            }}
+            className={cx(menuItem, 'items-center lg:hidden')}
+          >
+            <Bot size={15} className="text-muted" aria-hidden />
+            AI 模型设置
+            <span className="ml-auto text-[12px] text-muted">连接模型的 Key</span>
           </button>
         </div>
       )}

@@ -821,7 +821,7 @@ const Ctx = createContext<AppContextValue | null>(null)
 
 const pageFromHash = (): Page => {
   const h = location.hash.replace('#', '')
-  return (['now', 'plan', 'inbox', 'progress', 'all'] as Page[]).includes(h as Page) ? (h as Page) : 'now'
+  return (['now', 'plan', 'inbox', 'progress', 'all', 'ai'] as Page[]).includes(h as Page) ? (h as Page) : 'now'
 }
 
 const VIEW_KEY = `${STORAGE_KEY}-view`

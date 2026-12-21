@@ -2,7 +2,7 @@
 
 AI 帮你整理杂事、排优先级、规划路径，并直接代办能代办的部分；需要你参与时，只给一个清楚的下一步。
 
-本原型的 AI 回复、草稿、整理建议都是本地模拟的（规则见 `src/lib/mockAI.ts`），不连接模型或任何账号，也不会发送任何消息。数据（事项、阶段、草稿、进展、对话）存在 PostgreSQL 里，由 `server/` 下的一个小后端读写；连不上数据库时页面照常能用，数据先存在浏览器里。
+本原型的 AI 回复、草稿、整理建议都是本地模拟的（规则见 `src/lib/mockAI.ts`），也不会发送任何消息。连接真模型的基础已经有了：“AI 模型”设置页可以添加各家的 API Key（见下面“AI 模型连接”一节），但现有功能还没有换成真模型。数据（事项、阶段、草稿、进展、对话）存在 PostgreSQL 里，由 `server/` 下的一个小后端读写；连不上数据库时页面照常能用，数据先存在浏览器里。
 
 ## 启动
 
@@ -52,6 +52,17 @@ npm run dev
 ```bash
 docker exec -it nextstep-db psql -U postgres -d nextstep -c "select id, title, bucket, status from tasks order by position"
 ```
+
+## AI 模型连接（API Key）
+
+侧栏的“AI 模型”（手机上在右上角“演示数据”菜单里）管理连接各家模型的 API Key：Anthropic（Claude）、OpenAI、DeepSeek、Google Gemini，以及通义千问、Kimi、智谱、豆包、硅基流动、OpenRouter、本机 Ollama 等 OpenAI 兼容接口。可以同时连多家、多个 Key，每个连接单独启用/停用、测试连接、看模型列表、选默认模型、“试一试”发一句话。
+
+- Key 只在服务器上：用 `.env` 里的 `AI_MASTER_KEY` 加密（AES-256-GCM）后存进 `ai_connections` 表；调用模型也在服务器上完成，浏览器和接口响应里只有末尾 4 位。不设 `AI_MASTER_KEY` 页面也能打开，只是保存不了 Key。
+- 服务器里统一的对话入口是 `POST /api/ai/chat`（或者在后端代码里 `import { chat } from './ai/index.ts'`），各家的差异和错误翻译都包在 `server/ai/adapters/` 里。
+- 本机不用真 Key 也能试：`npm run fake-ai` 起一个模拟四家接口的假服务器（8899 端口），添加连接时在“使用中转地址”里填它打印的地址，Key 填 `good-任意字符`。
+- 测试：`npm run test:ai`（用假服务器和单独的测试库 `nextstep_aitest`）。
+
+细节（接口、加新厂商、安全设计、用真 Key 测试的步骤）见 `server/ai/README.md`。
 
 ## 三条演示路径
 
@@ -106,6 +117,7 @@ docker exec -it nextstep-db psql -U postgres -d nextstep -c "select id, title, b
 - `src/state/store.tsx`：统一状态（任务、阶段、成果、时间线、对话）
 - `src/lib/sync.ts`：状态和数据库之间的同步（启动时取数据、改动后保存、断线重试、版本冲突）
 - `server/`：后端和数据表，见上面“数据库”一节
+- `server/ai/`、`src/ai/`：AI 模型连接（API Key 管理、各家适配器、统一对话入口、设置页），见 `server/ai/README.md`
 - `src/lib/mockAI.ts`：模拟 AI 的全部规则（草稿、整理建议、卡住调整、助手关键词）
 - `src/pages/`：现在 / 规划 / 待整理 / 进展，以及全部事项（`AllTasksPage.tsx`）
 - `src/components/`：布局、共用详情抽屉、助手侧栏、简洁视图

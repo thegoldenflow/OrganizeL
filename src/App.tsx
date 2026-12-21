@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { Suspense, lazy, useEffect, useRef } from 'react'
 import { AppProvider, useApp } from './state/store'
 import type { Boot } from './lib/sync'
 import { AssistantFab, MobileTabBar, PAGE_TITLE, Sidebar, SkipLink, ToastHost, TopBar } from './components/Layout'
@@ -11,6 +11,9 @@ import { PlanPage } from './pages/PlanPage'
 import { InboxPage } from './pages/InboxPage'
 import { ProgressPage } from './pages/ProgressPage'
 import { AllTasksPage } from './pages/AllTasksPage'
+
+// AI 模型设置不常用，单独打包，打开这一页时才加载
+const AiSettingsPage = lazy(() => import('./ai/AiSettingsPage').then((m) => ({ default: m.AiSettingsPage })))
 
 function Shell() {
   const { page, assistantOpen, wide, drawer, focusMode } = useApp()
@@ -49,6 +52,11 @@ function Shell() {
               {page === 'inbox' && <InboxPage />}
               {page === 'progress' && <ProgressPage />}
               {page === 'all' && <AllTasksPage />}
+              {page === 'ai' && (
+                <Suspense fallback={<p className="text-[14px] text-muted">正在打开…</p>}>
+                  <AiSettingsPage />
+                </Suspense>
+              )}
             </main>
           </div>
           {wide && assistantOpen && <AssistantPanel variant="column" />}

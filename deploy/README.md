@@ -35,6 +35,22 @@ curl -s http://127.0.0.1:8787/api/health      # 应该返回 {"ok":true}
 
 `server/schema.sql` 全是 `create table if not exists`，应用启动时会执行。**只加表或加列可以直接发；改列、删列要自己写迁移**，启动时不会替你做。
 
+## AI 模型的 API Key（feat/ai-keys 起）
+
+页面左侧“AI 模型”（手机上在右上角“演示数据”菜单里）可以添加各家模型的 API Key。Key 加密后存在数据库表 `ai_connections` 里，加密用的主密钥放在服务器 `.env` 的 `AI_MASTER_KEY`：
+
+```bash
+ssh $SERVER
+cd /opt/myapp/nextstep
+grep -q '^AI_MASTER_KEY=' .env || echo "AI_MASTER_KEY=$(openssl rand -base64 32)" >> .env   # 只在第一次执行；已经有了就不动
+docker compose -f docker-compose.prod.yml up -d app
+docker logs nextstep_app 2>&1 | grep '\[ai\]'   # 没有“还没有设置主密钥”的警告就对了
+```
+
+- 主密钥**设了就不要再改**。改了或丢了，已经保存的 Key 都解不开，设置页上会提示逐个重新填写。
+- 主密钥和数据库要分开备份：只拿到数据库备份的人解不开 Key。手动导出的 `pg_dump` 里只有密文。
+- 现在没有账号，能过 Caddy 认证的人都能在设置页里用、改、删这些 Key（看不到明文）。账号功能合并后应该改成只有管理员能管理。
+
 ## 改登录密码
 
 ```bash
