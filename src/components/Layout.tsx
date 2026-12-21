@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   BatteryLow,
   BatteryMedium,
+  Bot,
   Check,
   ChevronDown,
   CircleHelp,
@@ -30,7 +31,7 @@ export const NAV: { id: Page; label: string; icon: ReactNode; iconSm: ReactNode 
   { id: 'progress', label: '进展', icon: <Sprout size={18} aria-hidden />, iconSm: <Sprout size={22} aria-hidden /> },
 ]
 
-export const PAGE_TITLE: Record<Page, string> = { now: '现在', plan: '规划', inbox: '待整理', progress: '进展', all: '全部事项' }
+export const PAGE_TITLE: Record<Page, string> = { now: '现在', plan: '规划', inbox: '待整理', progress: '进展', all: '全部事项', ai: 'AI 模型' }
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
@@ -106,6 +107,20 @@ export function Sidebar() {
           <span className="flex-1 text-left">全部事项</span>
           <span className="text-[12px] tabular-nums">{openCount}</span>
         </button>
+        {/* 演示账号免密就能进，服务器不让它用 AI 连接，入口也不显示 */}
+        {!user.isDemo && (
+          <button
+            onClick={() => go('ai')}
+            aria-current={page === 'ai' ? 'page' : undefined}
+            className={cx(
+              'group flex h-9 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors',
+              page === 'ai' ? 'bg-surface font-semibold text-ink shadow-[var(--shadow-card)] ring-1 ring-line' : 'text-muted hover:bg-sunken hover:text-ink',
+            )}
+          >
+            <Bot size={16} aria-hidden className={page === 'ai' ? 'text-accent' : undefined} />
+            <span className="flex-1 text-left">AI 模型</span>
+          </button>
+        )}
       </nav>
 
       <p className="mt-auto px-2 text-[12px] leading-relaxed text-muted">
@@ -219,7 +234,7 @@ function DemoMenu() {
 
 /** 账号菜单：现在是谁、新手引导、退出登录。只给普通账号；演示账号的这些都在“演示数据”菜单里 */
 function AccountMenu({ compact = false }: { compact?: boolean }) {
-  const { user, startTour, signOut, storage } = useApp()
+  const { user, startTour, signOut, storage, go } = useApp()
   const m = useMenu()
   const [leaving, setLeaving] = useState(false)
   const name = user.username
@@ -244,6 +259,18 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
             <div className="text-[12px] text-muted">{storage === 'db' ? '数据存在服务器上，换设备登录也在' : '没连上服务器，这次只存在本机'}</div>
           </div>
           <div className="my-1.5 h-px bg-line" />
+          <button
+            role="menuitem"
+            onClick={() => {
+              m.close(false)
+              go('ai')
+            }}
+            className={cx(menuItem, 'items-center lg:hidden')}
+          >
+            <Bot size={15} className="text-muted" aria-hidden />
+            AI 模型设置
+            <span className="ml-auto text-[12px] text-muted">连接模型的 Key</span>
+          </button>
           <button
             role="menuitem"
             onClick={() => {

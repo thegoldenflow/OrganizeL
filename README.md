@@ -2,7 +2,7 @@
 
 AI 帮你整理杂事、排优先级、规划路径，并直接代办能代办的部分；需要你参与时，只给一个清楚的下一步。
 
-本原型的 AI 回复、草稿、整理建议都是本地模拟的（规则见 `src/lib/mockAI.ts`），不连接模型或任何外部服务，也不会发送任何消息。数据（事项、阶段、草稿、进展、对话）存在 PostgreSQL 里，由 `server/` 下的一个小后端读写；连不上数据库时页面照常能用，数据先存在浏览器里。
+本原型的 AI 回复、草稿、整理建议都是本地模拟的（规则见 `src/lib/mockAI.ts`），也不会发送任何消息。连接真模型的基础已经有了：“AI 模型”设置页可以添加各家的 API Key（见下面“AI 模型连接”一节），但现有功能还没有换成真模型。数据（事项、阶段、草稿、进展、对话）存在 PostgreSQL 里，由 `server/` 下的一个小后端读写；连不上数据库时页面照常能用，数据先存在浏览器里。
 
 支持多个账号，每个账号的数据各自独立：用户名加密码登录，凭邀请码注册。新账号是空白的，首页先请你写下一个近期方向；演示数据只在演示账号里，登录页点“看看演示”免密进入（见下面“账号”一节）。
 
@@ -87,6 +87,18 @@ npm run admin -- invite 给自己     # 打印一个邀请码，在登录页点�
 docker exec -it nextstep-db psql -U postgres -d nextstep -c "select u.username, t.title, t.bucket, t.status from tasks t join users u on u.id = t.user_id order by u.id, t.position"
 ```
 
+## AI 模型连接（API Key）
+
+登录后侧栏的“AI 模型”（手机上在右上角的账号菜单里）管理连接各家模型的 API Key：Anthropic（Claude）、OpenAI、DeepSeek、Google Gemini，以及通义千问、Kimi、智谱、豆包、硅基流动、OpenRouter、本机 Ollama 等 OpenAI 兼容接口。可以同时连多家、多个 Key，每个连接单独启用/停用、测试连接、看模型列表、选默认模型、“试一试”发一句话。
+
+- 这套连接全站共用：任何登录的普通账号都能用和管理；演示账号免密就能进，不让它用（接口返回 403，入口也不显示）。
+- Key 只在服务器上：用 `.env` 里的 `AI_MASTER_KEY` 加密（AES-256-GCM）后存进 `ai_connections` 表；调用模型也在服务器上完成，浏览器和接口响应里只有末尾 4 位。不设 `AI_MASTER_KEY` 页面也能打开，只是保存不了 Key。
+- 服务器里统一的对话入口是 `POST /api/ai/chat`（或者在后端代码里 `import { chat } from './ai/index.ts'`），各家的差异和错误翻译都包在 `server/ai/adapters/` 里。
+- 本机不用真 Key 也能试：`npm run fake-ai` 起一个模拟四家接口的假服务器（8899 端口），添加连接时在“使用中转地址”里填它打印的地址，Key 填 `good-任意字符`。
+- 测试：`npm run test:ai`（用假服务器和单独的测试库 `nextstep_aitest`）。
+
+细节（接口、加新厂商、安全设计、用真 Key 测试的步骤）见 `server/ai/README.md`。
+
 ## 三条演示路径
 
 在登录页点“看看演示”进入演示账号。右上角的“演示数据”菜单（只有演示账号有）可以切换场景，也可以“重置演示”恢复初始数据。演示账号在数据库里的数据会一起换成初始示例，其他账号不受影响。
@@ -142,6 +154,7 @@ docker exec -it nextstep-db psql -U postgres -d nextstep -c "select u.username, 
 - `src/lib/account.ts`：当前账号、登录/注册/演示/退出的接口、按账号区分的本机存储键
 - `src/pages/LoginPage.tsx`：登录、凭邀请码注册、看看演示
 - `server/`：后端和数据表，见上面“数据库”一节
+- `server/ai/`、`src/ai/`：AI 模型连接（API Key 管理、各家适配器、统一对话入口、设置页），见 `server/ai/README.md`
 - `src/lib/mockAI.ts`：模拟 AI 的全部规则（草稿、整理建议、卡住调整、助手关键词）
 - `src/pages/`：现在 / 规划 / 待整理 / 进展，以及全部事项（`AllTasksPage.tsx`）
 - `src/components/`：布局、共用详情抽屉、助手侧栏、简洁视图

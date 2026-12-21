@@ -395,3 +395,68 @@ select $1, true where not exists (select 1 from users where is_demo)
 
 - **验证结果和预期“好得可疑”时，再看一眼旁证。** 这次是本机存储为空这个矛盾暴露了“没刷新”。
 - **后台命令只放一条**，需要的变量在前面单独赋值；停进程用 PID，不用作业号。
+
+---
+
+## 案例 7：Gemini 的“限流”“过载”测试每条要多等 6 秒，别家都不到 1 秒
+
+- 日期：2026-12-21
+- 分支：`feat/ai-keys`，提交 `06b4a6c`（AI 模型连接，修复包含在内）
+- 相关代码：`server/ai/adapters/gemini.ts`（`retryOptions`、`INTERACTION_RETRIES`）、`server/ai/dev/fakeProviders.ts`（假厂商）、`server/ai/ai.test.ts`
+
+### 现象
+
+`npm run test:ai` 44 项全部通过，但总共跑了 35 秒。按耗时排序：
+
+```
+30299 ms  错误翻译成中文（整组）
+ 7201 ms  gemini · rate → rate_limit
+ 6576 ms  gemini · quota → quota
+ 6293 ms  gemini · down → overloaded
+  968 ms  anthropic · rate → rate_limit
+```
+
+同样是 429 / 503，Anthropic、OpenAI、DeepSeek 每条不到 1 秒，Gemini 每条 6～7 秒。线上真遇到限流时，用户在“试一试”里要干等。
+
+### 怎么查的
+
+1. **先缩小范围。** 慢的只有 Gemini，而且只在 429 / 503 这几类“可以重试”的错误上慢；Key 无效（不重试的 400）就不慢。猜测：Gemini 的 SDK 在自己重试，而且等得比别家久。
+2. **猜测：Gemini SDK 不看我们给的 `retry-after-ms: 0`。** 假服务器给所有错误响应都加了 `retry-after-ms: 0`，Anthropic 和 OpenAI 的 SDK 会照着立刻重试。去读 `@google/genai` 3.12.0 的打包代码（`node_modules/@google/genai/dist/index.mjs`），发现它里面有**两套**请求客户端：
+   - 老的 `ApiClient`（`models.list` 走它）：代码里有 `DEFAULT_RETRY_ATTEMPTS = 5`、初始等 1 秒、最长 60 秒；
+   - 新的 Interactions 客户端（`interactions.create` 走它）：默认 `strategy: "attempt-count-backoff"`、`maxRetries: 4`、初始 500 毫秒、最长 8 秒、总共最多 30 秒，重试码 `["408", "409", "429", "5XX"]`，没有读 `Retry-After` 的逻辑。
+3. **用实验数请求次数，而不是只看代码。** 写了个小脚本：用假服务器和会被限流的 Key（`rate-…`），分别调一次 `models.list` 和 `interactions.create`，数假服务器收到几次请求：
+
+   ```
+   默认设置   models.list         1 次请求    44 ms
+   默认设置   interactions.create 5 次请求  6969 ms
+   ```
+
+   结果和第 2 步读代码时的推断**只对了一半**：`interactions.create` 确实首次 + 重试 4 次、按退避等了近 7 秒；但 `models.list` 根本没重试，代码里那个“5 次”默认并没有生效（只在传了 `retryOptions` 时才用，这是从实验结果推出来的，没再细读代码确认）。所以每条测试里慢的是“对话”那一步，不是“测试连接”。
+4. **为什么没被拖到 30 秒？** 超时测试用的是 `slow-` Key（不回应），由我们自己的 `AbortController` 在 0.8 秒时取消；生产环境里也有 20 / 60 秒的总截止时间兜底，所以只是“慢”，不会“卡死”。
+
+### 根因
+
+`@google/genai` 的 Interactions 客户端默认重试 4 次、按自己的指数退避等（最多 30 秒），不看服务器给的 `Retry-After`；另外两个 SDK 我们设的是重试 1 次。适配器里没改 Gemini 的默认值，限流、过载时“对话”要等完这些退避。
+
+### 怎么修
+
+在 `server/ai/adapters/gemini.ts` 里把两套客户端的重试都明确设成和其他家一样的 1 次（`SDK_RETRIES`）。`models.list` 原来不重试，现在也重试 1 次，和别家一致：
+
+```ts
+httpOptions: { baseUrl, timeout, retryOptions: { attempts: 1 + SDK_RETRIES, initialDelay: 0.5, maxDelay: 2 } }
+// interactions.create 的第二个参数：
+{ signal, retries: { strategy: 'attempt-count-backoff', maxRetries: SDK_RETRIES,
+  backoff: { initialInterval: 500, maxInterval: 2000, exponent: 2, maxElapsedTime: 10_000 }, retryConnectionErrors: false } }
+```
+
+### 怎么证明
+
+- 同一个计数脚本，换成修好后的设置：`models.list` 2 次请求 602 ms，`interactions.create` 2 次请求 435 ms（都是首次 + 重试 1 次）。
+- 重跑 `npm run test:ai`：44 项通过，总耗时 35.6 秒 → 23.7 秒；Gemini 的三项各 1.3～1.6 秒，和别家同一个量级。剩下的时间主要是 4 项超时测试（每项约 1.7 秒）和第一次加载 SDK。
+
+### 经验
+
+- **测试全绿也要看耗时。** 某一家明显慢，往往说明它的行为和别家不一样（这里是重试），测试只是没断言时间而已。
+- **读代码得出的推断要用实验核对。** 读代码时以为两套客户端都会重试 5 次，一数请求才发现只有一套会。假服务器把收到的每个请求记下来，数一下次数就能分清。
+- **同一个 SDK 里可能有两套客户端。** `@google/genai` 的 `models.*` 和 `interactions.*` 的重试配置、错误类型都不一样（前者抛 `ApiError`，响应原文塞在 `message` 里；后者抛 `AuthenticationError` 等，原文在 `body` 里），配置和错误处理要分别照顾到。
+- **重试次数要和总截止时间一起设计。** 自己有截止时间时，SDK 重试得太多只会把时间花在等待上，用户看到的还是超时。

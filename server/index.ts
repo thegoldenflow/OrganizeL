@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import express, { type NextFunction, type Request, type Response } from 'express'
+import { mountAi, prepareAi } from './ai/index.ts'
 import { auth, requireUser } from './auth.ts'
 import { pool } from './db.ts'
 import { prepareDatabase } from './migrate.ts'
@@ -53,6 +54,18 @@ app.put('/api/state', requireUser, async (req, res) => {
   res.json({ revision: result.revision })
 })
 
+/**
+ * AI 模型连接：API Key 管理和统一的对话入口（server/ai/）。连接全站共用。
+ * 要登录；演示账号免密就能进，不让它用和管理（不然谁都能删 Key、花额度）
+ */
+mountAi(app, requireUser, (req, res, next) => {
+  if (req.user?.isDemo) {
+    res.status(403).json({ error: '演示账号不能使用 AI 模型连接，请用自己的账号登录', code: 'permission' })
+    return
+  }
+  next()
+})
+
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: '没有这个接口' })
 })
@@ -72,6 +85,7 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 
 try {
   await prepareDatabase()
+  await prepareAi()
 } catch (e) {
   console.error(e instanceof Error ? e.message : e)
   console.error('[api] 数据库没准备好，API 没有启动。页面照常能用，数据会先存在浏览器里。')

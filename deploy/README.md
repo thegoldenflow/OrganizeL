@@ -35,6 +35,22 @@ curl -s http://127.0.0.1:8787/api/health      # 应该返回 {"ok":true}
 
 `server/schema.sql` 全是 `create table if not exists`，应用启动时会执行（`server/migrate.ts`）。**只加表或加列可以直接发；改列、删列要自己写迁移**，启动时不会替你做。单用户到多账号的那次迁移已经写在 `migrate.ts` 里，启动时自动做。
 
+## AI 模型的 API Key（feat/ai-keys 起）
+
+登录后页面左侧的“AI 模型”（手机上在右上角的账号菜单里）可以添加各家模型的 API Key。Key 加密后存在数据库表 `ai_connections` 里，加密用的主密钥放在服务器 `.env` 的 `AI_MASTER_KEY`：
+
+```bash
+ssh $SERVER
+cd /opt/myapp/nextstep
+grep -q '^AI_MASTER_KEY=' .env || echo "AI_MASTER_KEY=$(openssl rand -base64 32)" >> .env   # 只在第一次执行；已经有了就不动
+docker compose -f docker-compose.prod.yml up -d app
+docker logs nextstep_app 2>&1 | grep '\[ai\]'   # 没有“还没有设置主密钥”的警告就对了
+```
+
+- 主密钥**设了就不要再改**。改了或丢了，已经保存的 Key 都解不开，设置页上会提示逐个重新填写。
+- 主密钥和数据库要分开备份：只拿到数据库备份的人解不开 Key。手动导出的 `pg_dump` 里只有密文。
+- 这套连接全站共用：任何登录的普通账号都能在设置页里用、改、删这些 Key（看不到明文）。演示账号免密就能进，所以不让它用，也不显示入口。还没有“管理员”角色；要限制成只有某些账号能管理，需要另外加。
+
 ## 升级到多账号版本（v0.1.x → v0.2.0）
 
 新版本第一次启动时会自动迁移：在一个事务里把旧的 7 张表改名为 `legacy_*`，建新表，新建一个账号（用户名取 `.env` 里的 `LEGACY_OWNER`，不写就是 `owner`），把旧数据原样复制进去并逐表核对行数。出错会整个回滚，库保持原样，旧镜像照样能用。新账号没有密码，要先设一个才能登录。
