@@ -141,3 +141,88 @@ Error response from daemon: failed to set up container networking: driver failed
 - **`port is already allocated` 先查 `docker ps -a`。** 这是 Docker 的报错，占端口的多半是另一个容器（包括已停止、设了自动重启的）。
 - **检查环境要在“它最终会处于的状态”下做。** 启动 Docker Desktop 本身就会改变端口占用；该在引擎起来之后再查端口。
 - **开发用的端口别选常见值的邻居。** 5433、5434 是大家给第二个 Postgres 的常用端口，最容易撞。
+
+---
+
+## 案例 3：什么文件都没改，`node --watch` 却把后端重启了一次（根因未确定）
+
+- 日期：2026-12-20
+- 分支：`feat/postgres`，在 `988bd13` 上观察到；根因没修，`dev:api` 加了 `--watch-preserve-output`（和本案例同一个提交）
+- 相关代码：`package.json` 的 `dev:api`（`node --watch --env-file-if-exists=.env server/index.ts`）、`src/lib/sync.ts`（保存失败后的重试）
+- 环境：Windows 10，Node v22.22.1，后端和 Vite 从前一天 16:45 起一直开着
+
+### 现象
+
+隔了一天回来试应用。在“现在”页点“我来做”，勾第 1 步、第 2 步。勾第 2 步时页面弹出“暂时没存进数据库，改动先留在本机，会自动重试”。
+
+- 浏览器网络记录：`GET /api/state → 200`，`PUT /api/state → 200`，下一条 `PUT /api/state → 502 Bad Gateway`。
+- 终端（`npm run dev`）只剩几行：
+
+  ```
+  Restarting 'server/index.ts'
+  [web] 19:57:52 [vite] http proxy error: /api/state
+  [web] AggregateError [ECONNREFUSED]:
+  [api] [db] 已连接 localhost:5440/nextstep，表已就绪
+  [api] [api] http://localhost:8787
+  ```
+
+- 后端子进程的创建时间是 `19:57:51.775`：它正好在两次保存之间被重启了，第二次保存撞上了“旧进程已退出、新进程还没监听端口”的空档。
+
+数据没有丢：5 秒后前端自动重试成功，`app_state.revision` 变成 3，`steps_done` 是 `[0, 1]`。
+
+### 怎么查的
+
+1. **先读 `node --watch` 的源码，弄清“什么会触发重启”。** 下载 v22.22.1 的 `lib/internal/main/watch_mode.js` 和 `lib/internal/watch_mode/files_watcher.js`：
+   - 只有 `fs.watch` 报告的事件路径落在 `#filteredFiles` 里才会重启（`files_watcher.js` 的 `#onChange`）。`#filteredFiles` 是子进程加载过的模块，加上 `--env-file` 指定的文件。
+   - 因为过滤了 `.env`，`filterFile` 会对 `dirname('.env')`，也就是**整个仓库根目录**开一个递归监听。
+   - 重启前会先输出清屏符（除非加 `--watch-preserve-output`），所以重启之前的日志全被清掉了。这也是终端里只剩几行的原因。
+
+2. **猜测 1：某个被监听的文件真的被改了。** 写脚本把仓库里 9677 个文件和目录（含 `node_modules`，不含 `.git`）的 `mtime`、`ctime`、`birthtime` 都扫一遍，找 19:50–20:10 之间的：**0 条**。
+   - 先验证这把尺子：在 Windows 上 Node 的 `ctime` 是 NTFS 的 ChangeTime。对一个探针文件 `attrib +r`，`ctime` 跟着变、`mtime` 不变。所以“只改了属性或权限”也逃不过这次扫描。
+   - 结论：推翻。没有任何文件的内容或元数据在那段时间变过。
+
+3. **猜测 2：每次保存都会触发重启。** 另开一个递归 `fs.watch` 监听仓库根目录，记下所有原始事件，然后在页面上取消再勾选第 2 步（两次 PUT）。结果 revision 4、5 都存进去了，后端 PID 没变，监听脚本**一个事件都没收到**。推翻，而且复现不了。
+
+4. **猜测 3：“读文件”也会触发。** 读文件会更新访问时间（atime），Windows 的目录监听可以订阅这类变化（`FILE_NOTIFY_CHANGE_LAST_ACCESS`）。
+   - `fsutil behavior query disablelastaccess` 显示 `2 (System Managed, Disabled)`，但探针实验里 `cat` 一下 atime 就变了，说明这台机器上 atime 确实会更新。
+   - 把 19:57 这一分钟 atime 落在里面的文件按秒分组，正好能看出“谁在什么时候读了什么”：
+     - 19:57:13，10 个我在前几次会话里读过的文件（`README.md`、`compose.yaml`、`src/*.tsx`……）。
+     - 19:57:31，`index.html`，是 Vite 在给刚打开的页面送文件。
+     - 19:57:51–52，`.env`、`package.json`、`server/*.ts` 和 238 个 `node_modules` 文件。
+   - 关键对比：`.env`（.917）、`package.json`（.954）、`server/index.ts`（.954）都晚于新进程创建时间 .775，是新进程启动时读的，是重启的**结果**，不是原因。重启前那几秒，没有任何外部读取。
+   - 直接实验：只读一次 `server/db.ts`，atime 变成 `20:03:24.329`，但监听脚本 35 秒内没有任何事件，后端也没重启。
+   - 变体：会不会是 NTFS 把 atime 延迟写盘时才发通知？用 `Write-VolumeCache -DriveLetter D` 强制刷盘，仍然没有事件、没有重启。
+   - 结论：按现有实验推翻。
+
+5. **补查覆盖面：被监听的文件会不会在仓库外面？** 按 `node --watch` 的方式（IPC 加 `WATCH_REPORT_DEPENDENCIES=1`）启动一份后端（`PORT=0`），收集它上报的依赖：167 个，全在仓库里，剩下的只有 `node:fs` 这类内置模块和一个 `null`（`filterFile` 会跳过）。所以第 2 步的扫描已经覆盖了所有可能的触发源。
+
+6. **查已知问题。** 搜索 Node 的 issue，没找到完全对得上的。最接近的是 [nodejs/node#52721](https://github.com/nodejs/node/issues/52721)（重启没走防抖）。
+
+### 根因
+
+**未确定。** 能确定的是：`node --watch` 在 19:57:51.5 左右收到了一个落在被监听文件上的事件，而那段时间没有任何被监听文件的内容、属性或创建时间发生变化。还没验证的方向：不改时间戳的通知（比如安全描述符变化，或杀毒、索引程序打开文件），以及 Windows 递归监听本身的异常通知。
+
+### 怎么修
+
+根因没修（还不知道是什么）。前端已有的处理接住了这次失败：保存失败就把改动留在本机，5 秒后重试成功，数据没丢。
+
+改了一处，为的是下次能留下证据：`package.json` 的 `dev:api` 加上 `--watch-preserve-output`，重启时不再清屏，重启前的日志会留在终端里。
+
+如果再遇到，同时开一个递归 `fs.watch` 监听仓库根目录、记录原始事件（`fs.watch(root, { recursive: true })`，把事件类型和文件名带时间写进日志），就能看到是哪个路径触发的。
+
+### 怎么证明
+
+这次证明的是“影响可控”，不是“修好了”：
+
+- 重试后 `revision` 3、`steps_done [0, 1]`。
+- 接着做完整流程：做完任务、在“待整理”记一条“本地测试：明天去取快递”（`due` 识别成 2026-12-21）、精力改成偏低。数据库 `revision` 到 10，内容全部对得上。
+- 清空浏览器 localStorage 再刷新，页面从数据库恢复成同样的状态。
+- 之后后端 PID 一直是 13296，没有再重启。
+
+### 经验
+
+- **工具会销毁证据。** `node --watch` 默认在重启时清屏，正好把最需要的日志清掉了。开发服务器要保留输出（`--watch-preserve-output`）。
+- **`--env-file` 加 `--watch` 会递归监听整个当前目录**（Node 22.22 源码里如此）。只是“读源码确认行为”这一步，就把猜测范围从“任何东西”缩到了“被监听文件上的事件”。
+- **先校准尺子再量。** 用探针文件确认 `ctime` 能反映属性变化、atime 在这台机器上确实会更新，之后“0 条”和“没有事件”才有分量。
+- **atime 加进程创建时间，可以区分原因和结果。** 同一秒里读文件的，有可能是触发者，也有可能是重启后的新进程；精确到毫秒和进程创建时间一比，就分开了。
+- **知道什么时候停。** 6 个实验都没复现，影响是一次能自动恢复的保存失败。这时候该做的是留好记录和下次能抓到证据的手段，而不是继续猜着改。

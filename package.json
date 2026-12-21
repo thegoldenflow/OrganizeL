@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
     "dev:web": "vite --port 5173",
-    "dev:api": "node --watch --env-file-if-exists=.env server/index.ts",
+    "dev:api": "node --watch --watch-preserve-output --env-file-if-exists=.env server/index.ts",
     "build": "tsc --noEmit && tsc -p server --noEmit && vite build",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "db:start": "docker compose up -d --wait",
