@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import pg from 'pg'
 
 const url = process.env.DATABASE_URL
@@ -9,6 +8,8 @@ if (!url) {
 
 // date 列（tasks.due）原样返回 'yyyy-mm-dd' 字符串，不转成 JS Date，避免时区把日期挪一天
 pg.types.setTypeParser(pg.types.builtins.DATE, (v) => v)
+// bigint（账号 id）默认会读成字符串；我们的 id 远小于 2^53，直接转成数字
+pg.types.setTypeParser(pg.types.builtins.INT8, (v) => Number(v))
 
 export const pool = new pg.Pool({ connectionString: url, max: 5 })
 
@@ -24,17 +25,15 @@ const target = (() => {
   return `${u.hostname}:${u.port || 5432}${u.pathname}`
 })()
 
-/** 启动时调用：库不存在就建库，然后建表 */
-export async function prepareDatabase() {
+/** 启动时调用：连得上就返回；库不存在就建库（建表和迁移在 migrate.ts） */
+export async function ensureDatabase() {
   try {
     await pool.query('select 1')
   } catch (e) {
     if (codeOf(e) !== '3D000') throw explain(e)
     await createDatabase()
   }
-  const schema = await readFile(new URL('./schema.sql', import.meta.url), 'utf8')
-  await pool.query(schema)
-  console.log(`[db] 已连接 ${target}，表已就绪`)
+  return target
 }
 
 /** 3D000 = 库不存在：连到同一台服务器的 postgres 库，替你建一个 */

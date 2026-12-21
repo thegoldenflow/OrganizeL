@@ -41,9 +41,11 @@ import {
   taskById,
   useApp,
   useBackHandler,
-  VISIT_GAP_DAYS,
+  visitGapDays,
 } from '../state/store'
-import { aiHelp, stuckAdjust, THOUGHTS } from '../lib/mockAI'
+import { aiHelp, planDirection, stuckAdjust, THOUGHTS, type PlanTemplate } from '../lib/mockAI'
+import { hasDirection } from '../data/seed'
+import { RoutePreview } from './PlanPage'
 import { clockLabel, dueLabel, daysFromToday, greeting, minutesOf, relativeTime } from '../lib/dates'
 import { focusPrimary, reveal, useNow } from '../lib/hooks'
 import { calibrationFor } from '../lib/calibrate'
@@ -53,9 +55,139 @@ import { Button, CheckDraw, IconButton, Pill, Spinner, cx } from '../components/
 
 export function NowPage() {
   const { state, nowView } = useApp()
+  // 新账号还没有方向：先请用户写下方向，排出路线，首页才有“这一件”
+  if (!hasDirection(state)) return <DirectionSetup />
   const task = focusTask(state)
   if (nowView === 'self' && task) return <SelfDoView task={task} />
   return <NowHome />
+}
+
+/* ---------------- 新账号：先写下近期方向 ---------------- */
+
+/** 不知道怎么写时可以点的例子：每类方向一个（求职、学习、运动、项目、生活），拟出来的路线各不相同 */
+const DIRECTION_EXAMPLES = ['找到一份合适的前端开发工作', '三个月内考过英语六级', '每周跑三次步，能跑完 5 公里', '把记账小程序做到能上线', '把作息调整规律']
+
+function DirectionSetup() {
+  const { state, dispatch, go, say, showToast } = useApp()
+  const [value, setValue] = useState('')
+  // 系统先拟路线给用户看，确认了才定下来（系统提议，用户决定）
+  const [proposal, setProposal] = useState<{ title: string; plan: PlanTemplate } | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const inbox = inboxItems(state).length
+  const focusLater = (fn: () => void) => requestAnimationFrame(fn)
+
+  const propose = () => {
+    const title = value.trim()
+    if (!title) return inputRef.current?.focus()
+    setProposal({ title, plan: planDirection(title) })
+    focusLater(() => document.getElementById('first-route-title')?.focus())
+  }
+
+  const start = () => {
+    if (!proposal) return
+    const { title, plan } = proposal
+    dispatch({ type: 'replan', title, plan })
+    const first = plan.stages[0]
+    say(`定好了近期方向：“${title}”。路线分 ${plan.stages.length} 个阶段，现在从“${first.title}”开始，第一件是：${first.tasks[0].title}。`)
+    showToast('近期方向定好了，先从这一件开始')
+    focusLater(() => focusPrimary())
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-[760px]">
+      <header className="mb-5 sm:mb-6">
+        <h1 className="text-[24px] font-semibold leading-tight tracking-tight text-ink sm:text-[28px]">{greeting()}，先定一个近期方向</h1>
+        <p className="mt-2 text-[14px] leading-relaxed text-muted">接下来几周，你最想推进的是哪件事？写一句就行，之后随时能改。</p>
+      </header>
+
+      {!proposal ? (
+        <section className="card p-5 sm:p-6">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              propose()
+            }}
+          >
+            <label htmlFor="first-direction" className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+              <Target size={17} aria-hidden className="text-accent" />
+              近期方向
+            </label>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <input
+                id="first-direction"
+                ref={inputRef}
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                placeholder="比如：找到一份合适的前端开发工作"
+                maxLength={60}
+                autoComplete="off"
+                className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3.5 text-[16px] text-ink outline-none transition-[border-color,box-shadow] focus:border-accent/60 focus:ring-4 focus:ring-accent/10"
+              />
+              <Button type="submit" variant="primary" size="lg" iconRight={<ArrowRight size={16} aria-hidden />}>
+                拟一条路线
+              </Button>
+            </div>
+          </form>
+          <div className="mt-4">
+            <p className="text-[12px] text-muted">不知道怎么写？点一个改改看：</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {DIRECTION_EXAMPLES.map((ex) => (
+                <button
+                  key={ex}
+                  type="button"
+                  onClick={() => {
+                    setValue(ex)
+                    inputRef.current?.focus()
+                  }}
+                  className="min-h-8 rounded-full border border-line bg-surface px-3 text-[13px] text-ink-2 transition-colors hover:border-line-strong hover:text-ink touch:min-h-11"
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="mt-5 border-t border-line pt-4 text-[13px] leading-relaxed text-muted">
+            写好后，系统会把它拆成几个阶段、每个阶段几件具体的事，先给你看；你确认了才开始。首页每次只放一件事。
+          </p>
+        </section>
+      ) : (
+        <section aria-labelledby="first-route-title" className="card animate-rise border-accent/30 p-5 sm:p-6">
+          <h2 id="first-route-title" tabIndex={-1} className="text-[17px] font-semibold leading-snug text-ink outline-none">
+            按“{proposal.title}”拟了一条路线
+          </h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-muted">大约{proposal.plan.horizon.replace(/^未来/, '需要')}。你看看合不合适：</p>
+          <RoutePreview plan={proposal.plan} />
+          <p className="mt-4 rounded-lg bg-canvas px-3 py-2 text-[13px] leading-relaxed text-ink-2">
+            先只拆第一件事的步骤，后面的事用到时再拆。路线随时能在“规划”页调整。
+          </p>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Button variant="primary" className="w-full sm:w-auto" onClick={start}>
+              就从第一件开始
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setProposal(null)
+                focusLater(() => inputRef.current?.focus())
+              }}
+            >
+              换个说法
+            </Button>
+          </div>
+        </section>
+      )}
+
+      <section className="mt-4 flex flex-col gap-3 rounded-2xl border border-dashed border-line-strong p-4 sm:flex-row sm:items-center sm:p-5">
+        <p className="flex-1 text-[14px] leading-relaxed text-ink-2">
+          脑子里事情很多、一时定不下方向？先把它们随手记下来，回头再整理。
+          {inbox > 0 && <span className="text-muted">（待整理里已经有 {inbox} 件）</span>}
+        </p>
+        <Button variant="secondary" size="sm" icon={<Feather size={15} aria-hidden />} onClick={() => go('inbox')}>
+          去随手记
+        </Button>
+      </section>
+    </div>
+  )
 }
 
 /** 用户自己定的休息边界：到点后（到凌晨 5 点前）不再催主线 */
@@ -111,7 +243,7 @@ function NowHome() {
               ? '欢迎回来，接着上次的来'
               : low
                 ? '今天精力有限，推进一小步就够'
-                : VISIT_GAP_DAYS >= 3
+                : visitGapDays() >= 3
                   ? '好久不见，从这一件重新开始就好'
                   : freshWeek
                     ? '新的一周，先推进这一件'
@@ -135,7 +267,7 @@ function NowHome() {
 
       {state.justCompleted && <CompletedBanner />}
 
-      {task && VISIT_GAP_DAYS >= 3 && !recoveryOff && !resting && !booked && !restPrompt && !low && !state.justCompleted && (
+      {task && visitGapDays() >= 3 && !recoveryOff && !resting && !booked && !restPrompt && !low && !state.justCompleted && (
         <RecoveryCard inbox={inboxItems(state).length} onClose={() => setRecoveryOff(true)} />
       )}
 

@@ -2,12 +2,17 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { mountAi, prepareAi } from './ai/index.ts'
-import { pool, prepareDatabase } from './db.ts'
+import { auth, requireUser } from './auth.ts'
+import { pool } from './db.ts'
+import { prepareDatabase } from './migrate.ts'
 import { checkState, readState, writeState } from './stateRepo.ts'
 
 const PORT = Number(process.env.PORT ?? 8787)
 
 const app = express()
+// 线上前面是 Caddy（经 Docker 端口转发过来，来源是本机或 Docker 内网地址）：
+// 信任它带来的 X-Forwarded-Proto / X-Forwarded-For，这样 req.secure、req.ip 才是浏览器那一端的
+app.set('trust proxy', 'loopback, linklocal, uniquelocal')
 app.use(express.json({ limit: '5mb' }))
 
 /** 健康检查：服务在、数据库也连得上 */
@@ -16,9 +21,12 @@ app.get('/api/health', async (_req, res) => {
   res.json({ ok: true })
 })
 
-/** 读整份状态。数据库里还没有数据时返回 204，前端会把本机已有的数据存进来 */
-app.get('/api/state', async (_req, res) => {
-  const snap = await readState()
+/** 登录、注册、演示账号、退出（server/auth.ts） */
+app.use('/api/auth', auth)
+
+/** 读当前账号的整份状态。还没存过数据时返回 204，前端会给它一份初始数据（新账号是空白，演示账号是演示数据） */
+app.get('/api/state', requireUser, async (req, res) => {
+  const snap = await readState(req.user!.id)
   if (!snap) {
     res.status(204).end()
     return
@@ -27,18 +35,18 @@ app.get('/api/state', async (_req, res) => {
 })
 
 /**
- * 存整份状态。body: { baseRevision: number | null, state: AppState }
+ * 存当前账号的整份状态。body: { baseRevision: number | null, state: AppState }
  * 200 { revision }：存好了，返回新版本号
  * 409 { state, revision }：数据库里已经是更新的版本，没有覆盖，返回最新的那份
  */
-app.put('/api/state', async (req, res) => {
+app.put('/api/state', requireUser, async (req, res) => {
   const { baseRevision, state } = req.body ?? {}
   const problem = checkState(state) ?? (baseRevision === null || Number.isInteger(baseRevision) ? null : 'baseRevision 必须是整数或 null')
   if (problem) {
     res.status(400).json({ error: problem })
     return
   }
-  const result = await writeState(state, baseRevision)
+  const result = await writeState(req.user!.id, state, baseRevision)
   if (!result.ok) {
     res.status(409).json(result.current)
     return
@@ -46,8 +54,17 @@ app.put('/api/state', async (req, res) => {
   res.json({ revision: result.revision })
 })
 
-/** AI 模型连接：API Key 管理和统一的对话入口（server/ai/） */
-mountAi(app)
+/**
+ * AI 模型连接：API Key 管理和统一的对话入口（server/ai/）。连接全站共用。
+ * 要登录；演示账号免密就能进，不让它用和管理（不然谁都能删 Key、花额度）
+ */
+mountAi(app, requireUser, (req, res, next) => {
+  if (req.user?.isDemo) {
+    res.status(403).json({ error: '演示账号不能使用 AI 模型连接，请用自己的账号登录', code: 'permission' })
+    return
+  }
+  next()
+})
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: '没有这个接口' })

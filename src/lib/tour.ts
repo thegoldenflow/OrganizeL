@@ -2,6 +2,7 @@ import { driver, type DriveStep } from 'driver.js'
 import 'driver.js/dist/driver.css'
 import type { Page } from '../data/types'
 import { focusPrimary } from './hooks'
+import { currentUser } from './account'
 import { setHand, type HandAt } from './tourHand'
 
 /*
@@ -60,14 +61,25 @@ const STEPS: TourStep[] = [
     text: '不用分类，也不用填日期。写了“明天”“周五前”，会自动识别期限。',
     hand: { x: 0.16, y: 0.5 },
   },
-  {
+]
+
+/** 最后一步：告诉用户从哪里重看导览。演示账号是“演示数据”菜单，普通账号是账号菜单 */
+const LAST_STEP: Record<'demo' | 'account', TourStep> = {
+  demo: {
     target: 'demo-menu',
     page: 'inbox',
     title: '想再看一遍，从这里打开',
     text: '“演示数据”菜单里可以重看这段导览，也可以切换演示场景。',
     hand: BUTTON,
   },
-]
+  account: {
+    target: 'account',
+    page: 'inbox',
+    title: '想再看一遍，从这里打开',
+    text: '账号菜单里可以重看这段导览，也可以退出登录。',
+    hand: BUTTON,
+  },
+}
 
 /** 同名的 data-tour 可能有两份（手机版、桌面版），取当前看得见的那份 */
 function find(target: string): Element | undefined {
@@ -90,7 +102,7 @@ export async function runTour(go: (p: Page) => void) {
   await nextFrame()
   await nextFrame()
 
-  const steps = STEPS.filter((s) => s.page !== 'now' || find(s.target))
+  const steps = [...STEPS, LAST_STEP[currentUser().isDemo ? 'demo' : 'account']].filter((s) => s.page !== 'now' || find(s.target))
   let page: Page = 'now'
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 

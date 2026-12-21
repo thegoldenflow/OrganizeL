@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, CircleCheck, FileText, Footprints, X } from 'lucide-react'
 import type { ChatAction } from '../data/types'
 import { focusTask, uid, useApp, useBackHandler } from '../state/store'
+import { hasDirection } from '../data/seed'
 import { adoptLabel, aiHelp, matchIntent } from '../lib/mockAI'
 import { dueLabel, parseDue } from '../lib/dates'
 import { reducedMotion, useDialog } from '../lib/hooks'
@@ -51,6 +52,13 @@ export function AssistantPanel({ variant }: { variant: 'column' | 'overlay' }) {
     switch (intent.kind) {
       case 'continue': {
         if (!f) {
+          // 新账号还没有方向，也就还没有路线
+          if (!hasDirection(state)) {
+            app.go('now')
+            app.say('还没有近期方向。先在首页写下接下来几周最想推进的事，我帮你拟一条路线。')
+            closeIfOverlay()
+            return
+          }
           app.say('当前规划里的行动都完成了。可以休息，或者去规划页看看下一阶段。', { label: '查看规划', kind: 'page', target: 'plan' })
           return
         }

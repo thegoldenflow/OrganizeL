@@ -25,7 +25,8 @@ for (const level of ['log', 'warn', 'error', 'info', 'debug'] as const) {
 }
 
 const express = (await import('express')).default
-const { pool, prepareDatabase } = await import('../db.ts')
+const { pool } = await import('../db.ts')
+const { prepareDatabase } = await import('../migrate.ts')
 const { mountAi, prepareAi, chat, testConnection } = await import('./index.ts')
 const { startFakeProviders } = await import('./dev/fakeProviders.ts')
 

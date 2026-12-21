@@ -13,7 +13,7 @@ async function client(t: Target) {
   const { GoogleGenAI } = await import('@google/genai')
   // vertexai: false + 显式 apiKey：不让 SDK 去读 GOOGLE_GENAI_USE_VERTEXAI / GOOGLE_API_KEY 等环境变量
   // 重试次数和其他几家对齐：只重试 1 次（models.list 默认不重试；interactions 默认重试 4 次、最多等 30 秒，
-  // 而且不看 Retry-After，限流时用户要干等。见 docs/debugging-casebook.md 案例 5）
+  // 而且不看 Retry-After，限流时用户要干等。见 docs/debugging-casebook.md 案例 7）
   return new GoogleGenAI({
     vertexai: false,
     apiKey: t.apiKey,

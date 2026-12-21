@@ -1,8 +1,8 @@
 import type { AppState, Artifact, ChatMessage, Scenario, Task, TimelineEvent } from './types'
 import { addDays, isoDate, pastAt, startOfDay } from '../lib/dates'
 import { EXAMPLE_ROLE, PROJECT_BEFORE, PROJECT_PARTIAL, PROJECT_PARTIAL_HEAD } from '../lib/mockAI'
+import { storageKey } from '../lib/account'
 
-export const STORAGE_KEY = 'nextstep-demo-v1'
 export const STATE_VERSION = 5
 
 const inDays = (n: number) => isoDate(addDays(startOfDay(), n))
@@ -321,22 +321,54 @@ export function buildScenario(s: Scenario): AppState {
   return st
 }
 
-export function loadState(): AppState {
+/**
+ * 新账号的初始状态：什么都没有。首页会先请用户写下近期方向（见 NowPage 的 DirectionSetup），
+ * 写好后按方向生成阶段和第一件事。
+ */
+export function emptyState(): AppState {
+  return {
+    version: STATE_VERSION,
+    scenario: 'normal',
+    energy: 'normal',
+    direction: { title: '', horizon: '' },
+    adjustCondition: '',
+    stages: [],
+    focusTaskId: null,
+    tasks: [],
+    artifacts: [],
+    events: [],
+    outcomes: [],
+    messages: [],
+    resume: null,
+    justCompleted: null,
+  }
+}
+
+/** 一个账号第一次打开时用的数据：演示账号是演示数据，其他账号是空白 */
+export function initialState(isDemo: boolean): AppState {
+  return isDemo ? buildScenario('normal') : emptyState()
+}
+
+/** 还没写近期方向（新账号）：首页先请用户写方向 */
+export const hasDirection = (s: AppState) => !!s.direction.title.trim()
+
+/** 当前账号在本机的数据副本；没有（或格式过时）返回 null */
+export function loadState(): AppState | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(storageKey())
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
       if (parsed.version === STATE_VERSION) return parsed
     }
   } catch {
-    /* 读取失败时回到初始示例 */
+    /* 读取失败时当作没有 */
   }
-  return buildScenario('normal')
+  return null
 }
 
 export function saveState(s: AppState) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(s))
+    localStorage.setItem(storageKey(), JSON.stringify(s))
   } catch {
     /* 隐私模式等情况下忽略 */
   }

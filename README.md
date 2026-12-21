@@ -4,6 +4,8 @@ AI 帮你整理杂事、排优先级、规划路径，并直接代办能代办�
 
 本原型的 AI 回复、草稿、整理建议都是本地模拟的（规则见 `src/lib/mockAI.ts`），也不会发送任何消息。连接真模型的基础已经有了：“AI 模型”设置页可以添加各家的 API Key（见下面“AI 模型连接”一节），但现有功能还没有换成真模型。数据（事项、阶段、草稿、进展、对话）存在 PostgreSQL 里，由 `server/` 下的一个小后端读写；连不上数据库时页面照常能用，数据先存在浏览器里。
 
+支持多个账号，每个账号的数据各自独立：用户名加密码登录，凭邀请码注册。新账号是空白的，首页先请你写下一个近期方向；演示数据只在演示账号里，登录页点“看看演示”免密进入（见下面“账号”一节）。
+
 ## 启动
 
 需要 Node 22.18 以上（后端的 `.ts` 文件直接用 Node 运行），以及 Docker Desktop（用来跑 PostgreSQL）。
@@ -19,44 +21,77 @@ npm run dev
 
 不用 Docker、改用本机直接安装的 PostgreSQL 也行：把 `.env` 里的 `DATABASE_URL` 换成它的用户、密码和端口。库（默认 `nextstep`）不存在的话，后端第一次启动时会自动建库建表。
 
-`npm run dev` 同时启动后端（`[api]`，8787 端口）和前端（`[web]`，5173 端口）。打开 http://localhost:5173 。端口被占用时 Vite 会自动换一个，终端里会显示实际地址。前端请求 `/api/...` 时由 Vite 转给后端。
+`npm run dev` 同时启动后端（`[api]`，8787 端口）和前端（`[web]`，5173 端口）。打开 http://localhost:5173 。端口被占用时 Vite 会自动换一个，终端里会显示实际地址。前端请求 `/api/...` 时由 Vite 转给后端。后端换了端口的话，启动 Vite 时设 `API_PORT`（例如 `API_PORT=8797 npx vite --port 5183`）。
 
-第一次连上空数据库时，浏览器里原有的数据（或初始示例）会作为第一版存进去。
+打开后是登录页：点“看看演示”进入演示账号；要自己的账号，先生成一个邀请码再注册：
+
+```bash
+npm run admin -- invite 给自己     # 打印一个邀请码，在登录页点“注册一个账号”时填
+```
 
 构建检查：`npm run build`（前端和后端都做类型检查）。构建完之后 `npm start` 只起一个服务，同时提供页面和 API。
+
+## 账号
+
+- **登录**：用户名（不分大小写）加密码。密码用 scrypt 加盐哈希后存；登录状态放在 HttpOnly cookie 里，30 天内用过就自动顺延，库里只存 token 的哈希。同一个用户名或同一个来源 15 分钟内失败太多次，会先拒绝一阵子。
+- **注册**：凭邀请码。邀请码只能用一次，默认 14 天内有效，只在生成时显示一次（库里只存哈希）。注册完直接进入，新账号是空白的。
+- **新账号**：没有方向、阶段、事项和进展。首页先请你写下近期方向（可以点例子再改），系统拟一条路线给你看，确认后才开始；也可以先去待整理随手记。
+- **演示账号**（用户名 `demo`）：启动时自动建好，没有密码，登录页点“看看演示”进入。第一次打开时放入演示数据，之后的改动会保存，所有看演示的人共用这一份；“演示数据”菜单（只有演示账号有）可以切换场景、重置演示、退出演示。
+- **浏览器里的副本**也按账号分开存（键名带账号 id），换账号登录不会看到上一个账号的数据。退出登录时，已经存进数据库的副本会从浏览器里删掉。
+
+管理账号用 `server/admin.ts`（本机 `npm run admin -- <命令>`；服务器上见 `deploy/README.md`）：
+
+| 命令 | 说明 |
+| --- | --- |
+| `invite [备注] [--days 天数]` | 生成一个邀请码。默认 14 天内有效，`--days 0` 不过期 |
+| `invites` | 列出邀请码（只看备注、用没用过，看不到码本身） |
+| `users` | 列出账号 |
+| `set-password <用户名>` | 设置或重置密码（交互输入，不显示）。改完后这个账号在别处的登录全部失效 |
+| `rename <用户名> <新用户名>` | 改用户名 |
 
 ## 数据库
 
 后端在 `server/` 下：
 
-- `schema.sql`：7 张表。`app_state` 存单值字段（近期方向、精力、当前行动……），只有一行；另外 6 张分别是 `stages`、`tasks`、`artifacts`、`events`、`outcomes`、`messages`。启动时执行，可以反复执行。
+- `schema.sql`：账号相关的 3 张表（`users`、`sessions`、`invites`），加上按账号存数据的 7 张表。`app_state` 存单值字段（近期方向、精力、当前行动……），每个账号一行；另外 6 张分别是 `stages`、`tasks`、`artifacts`、`events`、`outcomes`、`messages`。这 7 张表都带 `user_id`，主键是 `(user_id, id)`。启动时执行，可以反复执行。
+- `migrate.ts`：启动时准备数据库：建表；库还是单用户版本（v0.1.x）的话，把旧数据迁移到一个账号里（见下面）；确保有演示账号。
 - `stateRepo.ts`：前端的一整份 `AppState` 和各张表之间的转换，每个字段对应哪一列都写在对照表里。`types.ts` 里加了字段却没加列，类型检查会报错。
+- `accounts.ts`：密码、登录状态、邀请码。`auth.ts`：登录相关接口和 cookie。`admin.ts`：管理账号的命令行。
 - `db.ts`：连接池、自动建库、常见连接错误的中文提示。
 - `index.ts`：Express 接口。
 
 | 接口 | 说明 |
 | --- | --- |
-| `GET /api/state` | 读整份状态，返回 `{ state, revision }`；数据库还是空的时返回 204 |
-| `PUT /api/state` | 存整份状态，body 是 `{ baseRevision, state }`。存好返回 `{ revision }`；数据库里已经有更新的版本时返回 409 和最新的那份 |
+| `GET /api/auth/me` | 现在登录的是谁：`{ user }`，没登录时 `user` 是 `null` |
+| `POST /api/auth/login` | `{ username, password }`，成功后设置 cookie |
+| `POST /api/auth/register` | `{ username, password, invite }`，注册后直接登录 |
+| `POST /api/auth/demo` | 进入演示账号 |
+| `POST /api/auth/logout` | 退出登录 |
+| `GET /api/state` | 读当前账号的整份状态，返回 `{ state, revision }`；这个账号还没存过数据时返回 204。没登录 401 |
+| `PUT /api/state` | 存当前账号的整份状态，body 是 `{ baseRevision, state }`。存好返回 `{ revision }`；数据库里已经有更新的版本时返回 409 和最新的那份。没登录 401 |
 | `GET /api/health` | 服务和数据库是否正常 |
+
+**从单用户版本升级**：启动时发现库还是旧结构（`app_state` 里只有 `id = 1` 一行），会在一个事务里：把旧的 7 张表改名为 `legacy_*`，建新表，新建一个账号（用户名取环境变量 `LEGACY_OWNER`，默认 `owner`，没有密码），把旧数据原样复制进去并逐表核对行数。任何一步出错整个回滚，库保持原样。迁移完要先给这个账号设密码（`set-password`）才能登录。`legacy_*` 表留作备份，确认没问题后可以手动删；要退回旧版本，用 `deploy/rollback-accounts.sql`。
 
 前端怎么存（`src/lib/sync.ts`）：
 
 - 每次改动先写浏览器里的副本，停顿 0.4 秒后把整份状态存进数据库。一次只发一个请求，先改的先存。存的时候在一个事务里，要么全部存进去，要么都不改；内容没变的行不会重写。
 - **版本号防覆盖**：每存一次 `revision` 加 1，存的时候带上“我基于第几版改的”。同时开了两个窗口时，后存的那个窗口会收到 409，换成数据库里的最新版本并提示你；它那次没存进去的改动会丢掉，不会覆盖别人的。
-- **断线**：数据库或后端暂时不可用时，提示“改动先留在本机”，每 5 秒重试，连上后提示“改动都已存好”。打开页面时就连不上的话，这次只存本机，侧栏和演示菜单里会写明；下次打开连上时，没存进去的改动会补存（前提是这期间数据库没被别处改过）。
-- 只有界面偏好（助手栏开关、新手引导看过没有、计时开关等）仍然只存在浏览器里。
+- **断线**：数据库或后端暂时不可用时，提示“改动先留在本机”，每 5 秒重试，连上后提示“改动都已存好”。打开页面时就连不上的话，用这台设备上次登录的账号的本机副本，这次只存本机，侧栏和账号菜单里会写明；下次打开连上时，没存进去的改动会补存（前提是这期间数据库没被别处改过）。
+- **登录过期**：存的时候服务端回 401，提示重新登录并回到登录页；改动留在本机，重新登录同一个账号后补存。
+- 只有界面偏好（助手栏开关、新手引导看过没有、计时开关等）仍然只存在浏览器里（也按账号分开）。
 
 用 psql 看数据：
 
 ```bash
-docker exec -it nextstep-db psql -U postgres -d nextstep -c "select id, title, bucket, status from tasks order by position"
+docker exec -it nextstep-db psql -U postgres -d nextstep -c "select u.username, t.title, t.bucket, t.status from tasks t join users u on u.id = t.user_id order by u.id, t.position"
 ```
 
 ## AI 模型连接（API Key）
 
-侧栏的“AI 模型”（手机上在右上角“演示数据”菜单里）管理连接各家模型的 API Key：Anthropic（Claude）、OpenAI、DeepSeek、Google Gemini，以及通义千问、Kimi、智谱、豆包、硅基流动、OpenRouter、本机 Ollama 等 OpenAI 兼容接口。可以同时连多家、多个 Key，每个连接单独启用/停用、测试连接、看模型列表、选默认模型、“试一试”发一句话。
+登录后侧栏的“AI 模型”（手机上在右上角的账号菜单里）管理连接各家模型的 API Key：Anthropic（Claude）、OpenAI、DeepSeek、Google Gemini，以及通义千问、Kimi、智谱、豆包、硅基流动、OpenRouter、本机 Ollama 等 OpenAI 兼容接口。可以同时连多家、多个 Key，每个连接单独启用/停用、测试连接、看模型列表、选默认模型、“试一试”发一句话。
 
+- 这套连接全站共用：任何登录的普通账号都能用和管理；演示账号免密就能进，不让它用（接口返回 403，入口也不显示）。
 - Key 只在服务器上：用 `.env` 里的 `AI_MASTER_KEY` 加密（AES-256-GCM）后存进 `ai_connections` 表；调用模型也在服务器上完成，浏览器和接口响应里只有末尾 4 位。不设 `AI_MASTER_KEY` 页面也能打开，只是保存不了 Key。
 - 服务器里统一的对话入口是 `POST /api/ai/chat`（或者在后端代码里 `import { chat } from './ai/index.ts'`），各家的差异和错误翻译都包在 `server/ai/adapters/` 里。
 - 本机不用真 Key 也能试：`npm run fake-ai` 起一个模拟四家接口的假服务器（8899 端口），添加连接时在“使用中转地址”里填它打印的地址，Key 填 `good-任意字符`。
@@ -66,7 +101,7 @@ docker exec -it nextstep-db psql -U postgres -d nextstep -c "select id, title, b
 
 ## 三条演示路径
 
-右上角的“演示数据”菜单可以切换场景，也可以“重置演示”恢复初始数据。数据库里的数据会一起换成初始示例。
+在登录页点“看看演示”进入演示账号。右上角的“演示数据”菜单（只有演示账号有）可以切换场景，也可以“重置演示”恢复初始数据。演示账号在数据库里的数据会一起换成初始示例，其他账号不受影响。
 
 1. **普通启动**：首页 → AI 先帮我做 → 在抽屉里查看、编辑、复制草稿 → 采用这版 → 出现“完成了”横幅（可撤销，可反馈难度），下一步自动就位；进展页能看到行动和成果。
 2. **低精力／卡住**：演示菜单选“低精力／卡住” → 卡住了 → 选原因：
@@ -113,9 +148,11 @@ docker exec -it nextstep-db psql -U postgres -d nextstep -c "select id, title, b
 
 ## 结构
 
-- `src/data/seed.ts`：三个演示场景的初始数据
+- `src/data/seed.ts`：三个演示场景的初始数据，以及新账号的空白状态
 - `src/state/store.tsx`：统一状态（任务、阶段、成果、时间线、对话）
-- `src/lib/sync.ts`：状态和数据库之间的同步（启动时取数据、改动后保存、断线重试、版本冲突）
+- `src/lib/sync.ts`：状态和数据库之间的同步（启动时取数据、改动后保存、断线重试、版本冲突、登录过期）
+- `src/lib/account.ts`：当前账号、登录/注册/演示/退出的接口、按账号区分的本机存储键
+- `src/pages/LoginPage.tsx`：登录、凭邀请码注册、看看演示
 - `server/`：后端和数据表，见上面“数据库”一节
 - `server/ai/`、`src/ai/`：AI 模型连接（API Key 管理、各家适配器、统一对话入口、设置页），见 `server/ai/README.md`
 - `src/lib/mockAI.ts`：模拟 AI 的全部规则（草稿、整理建议、卡住调整、助手关键词）

@@ -1,5 +1,23 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { BatteryLow, BatteryMedium, Bot, Check, ChevronDown, CircleHelp, Footprints, Inbox, ListTodo, MessageCircle, PanelRightClose, RotateCcw, Route, Sprout, X } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  BatteryLow,
+  BatteryMedium,
+  Bot,
+  Check,
+  ChevronDown,
+  CircleHelp,
+  Footprints,
+  Inbox,
+  ListTodo,
+  LogOut,
+  MessageCircle,
+  PanelRightClose,
+  RotateCcw,
+  Route,
+  Sprout,
+  UserRound,
+  X,
+} from 'lucide-react'
 import type { Page, Scenario } from '../data/types'
 import { inboxItems, useApp } from '../state/store'
 import { todayLabel } from '../lib/dates'
@@ -45,7 +63,7 @@ export function SkipLink() {
 }
 
 export function Sidebar() {
-  const { page, go, state, storage } = useApp()
+  const { page, go, state, storage, user } = useApp()
   const inboxCount = inboxItems(state).length
   const openCount = state.tasks.filter((t) => t.status !== 'done').length
   return (
@@ -89,21 +107,24 @@ export function Sidebar() {
           <span className="flex-1 text-left">全部事项</span>
           <span className="text-[12px] tabular-nums">{openCount}</span>
         </button>
-        <button
-          onClick={() => go('ai')}
-          aria-current={page === 'ai' ? 'page' : undefined}
-          className={cx(
-            'group flex h-9 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors',
-            page === 'ai' ? 'bg-surface font-semibold text-ink shadow-[var(--shadow-card)] ring-1 ring-line' : 'text-muted hover:bg-sunken hover:text-ink',
-          )}
-        >
-          <Bot size={16} aria-hidden className={page === 'ai' ? 'text-accent' : undefined} />
-          <span className="flex-1 text-left">AI 模型</span>
-        </button>
+        {/* 演示账号免密就能进，服务器不让它用 AI 连接，入口也不显示 */}
+        {!user.isDemo && (
+          <button
+            onClick={() => go('ai')}
+            aria-current={page === 'ai' ? 'page' : undefined}
+            className={cx(
+              'group flex h-9 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors',
+              page === 'ai' ? 'bg-surface font-semibold text-ink shadow-[var(--shadow-card)] ring-1 ring-line' : 'text-muted hover:bg-sunken hover:text-ink',
+            )}
+          >
+            <Bot size={16} aria-hidden className={page === 'ai' ? 'text-accent' : undefined} />
+            <span className="flex-1 text-left">AI 模型</span>
+          </button>
+        )}
       </nav>
 
       <p className="mt-auto px-2 text-[12px] leading-relaxed text-muted">
-        演示原型
+        {user.isDemo ? '演示账号 · 虚构示例' : <span className="break-all">账号：{user.username}</span>}
         <br />
         {storage === 'db' ? '数据存在 PostgreSQL' : '没连上数据库，这次只存在本机'}
       </p>
@@ -119,8 +140,9 @@ const SCENARIOS: { id: Scenario; label: string; hint: string }[] = [
 
 /** 顶部低调标识“演示数据”，同时也是切换演示场景的菜单 */
 function DemoMenu() {
-  const { state, loadScenario, resetDemo, startTour, storage, go } = useApp()
+  const { state, loadScenario, resetDemo, startTour, storage, signOut } = useApp()
   const m = useMenu()
+  const [leaving, setLeaving] = useState(false)
   return (
     <div className={cx('relative', m.open && 'z-40')} ref={m.rootRef}>
       <button
@@ -189,7 +211,54 @@ function DemoMenu() {
             新手引导
             <span className="ml-auto text-[12px] text-muted">带我走一遍</span>
           </button>
-          {/* 手机上没有侧栏，AI 模型设置从这里进 */}
+          {/* 演示账号不单独放账号菜单（手机顶栏放不下），退出放在这里 */}
+          <div className="my-1.5 h-px bg-line" />
+          <button
+            role="menuitem"
+            disabled={leaving}
+            onClick={() => {
+              setLeaving(true)
+              void signOut()
+            }}
+            className={cx(menuItem, 'items-center')}
+          >
+            <LogOut size={15} className="text-muted" aria-hidden />
+            退出演示
+            <span className="ml-auto text-[12px] text-muted">回到登录页</span>
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** 账号菜单：现在是谁、新手引导、退出登录。只给普通账号；演示账号的这些都在“演示数据”菜单里 */
+function AccountMenu({ compact = false }: { compact?: boolean }) {
+  const { user, startTour, signOut, storage, go } = useApp()
+  const m = useMenu()
+  const [leaving, setLeaving] = useState(false)
+  const name = user.username
+  return (
+    <div className={cx('relative', m.open && 'z-40')} ref={m.rootRef}>
+      <button
+        {...m.triggerProps}
+        data-tour="account"
+        aria-label={`账号：${name}，点开可以退出登录`}
+        className={cx(
+          'inline-flex h-8 max-w-[160px] items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium transition-colors touch:h-11',
+          m.open ? 'bg-sunken text-ink' : 'text-ink-2 hover:bg-sunken hover:text-ink',
+        )}
+      >
+        <UserRound size={16} aria-hidden className="shrink-0" />
+        {!compact && <span className="truncate">{name}</span>}
+      </button>
+      {m.open && (
+        <div {...m.listProps} aria-label="账号" className={cx(menuPanel, 'right-0 top-[calc(100%+6px)] w-[min(260px,calc(100vw-24px))] origin-top-right')}>
+          <div className="px-3 pb-1.5 pt-2">
+            <div className="truncate text-[14px] font-medium text-ink">{name}</div>
+            <div className="text-[12px] text-muted">{storage === 'db' ? '数据存在服务器上，换设备登录也在' : '没连上服务器，这次只存在本机'}</div>
+          </div>
+          <div className="my-1.5 h-px bg-line" />
           <button
             role="menuitem"
             onClick={() => {
@@ -201,6 +270,29 @@ function DemoMenu() {
             <Bot size={15} className="text-muted" aria-hidden />
             AI 模型设置
             <span className="ml-auto text-[12px] text-muted">连接模型的 Key</span>
+          </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              m.close(false)
+              startTour()
+            }}
+            className={cx(menuItem, 'items-center')}
+          >
+            <CircleHelp size={15} className="text-muted" aria-hidden />
+            新手引导
+          </button>
+          <button
+            role="menuitem"
+            disabled={leaving}
+            onClick={() => {
+              setLeaving(true)
+              void signOut()
+            }}
+            className={cx(menuItem, 'items-center')}
+          >
+            <LogOut size={15} className="text-muted" aria-hidden />
+            退出登录
           </button>
         </div>
       )}
@@ -264,7 +356,7 @@ function EnergyToggle({ align = 'left' }: { align?: 'left' | 'right' }) {
 }
 
 export function TopBar() {
-  const { assistantOpen, setAssistantOpen } = useApp()
+  const { assistantOpen, setAssistantOpen, user } = useApp()
   return (
     <header className="sticky top-0 z-20 border-b border-line/70 bg-canvas/90 backdrop-blur-md">
       {/* 手机与平板：一行放下，省出纵向空间 */}
@@ -272,7 +364,7 @@ export function TopBar() {
         <Logo compact />
         <div className="ml-auto flex items-center gap-2">
           <EnergyToggle align="right" />
-          <DemoMenu />
+          {user.isDemo ? <DemoMenu /> : <AccountMenu compact />}
         </div>
       </div>
 
@@ -280,7 +372,8 @@ export function TopBar() {
         <span className="text-[13px] tabular-nums text-muted">{todayLabel()}</span>
         <EnergyToggle />
         <div className="ml-auto flex items-center gap-2">
-          <DemoMenu />
+          {/* 演示数据和场景切换只属于演示账号（退出也在那个菜单里）；普通账号是账号菜单 */}
+          {user.isDemo ? <DemoMenu /> : <AccountMenu />}
           <button
             onClick={() => setAssistantOpen(!assistantOpen)}
             aria-pressed={assistantOpen}

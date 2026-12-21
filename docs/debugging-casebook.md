@@ -284,7 +284,121 @@ document.getAnimations().forEach((a) => {
 
 ---
 
-## 案例 5：Gemini 的“限流”“过载”测试每条要多等 6 秒，别家都不到 1 秒
+## 案例 5：新注册的账号 id 是 8，可库里一共才 3 个账号
+
+- 日期：2026-12-21
+- 分支：`feat/accounts`，提交 `f7e8603`（多账号，修复包含在内）
+- 相关代码：`server/accounts.ts` 的 `ensureDemoUser`、`server/migrate.ts` 的 `prepareDatabase`、`server/schema.sql` 的 `users.id`（`bigint generated always as identity`）
+
+### 现象
+
+在迁移测试库 `nextstep_migtest` 上用接口测注册：迁移出来的账号是 1，演示账号是 2，接着用邀请码注册 `newbie`，返回的却是：
+
+```
+register (code typed lowercase, no dashes): {"user":{"id":8,"username":"newbie","isDemo":false}} 200
+```
+
+库里只有 3 个账号，id 3 到 7 都不存在。功能上没错（id 本来就不保证连续），但“每次都跳号”说明有什么东西在反复白白占用 id。
+
+### 怎么查的
+
+identity 列背后是一个序列（`users_id_seq`）。序列的特点是：取了号就不还，事务回滚也不还。所以问题变成：在这之前，有哪些语句向 `users` 插过行（或者试图插过）？
+
+1. **猜测一：注册时用户名重复的那次失败插入占了一个号。** 测试里确实有一步故意用已存在的用户名注册（返回 409 “这个用户名已经有人用了”）。`insert` 先取号、再检查唯一索引，冲突时报 23505 回滚，号不还。这能解释 1 个，解释不了 5 个。
+2. **猜测二：每次启动都在占号。** `prepareDatabase()` 每次都会执行 `ensureDemoUser`，当时写的是：
+
+   ```sql
+   insert into users (username, is_demo) values ('demo', true) on conflict do nothing
+   ```
+
+   演示账号已经存在时它什么都不插，但 `on conflict do nothing` 也是先取号再发现冲突。服务启动和 `admin.ts` 的每条命令都会调用 `prepareDatabase()`。
+
+   按时间顺序数一遍：第一次启动建了 1（迁移账号）和 2（演示账号）；之后 `admin.ts set-password`、`admin.ts users`、第二次启动、`admin.ts invite` 四次调用各占一个号（3、4、5、6）；重名注册失败占 7；`newbie` 拿到 8。和现象完全对上。
+
+3. **做实验确认**（在另一个测试库 `nextstep_migtest2` 上）：
+
+   ```
+   seq before: 2
+   after 2 startups (new ensureDemoUser): 2
+   after 1 old-style 'on conflict do nothing': 3
+   ```
+
+   换成新写法后连续两次调用，序列不动；手动执行一次旧写法，序列加 1，表里却没有多出行。
+
+### 根因
+
+`insert ... on conflict do nothing` 在检测冲突之前就已经从序列取了值。它适合“偶尔可能冲突”的插入；放在“每次启动都执行、几乎每次都冲突”的地方，每执行一次就浪费一个 id。
+
+### 怎么修
+
+`ensureDemoUser` 改成先判断再插，已经有演示账号时根本不执行插入，也就不取号：
+
+```sql
+insert into users (username, is_demo)
+select $1, true where not exists (select 1 from users where is_demo)
+```
+
+两个进程同时启动时，`prepareDatabase()` 整个在事务里并先拿 `pg_advisory_xact_lock`，不会两个都判断“不存在”再各插一条；万一真有，`users_one_demo_key`（`is_demo` 上的部分唯一索引）也会挡住第二条。
+
+注册时用户名重复占掉的那个号没有处理：那是真实的插入尝试，跳一个号无所谓。
+
+### 怎么证明
+
+上面第 3 步的实验：新写法调用两次序列不变（2 → 2），旧写法调用一次序列加 1（2 → 3）。
+
+### 经验
+
+- **序列/identity 的号取了就不还**：失败的插入、回滚的事务、`on conflict do nothing` 都会占号。id 跳号本身不是 bug，但“规律地跳”值得查，往往说明有语句在反复做无用功。
+- **数清楚“谁碰过它”**：把测试过程中每一次可能插入的调用按顺序列出来，和缺的号逐个对上，比猜更快。
+- **“幂等的初始化”优先写成先判断再插**（`insert ... select ... where not exists`），而不是靠冲突兜底；冲突兜底留给真正的并发竞争。
+
+---
+
+## 案例 6：验证时的两个坑：后台命令里的变量丢了，“刷新”其实没刷新
+
+- 日期：2026-12-21
+- 分支：`feat/accounts`（只影响验证过程，代码没改）
+
+### 现象
+
+1. 用旧版后端读一份“迁移前”的数据做对照，命令大致是：
+
+   ```bash
+   S=暂存目录 && mkdir -p "$S" && DATABASE_URL=... node old/server/index.ts > "$S/old-server.log" 2>&1 &
+   sleep 4; curl -s -o "$S/before.json" ... ; cat "$S/old-server.log"
+   ```
+
+   输出 `cat: /old-server.log: No such file or directory`，而 `wc -c "$S/before.json"` 显示的路径是 `/before.json`，文件写到了根目录。之后 `kill %1` 也没停掉旧后端，8797 端口还在监听。
+
+2. 浏览器验证“数据来自数据库，不是本机副本”：先 `localStorage.clear()`，再导航到当前地址 `http://localhost:5183/#inbox`，页面上数据还在，看起来通过了。但紧接着读 `localStorage`，结果是空数组：登录后的启动流程一定会写本机副本，空的说明页面根本没重新加载。
+
+### 怎么查的
+
+1. `/old-server.log` 说明 `$S` 是空的。整行是 `A && B && C &`：`&` 作用于整个 `&&` 链，整个链在一个子 shell 里后台运行，`S=...` 的赋值只在子 shell 里生效，后面的 `curl`、`cat` 在父 shell 里看到的 `$S` 是空的。`kill %1` 杀掉的是子 shell，不是它启动的 `node`。用 `netstat -ano` 找到监听 8797 的 PID，`tasklist` 确认是 `node.exe`，按 PID 停掉。
+2. 导航到和当前地址只差（甚至完全相同的）`#hash` 的 URL，浏览器只做同文档跳转，不重新加载。用 `location.reload()` 真正刷新，再看 `performance.getEntriesByType('navigation')[0].type` 是 `"reload"`，`localStorage` 里重新出现 `nextstep-u2-v1` 等键，页面数据仍在：这次才证明数据来自数据库。
+
+### 根因
+
+1. shell 的 `&` 优先级低于 `&&`，变量赋值连同整个链进了后台子 shell。
+2. 只改 hash 的导航不会重新加载页面。
+
+### 怎么修
+
+1. 变量单独一行赋值，后台只放要后台跑的那一条命令，并用 `$!` 记下 PID：`S=...; mkdir -p "$S"; node ... & PID=$!`。
+2. 要验证“刷新后还在”，用 `location.reload()`（或换一个查询参数），并检查导航类型确实是 `reload`。
+
+### 怎么证明
+
+改写后 `before.json` 写进了暂存目录，旧后端按 `$!` 记下的 PID 能正常停掉；`location.reload()` 之后导航类型为 `reload`，清空的本机存储被启动流程重新写入，页面数据来自数据库。
+
+### 经验
+
+- **验证结果和预期“好得可疑”时，再看一眼旁证。** 这次是本机存储为空这个矛盾暴露了“没刷新”。
+- **后台命令只放一条**，需要的变量在前面单独赋值；停进程用 PID，不用作业号。
+
+---
+
+## 案例 7：Gemini 的“限流”“过载”测试每条要多等 6 秒，别家都不到 1 秒
 
 - 日期：2026-12-21
 - 分支：`feat/ai-keys`，提交 `06b4a6c`（AI 模型连接，修复包含在内）

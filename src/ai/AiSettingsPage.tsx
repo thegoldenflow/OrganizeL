@@ -63,14 +63,18 @@ export function AiSettingsPage() {
         )}
       </header>
 
-      {loadError && (
-        <div className="space-y-3">
-          <ErrorNote message={`读取 AI 设置失败：${loadError.message}`} />
-          <Button size="sm" icon={<RefreshCcw size={14} aria-hidden />} onClick={load}>
-            重试
-          </Button>
-        </div>
-      )}
+      {loadError &&
+        (loadError.code === 'permission' ? (
+          // 演示账号：服务器不让用，重试也没用
+          <ErrorNote message={loadError.message} />
+        ) : (
+          <div className="space-y-3">
+            <ErrorNote message={`读取 AI 设置失败：${loadError.message}`} />
+            <Button size="sm" icon={<RefreshCcw size={14} aria-hidden />} onClick={load}>
+              重试
+            </Button>
+          </div>
+        ))}
 
       {!loadError && (!providers || !conns) && (
         <div className="space-y-3" aria-busy="true" aria-label="正在读取">

@@ -8,6 +8,8 @@
 #   IMAGE_TAG=v0.1.0        要运行的镜像版本
 #   AI_MASTER_KEY=...       AI 模型设置页加密 API Key 用的主密钥（openssl rand -base64 32）。
 #                           不设也能启动，只是设置页保存不了 Key；设了以后不要再改，改了要把 Key 全部重填
+# 可选：
+#   LEGACY_OWNER=...        从单用户版本（v0.1.x）升级时，旧数据归到这个用户名（默认 owner），见 deploy/README.md
 #
 # 镜像在本机构建，用 docker save | ssh docker load 传到服务器，没有推到 Docker Hub，
 # 所以 pull_policy 设成 never：万一有人执行 docker compose pull，也不会去 Hub 找一个不存在的镜像。
@@ -52,6 +54,7 @@ services:
     environment:
       PORT: "8787"
       DATABASE_URL: postgres://nextstep:${POSTGRES_PASSWORD}@db:5432/nextstep
+      LEGACY_OWNER: ${LEGACY_OWNER:-owner}
       AI_MASTER_KEY: ${AI_MASTER_KEY:-}
     ports:
       - "127.0.0.1:8787:8787"

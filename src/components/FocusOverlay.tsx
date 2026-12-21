@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, CornerDownLeft, LifeBuoy, LogOut, Timer } from 'lucide-react'
 import { focusTask, uid, useApp, useBackHandler } from '../state/store'
-import { STORAGE_KEY } from '../data/seed'
+import { storageKey } from '../lib/account'
 import { useDialog, useMedia, useNow } from '../lib/hooks'
 import { Button, KeepPhrases, cx } from './ui'
 
@@ -10,18 +10,18 @@ import { Button, KeepPhrases, cx } from './ui'
  * 对时间不敏感的人，把时间“摆在眼前”能帮助感知时间（Barkley 关于 ADHD 的“把时间外化”建议）；
  * 倒计时则会带来截止压力，所以默认关闭，想用的人点一下“计时”，下次进来还记得。
  */
-const TIMER_KEY = `${STORAGE_KEY}-focus-timer`
+const timerKey = () => storageKey('focus-timer')
 function readTimerPref() {
   try {
-    return localStorage.getItem(TIMER_KEY) === '1'
+    return localStorage.getItem(timerKey()) === '1'
   } catch {
     return false
   }
 }
 function writeTimerPref(on: boolean) {
   try {
-    if (on) localStorage.setItem(TIMER_KEY, '1')
-    else localStorage.removeItem(TIMER_KEY)
+    if (on) localStorage.setItem(timerKey(), '1')
+    else localStorage.removeItem(timerKey())
   } catch {
     /* 隐私模式下忽略 */
   }

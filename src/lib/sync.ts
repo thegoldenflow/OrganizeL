@@ -1,10 +1,12 @@
 import type { AppState } from '../data/types'
-import { buildScenario, loadState, saveState, STATE_VERSION, STORAGE_KEY } from '../data/seed'
+import { initialState, loadState, saveState, STATE_VERSION } from '../data/seed'
+import { storageKey, type User } from './account'
 
 /*
  * 前端和数据库之间的同步。
  *
  * - 数据库（PostgreSQL，经 /api/state）是正本；浏览器里的 localStorage 是一份随时可用的副本。
+ *   每个账号的数据各存各的：服务端按登录的账号读写，本机副本的键里带账号 id（见 lib/account.ts）。
  * - 每次数据变化：先写本机副本，停顿一会儿（DEBOUNCE_MS）再整份存进数据库。
  * - 版本号（revision）防止互相覆盖：存的时候带上“我基于第几版改的”，
  *   数据库里已经有更新的版本（另一个标签页先存了），服务端会拒绝（409）并把最新版本发回来。
@@ -26,13 +28,16 @@ interface SyncMeta {
   dirty: boolean
 }
 
-const META_KEY = `${STORAGE_KEY}-db`
+const metaKey = () => storageKey('db')
 const DEBOUNCE_MS = 400
 const RETRY_MS = 5000
 
+/** 登录过期了（服务端回 401）：不再重试，回到登录页 */
+export class AuthLost extends Error {}
+
 function readMeta(): SyncMeta {
   try {
-    const m = JSON.parse(localStorage.getItem(META_KEY) ?? 'null') as SyncMeta | null
+    const m = JSON.parse(localStorage.getItem(metaKey()) ?? 'null') as SyncMeta | null
     if (m && typeof m.dirty === 'boolean') return m
   } catch {
     /* 读不到就当没同步过 */
@@ -42,7 +47,7 @@ function readMeta(): SyncMeta {
 
 function writeMeta(m: SyncMeta) {
   try {
-    localStorage.setItem(META_KEY, JSON.stringify(m))
+    localStorage.setItem(metaKey(), JSON.stringify(m))
   } catch {
     /* 隐私模式等情况下忽略 */
   }
@@ -61,6 +66,7 @@ type PutResult = { ok: true; revision: number } | { ok: false; state: AppState; 
 
 async function put(state: AppState, baseRevision: number | null): Promise<PutResult> {
   const res = await request('PUT', { baseRevision, state })
+  if (res.status === 401) throw new AuthLost()
   if (res.status === 409) {
     const latest = (await res.json()) as { state: AppState; revision: number }
     return { ok: false, ...latest }
@@ -70,35 +76,62 @@ async function put(state: AppState, baseRevision: number | null): Promise<PutRes
   return { ok: true, revision }
 }
 
-/** 打开页面时决定用哪一份数据 */
-export async function boot(): Promise<Boot> {
+/**
+ * 退出登录时：本机副本已经全部存进数据库的话，把它删掉（公用电脑上不留下这个账号的数据）；
+ * 还有没存进去的改动就留着，下次登录同一个账号时补存
+ */
+export function dropLocalCopy() {
+  if (readMeta().dirty) return false
+  try {
+    localStorage.removeItem(storageKey())
+    localStorage.removeItem(metaKey())
+  } catch {
+    /* 忽略 */
+  }
+  return true
+}
+
+/**
+ * 打开页面（登录之后）时决定用哪一份数据。
+ * offline：一开始就知道连不上服务器（只有本机副本可用），不再去请求。
+ */
+export async function boot(user: User, offline = false): Promise<Boot> {
   const local = loadState()
   const meta = readMeta()
-  const offline: Boot = { state: local, storage: 'local', revision: meta.revision }
+  const fallback: Boot = { state: local ?? initialState(user.isDemo), storage: 'local', revision: meta.revision }
+  if (offline) return fallback
 
   let res: Response
   try {
     res = await request('GET')
   } catch {
-    return offline
+    return fallback
   }
+  if (res.status === 401) throw new AuthLost()
 
   try {
-    // 数据库还是空的：把本机现有的数据（以前存在浏览器里的，或初始示例）作为第一版存进去
-    if (res.status === 204) return await adopt(local, null)
-    if (!res.ok) return offline
+    // 这个账号在数据库里还没有数据：本机有没存进去的改动就存它，否则给一份初始数据
+    // （新账号是空白，演示账号是演示数据）
+    if (res.status === 204) return await adopt(local && meta.dirty ? local : initialState(user.isDemo), null)
+    if (!res.ok) return fallback
 
     const remote = (await res.json()) as { state: AppState; revision: number }
     // 本机有没存进去的改动，而且是在数据库这一版的基础上改的：补存进去
-    if (meta.dirty && meta.revision === remote.revision) return await adopt(local, remote.revision)
-    // 数据库里是旧格式的数据（前端升级过）：和 localStorage 的做法一样，回到初始示例
-    if (remote.state.version !== STATE_VERSION) return await adopt(buildScenario('normal'), remote.revision)
+    if (local && meta.dirty && meta.revision === remote.revision) return await adopt(local, remote.revision)
+    if (remote.state.version !== STATE_VERSION) {
+      // 数据库里是旧格式的数据（前端升级过）：演示账号直接换成新的演示数据；
+      // 普通账号是用户自己的数据，不能丢，原样接着用
+      if (user.isDemo) return await adopt(initialState(true), remote.revision)
+      console.warn(`[sync] 数据格式版本是 ${remote.state.version}，当前是 ${STATE_VERSION}，按原样接着用`)
+      remote.state = { ...remote.state, version: STATE_VERSION }
+    }
 
     saveState(remote.state)
     writeMeta({ revision: remote.revision, dirty: false })
     return { state: remote.state, storage: 'db', revision: remote.revision }
-  } catch {
-    return offline
+  } catch (e) {
+    if (e instanceof AuthLost) throw e
+    return fallback
   }
 }
 
@@ -118,10 +151,14 @@ export interface SyncHooks {
   onFail: () => void
   /** 之前存不进去，现在存进去了 */
   onRecover: () => void
+  /** 登录过期了：改动留在本机副本里，重新登录后会补存 */
+  onAuthLost: () => void
 }
 
 export interface Sync {
   save: (state: AppState) => void
+  /** 退出登录前：把还在等停顿的改动马上存进去 */
+  flushNow: () => Promise<void>
   /** 关页面时把还没发出去的改动发出去；返回取消监听的函数 */
   bindPageHide: () => () => void
   dispose: () => void
@@ -132,6 +169,7 @@ export function createSync(b: Boot, hooks: SyncHooks): Sync {
   let pending: AppState | null = null
   let inFlight = false
   let failing = false
+  let lost = false
   let timer: number | undefined
 
   const schedule = (ms: number) => {
@@ -141,7 +179,7 @@ export function createSync(b: Boot, hooks: SyncHooks): Sync {
 
   /** 一次只发一个请求：前一个回来、拿到新版本号，才发下一个，保证先改的先存 */
   async function flush() {
-    if (inFlight || !pending) return
+    if (inFlight || !pending || lost) return
     const state = pending
     pending = null
     inFlight = true
@@ -161,8 +199,13 @@ export function createSync(b: Boot, hooks: SyncHooks): Sync {
         failing = false
         hooks.onRecover()
       }
-    } catch {
+    } catch (e) {
       pending ??= state
+      if (e instanceof AuthLost) {
+        lost = true
+        hooks.onAuthLost()
+        return
+      }
       if (!failing) {
         failing = true
         hooks.onFail()
@@ -174,6 +217,16 @@ export function createSync(b: Boot, hooks: SyncHooks): Sync {
     if (pending && !failing) schedule(DEBOUNCE_MS)
   }
 
+  /** 等前一个请求回来，再把剩下的改动存进去（最多等几秒，存不进去也不拦着） */
+  async function flushNow() {
+    window.clearTimeout(timer)
+    const deadline = Date.now() + 5000
+    while ((pending || inFlight) && !failing && !lost && Date.now() < deadline) {
+      if (!inFlight) await flush()
+      else await new Promise((r) => window.setTimeout(r, 50))
+    }
+  }
+
   return {
     save(state) {
       saveState(state)
@@ -182,11 +235,12 @@ export function createSync(b: Boot, hooks: SyncHooks): Sync {
       pending = state
       if (!failing) schedule(DEBOUNCE_MS)
     },
+    flushNow,
     bindPageHide() {
       // 页面关掉时还在等停顿的那份改动：用 keepalive 发出去（浏览器限制这种请求 64KB 以内）。
       // 发没发成功都不要紧：本机副本记着“有没存的改动”，下次打开会补存
       const onHide = () => {
-        if (!pending || inFlight) return
+        if (!pending || inFlight || lost) return
         const body = JSON.stringify({ baseRevision: revision, state: pending })
         if (body.length > 60_000) return
         void fetch('/api/state', { method: 'PUT', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {})
