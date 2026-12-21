@@ -10,6 +10,7 @@ import { NowPage } from './pages/NowPage'
 import { PlanPage } from './pages/PlanPage'
 import { InboxPage } from './pages/InboxPage'
 import { ProgressPage } from './pages/ProgressPage'
+import { AllTasksPage } from './pages/AllTasksPage'
 
 function Shell() {
   const { page, assistantOpen, wide, drawer, focusMode } = useApp()
@@ -47,6 +48,7 @@ function Shell() {
               {page === 'plan' && <PlanPage />}
               {page === 'inbox' && <InboxPage />}
               {page === 'progress' && <ProgressPage />}
+              {page === 'all' && <AllTasksPage />}
             </main>
           </div>
           {wide && assistantOpen && <AssistantPanel variant="column" />}

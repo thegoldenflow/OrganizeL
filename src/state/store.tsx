@@ -124,6 +124,8 @@ export type Action =
   /** 简洁视图里实际专注的分钟数（只在打开计时时记），累加到任务上，用来校准预计时间 */
   | { type: 'add_actual'; taskId: string; mins: number }
   | { type: 'add_item'; id: string; text: string }
+  /** 在规划页某个阶段里直接加一件（不经过待整理） */
+  | { type: 'add_task'; id: string; title: string; stageId: string }
   | { type: 'rename_task'; id: string; title: string }
   | { type: 'set_due'; id: string; due?: string }
   | { type: 'organizing'; ids: string[] }
@@ -429,6 +431,34 @@ function baseReducer(s: AppState, a: Action): AppState {
         createdAt: now(),
       }
       return { ...s, tasks: [...s.tasks, task] }
+    }
+
+    case 'add_task': {
+      const stage = s.stages.find((x) => x.id === a.stageId)
+      const title = a.title.trim()
+      if (!stage || !title || stage.status === 'done') return s
+      const siblings = stageTasks(s, stage.id)
+      const base: Task = {
+        id: a.id,
+        title,
+        // 同一阶段的事一般是同一类（求职路线里都是求职）；阶段还空着，就按标题猜
+        category: siblings[0]?.category ?? organize(title).category,
+        bucket: 'plan',
+        stageId: stage.id,
+        order: Math.max(0, ...siblings.map((t) => t.order)) + 1,
+        status: 'todo',
+        due: parseDue(title),
+        createdAt: now(),
+      }
+      // 和“加入当前规划”一样：系统先拆成几步（标成“AI 拆的”，可以改）
+      const task: Task = { ...base, ...aiStepsPatch(base) }
+      return {
+        ...s,
+        tasks: [...s.tasks, task],
+        // 首页正空着（行动都做完了），加在当前阶段的这件就是下一件
+        focusTaskId: s.focusTaskId ?? (stage.status === 'current' ? task.id : null),
+        events: [...s.events, ev('adjust', `在“${stage.title}”加了一件：${title}`, { taskId: task.id })],
+      }
     }
 
     case 'rename_task':
@@ -791,7 +821,7 @@ const Ctx = createContext<AppContextValue | null>(null)
 
 const pageFromHash = (): Page => {
   const h = location.hash.replace('#', '')
-  return (['now', 'plan', 'inbox', 'progress'] as Page[]).includes(h as Page) ? (h as Page) : 'now'
+  return (['now', 'plan', 'inbox', 'progress', 'all'] as Page[]).includes(h as Page) ? (h as Page) : 'now'
 }
 
 const VIEW_KEY = `${STORAGE_KEY}-view`

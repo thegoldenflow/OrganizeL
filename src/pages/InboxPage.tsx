@@ -75,6 +75,7 @@ export function InboxPage() {
         className="card flex items-end gap-2 p-2 pl-4 transition-[border-color,box-shadow] focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent/10"
       >
         <textarea
+          id="capture-input"
           ref={inputRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -289,9 +290,14 @@ function Groups() {
 
   return (
     <section className="mt-9" aria-labelledby="groups-title">
-      <h2 id="groups-title" className="text-[15px] font-semibold">
-        已放好的事
-      </h2>
+      <div className="flex items-end justify-between gap-3">
+        <h2 id="groups-title" className="text-[15px] font-semibold">
+          已放好的事
+        </h2>
+        <button onClick={() => go('all')} className="hit inline-flex shrink-0 items-center gap-1 rounded-md text-[13px] font-medium text-accent hover:underline">
+          全部事项 <ArrowRight size={13} aria-hidden />
+        </button>
+      </div>
       <p className="mb-3 mt-0.5 text-[13px] text-muted">和规划页、首页共用同一份数据，在任意一处调整都会同步。</p>
       <div className="card overflow-hidden">
         <div role="tablist" aria-label="分组" className="scroll-thin flex gap-1 overflow-x-auto border-b border-line p-1.5">
