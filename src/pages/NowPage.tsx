@@ -21,6 +21,7 @@ import {
   ListChecks,
   Moon,
   PenLine,
+  Pointer,
   Scissors,
   Sparkles,
   Sunrise,
@@ -82,8 +83,8 @@ function NowHome() {
   // 到了休息时间就不再提“约好的时间到了”，和休息提醒不打架
   const planDue = !!planAt && !booked && !rest.active && rest.now.getTime() - planAt.getTime() < 6 * 3600_000
   const restPrompt = rest.active && restDecision === null && !booked
-  // 第一次打开时自动出现的引导，只在普通状态下出现；从菜单里主动打开的，任何时候都显示
-  const showGuide = onboarding === 'manual' || (onboarding === 'first' && !low && !resuming && !resting)
+  // 第一次打开时自动出现的引导，只在普通状态下出现（从菜单里打开的是导览，见 lib/tour.ts）
+  const showGuide = onboarding === 'first' && !low && !resuming && !resting
 
   // 页面开着时到了约好的时间，“约好了”卡片会换成行动卡：焦点如果因此丢了，交给新的主按钮
   const wasBooked = useRef(booked)
@@ -308,7 +309,7 @@ const ONBOARDING: [string, string][] = [
 ]
 
 function Onboarding() {
-  const { setOnboarding } = useApp()
+  const { setOnboarding, startTour } = useApp()
   return (
     <section aria-labelledby="onboard-title" className="mt-4 animate-rise rounded-2xl border border-line bg-surface/70 p-4 sm:p-5">
       <h2 id="onboard-title" tabIndex={-1} className="text-[15px] font-semibold text-ink outline-none">
@@ -331,17 +332,21 @@ function Onboarding() {
         ))}
       </ol>
       {/* 读完再收起：按钮放在最后，也不会被手机右下角的助手按钮挡住 */}
-      <Button
-        size="sm"
-        variant="ghost"
-        className="-ml-3 mt-2"
-        onClick={() => {
-          setOnboarding(false)
-          focusPrimary()
-        }}
-      >
-        知道了
-      </Button>
+      <div className="mt-3 flex flex-wrap items-center gap-1">
+        <Button size="sm" variant="soft" icon={<Pointer size={15} aria-hidden />} onClick={startTour}>
+          带我走一遍
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            setOnboarding(false)
+            focusPrimary()
+          }}
+        >
+          知道了
+        </Button>
+      </div>
     </section>
   )
 }
@@ -493,7 +498,7 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
   }
 
   return (
-    <section className="card relative animate-rise overflow-hidden" aria-labelledby="action-title">
+    <section data-tour="task-card" className="card relative animate-rise overflow-hidden" aria-labelledby="action-title">
       <div className="p-5 sm:p-7">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           {stage ? (
@@ -702,6 +707,7 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
               ) : aiPrimary ? (
                 <Button
                   data-primary-action
+                  data-tour="ai-help"
                   variant="primary"
                   size="lg"
                   className="w-full sm:w-auto"
@@ -714,6 +720,7 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
                 // 低精力时，上面“这一步做完了”就是主按钮，这里不再重复一个“开始第一步”
                 <Button
                   data-primary-action
+                  data-tour="self-start"
                   variant="primary"
                   size="lg"
                   className="w-full sm:w-auto"
@@ -746,6 +753,7 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
                   </Button>
                 ) : (
                   <Button
+                    data-tour="self-start"
                     variant="ghost"
                     className="max-sm:bg-sunken/70"
                     icon={<ListChecks size={15} aria-hidden />}
@@ -758,6 +766,7 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
                   </Button>
                 )}
                 <Button
+                  data-tour="stuck"
                   variant={low ? 'soft' : 'ghost'}
                   className={cx(!low && 'max-sm:bg-sunken/70')}
                   icon={<LifeBuoy size={15} aria-hidden />}

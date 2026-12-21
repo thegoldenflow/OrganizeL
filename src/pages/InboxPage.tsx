@@ -71,6 +71,7 @@ export function InboxPage() {
           e.preventDefault()
           add()
         }}
+        data-tour="capture"
         className="card flex items-end gap-2 p-2 pl-4 transition-[border-color,box-shadow] focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent/10"
       >
         <textarea
