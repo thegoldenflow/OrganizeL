@@ -45,7 +45,7 @@ export function SkipLink() {
 }
 
 export function Sidebar() {
-  const { page, go, state } = useApp()
+  const { page, go, state, storage } = useApp()
   const inboxCount = inboxItems(state).length
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[232px] flex-col border-r border-line bg-canvas px-4 py-5 lg:flex">
@@ -79,7 +79,7 @@ export function Sidebar() {
       <p className="mt-auto px-2 text-[12px] leading-relaxed text-muted">
         演示原型
         <br />
-        数据只保存在这个浏览器里
+        {storage === 'db' ? '数据存在 PostgreSQL' : '没连上数据库，这次只存在本机'}
       </p>
     </aside>
   )
@@ -93,7 +93,7 @@ const SCENARIOS: { id: Scenario; label: string; hint: string }[] = [
 
 /** 顶部低调标识“演示数据”，同时也是切换演示场景的菜单 */
 function DemoMenu() {
-  const { state, loadScenario, resetDemo, setOnboarding, go } = useApp()
+  const { state, loadScenario, resetDemo, setOnboarding, go, storage } = useApp()
   const m = useMenu()
   return (
     <div className={cx('relative', m.open && 'z-40')} ref={m.rootRef}>
@@ -111,6 +111,9 @@ function DemoMenu() {
       {m.open && (
         <div {...m.listProps} aria-label="演示场景" className={cx(menuPanel, 'right-0 top-[calc(100%+6px)] w-[min(300px,calc(100vw-24px))] origin-top-right')}>
           <div className="px-3 pb-1.5 pt-2 text-[12px] font-medium text-muted">界面里都是虚构示例 · 切换演示场景</div>
+          <div className="px-3 pb-1.5 text-[12px] text-muted">
+            {storage === 'db' ? '数据存在 PostgreSQL' : '没连上数据库，这次只存在本机'}
+          </div>
           {SCENARIOS.map((s) => {
             const active = state.scenario === s.id
             return (

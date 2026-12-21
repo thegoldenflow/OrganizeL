@@ -15,7 +15,8 @@ import type {
   Task,
   TimelineEvent,
 } from '../data/types'
-import { buildScenario, loadState, saveState, STORAGE_KEY } from '../data/seed'
+import { buildScenario, STORAGE_KEY } from '../data/seed'
+import { createSync, type Boot, type Storage } from '../lib/sync'
 import { aiHelp, breakdownFor, draftFor, organize, type OrganizeResult, type PlanTemplate } from '../lib/mockAI'
 import { daysFromToday, fromIso, parseDue, restTimeFromText, todayKey } from '../lib/dates'
 import { firstStepOf, planAbsolute, planLabel } from '../lib/plan'
@@ -780,6 +781,8 @@ interface AppContextValue {
   restDecision: RestDecision
   decideRest: (d: RestDecision) => void
   registerBack: (fn: () => void) => () => void
+  /** 数据存在哪：db 是 PostgreSQL；local 是这次没连上数据库，只存在本机 */
+  storage: Storage
 }
 
 const Ctx = createContext<AppContextValue | null>(null)
@@ -799,8 +802,8 @@ const restKey = () => {
   return `${STORAGE_KEY}-rest-${todayKey(d)}`
 }
 
-export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, rawDispatch] = useReducer(reducer, undefined, () => withFocusSteps(loadState()))
+export function AppProvider({ boot, children }: { boot: Boot; children: ReactNode }) {
+  const [state, rawDispatch] = useReducer(reducer, boot.state, withFocusSteps)
   const [page, setPage] = useState<Page>(pageFromHash)
   const [drawer, setDrawer] = useState<DrawerTarget | null>(null)
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1280px)').matches)
@@ -824,8 +827,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const stateRef = useRef(state)
   stateRef.current = state
   const undoRef = useRef<{ snap: AppState; taskId: string } | null>(null)
-
-  useEffect(() => saveState(state), [state])
 
   useEffect(() => {
     const m = window.matchMedia('(min-width: 1280px)')
@@ -965,6 +966,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToast({ id: Date.now(), text, undo })
   }, [])
   const hideToast = useCallback(() => setToast(null), [])
+
+  /* -------- 存数据：本机副本 + PostgreSQL（见 lib/sync.ts） -------- */
+
+  /** 最近一份已经和数据库一致的状态：是它就不用再存 */
+  const syncedRef = useRef<AppState>(boot.state)
+  const syncRef = useRef<ReturnType<typeof createSync> | null>(null)
+  syncRef.current ??= createSync(boot, {
+    onConflict: (latest) => {
+      syncedRef.current = latest
+      dispatch({ type: 'load', state: latest })
+      showToast('这份数据在别的窗口里改过，已换成数据库里的最新版本')
+    },
+    onFail: () => showToast('暂时没存进数据库，改动先留在本机，会自动重试'),
+    onRecover: () => showToast('数据库连上了，改动都已存好'),
+  })
+
+  useEffect(() => {
+    if (state === syncedRef.current) return
+    syncedRef.current = state
+    syncRef.current!.save(state)
+  }, [state])
+
+  useEffect(() => {
+    const sync = syncRef.current!
+    const unbind = sync.bindPageHide()
+    return () => {
+      unbind()
+      sync.dispose()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (boot.storage === 'local') showToast('没连上数据库，这次的改动先存在本机')
+  }, [boot.storage, showToast])
   const [announcement, setAnnouncement] = useState('')
   const announce = useCallback((text: string) => {
     setAnnouncement('')
@@ -1206,8 +1241,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       restDecision,
       decideRest,
       registerBack,
+      storage: boot.storage,
     }),
-    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, onboarding, setOnboarding, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack],
+    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, onboarding, setOnboarding, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
