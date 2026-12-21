@@ -11,13 +11,15 @@ import {
   Ellipsis,
   FileText,
   Hourglass,
+  ListTodo,
   Pencil,
+  Plus,
   RefreshCcw,
   Scissors,
   Target,
 } from 'lucide-react'
 import type { Bucket, Stage, Task } from '../data/types'
-import { MOVE_VERB, focusTask, planAddNote, stageTasks, useApp } from '../state/store'
+import { MOVE_VERB, focusTask, planAddNote, stageTasks, uid, useApp } from '../state/store'
 import { dueLabel } from '../lib/dates'
 import { Button, CategoryTag, Pill, SectionHeader, cx, menuItem, menuPanel } from '../components/ui'
 import { useMenu } from '../lib/hooks'
@@ -25,11 +27,17 @@ import { routeCaption } from '../lib/progress'
 import { directionKind, planDirection, type PlanTemplate } from '../lib/mockAI'
 
 export function PlanPage() {
+  const { go } = useApp()
   return (
     <div className="mx-auto w-full max-w-[1040px] @container">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-semibold tracking-tight">规划</h1>
-        <p className="mt-1 text-[14px] text-muted">方向、路径和取舍都在这里。日常只需要看首页的那一件。</p>
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h1 className="text-[26px] font-semibold tracking-tight">规划</h1>
+          <p className="mt-1 text-[14px] text-muted">方向、路径和取舍都在这里。日常只需要看首页的那一件。</p>
+        </div>
+        <button onClick={() => go('all')} className="hit inline-flex shrink-0 items-center gap-1.5 rounded-md text-[13px] font-medium text-accent hover:underline">
+          <ListTodo size={15} aria-hidden /> 全部事项
+        </button>
       </header>
 
       <DirectionCard />
@@ -338,10 +346,104 @@ function StageItem({ stage, index, last }: { stage: Stage; index: number; last: 
             {tasks.map((t, i) => (
               <ActionRow key={t.id} task={t} canUp={i > 0 && tasks[i - 1].status !== 'done'} canDown={i < tasks.length - 1} />
             ))}
-            {tasks.length === 0 && <li className="text-[13px] text-muted">暂无行动</li>}
+            {tasks.length === 0 && stage.status === 'done' && <li className="text-[13px] text-muted">暂无行动</li>}
+            {stage.status !== 'done' && <StageAdd stage={stage} />}
           </ul>
         )}
       </div>
+    </li>
+  )
+}
+
+/**
+ * 在这个阶段里直接加一件：想清楚了要做什么，就不用先放进待整理再挪过来。
+ * 加完输入框留着、清空，可以接着加；Esc 或“收起”关掉，焦点回到“加一件”。
+ */
+function StageAdd({ stage }: { stage: Stage }) {
+  const { state, dispatch, showToast } = useApp()
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+  const openerRef = useRef<HTMLButtonElement>(null)
+  const inputId = `stage-add-${stage.id}`
+
+  useEffect(() => {
+    if (open) inputRef.current?.focus()
+  }, [open])
+
+  const close = () => {
+    setOpen(false)
+    setText('')
+    requestAnimationFrame(() => openerRef.current?.focus())
+  }
+
+  const add = () => {
+    const title = text.trim()
+    if (!title) return
+    const snap = state
+    const becomesFocus = !state.focusTaskId && stage.status === 'current'
+    dispatch({ type: 'add_task', id: uid('t'), title, stageId: stage.id })
+    showToast(`已加到“${stage.title}”${becomesFocus ? '，首页现在就是这件' : '，AI 先拆好了步骤，可以改'}`, () => {
+      dispatch({ type: 'load', state: snap })
+      showToast('已撤销')
+    })
+    setText('')
+    inputRef.current?.focus()
+  }
+
+  if (!open) {
+    return (
+      <li>
+        <button
+          ref={openerRef}
+          onClick={() => setOpen(true)}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] text-muted transition-colors hover:bg-canvas/70 hover:text-accent-ink touch:min-h-12"
+        >
+          <Plus size={18} aria-hidden className="shrink-0" />
+          在这个阶段加一件
+        </button>
+      </li>
+    )
+  }
+
+  return (
+    <li>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          add()
+        }}
+        className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-surface p-1.5 pl-3 transition-[border-color,box-shadow] focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent/10"
+      >
+        <label htmlFor={inputId} className="sr-only">
+          在“{stage.title}”加一件
+        </label>
+        <input
+          id={inputId}
+          ref={inputRef}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              close()
+            }
+            // 中文输入法选字时的回车不提交（Safari 上 isComposing 不可靠，再看 keyCode 229）
+            if (e.key === 'Enter' && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault()
+          }}
+          enterKeyHint="done"
+          placeholder="这个阶段还要做什么？"
+          className="min-h-9 min-w-[12em] flex-1 bg-transparent text-[14px] outline-none touch:min-h-11"
+        />
+        <div className="ml-auto flex items-center gap-1">
+          <Button type="submit" size="sm" variant={text.trim() ? 'primary' : 'secondary'} disabled={!text.trim()}>
+            加上
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={close}>
+            收起
+          </Button>
+        </div>
+      </form>
     </li>
   )
 }

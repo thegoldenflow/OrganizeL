@@ -172,7 +172,8 @@ export interface AppState {
   justCompleted: { taskId: string; artifactId?: string; feedback?: Feedback } | null
 }
 
-export type Page = 'now' | 'plan' | 'inbox' | 'progress'
+/** all 是“全部事项”：不在主导航里（侧栏下方、规划页和待整理页有入口），日常只看首页那一件 */
+export type Page = 'now' | 'plan' | 'inbox' | 'progress' | 'all'
 
 /** 完成一件事后，用户对难度的反馈 */
 export type Feedback = 'ok' | 'hard' | 'more'

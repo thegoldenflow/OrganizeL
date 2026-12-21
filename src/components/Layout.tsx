@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { BatteryLow, BatteryMedium, Check, ChevronDown, CircleHelp, Footprints, Inbox, MessageCircle, PanelRightClose, RotateCcw, Route, Sprout, X } from 'lucide-react'
+import { BatteryLow, BatteryMedium, Check, ChevronDown, CircleHelp, Footprints, Inbox, ListTodo, MessageCircle, PanelRightClose, RotateCcw, Route, Sprout, X } from 'lucide-react'
 import type { Page, Scenario } from '../data/types'
 import { inboxItems, useApp } from '../state/store'
 import { todayLabel } from '../lib/dates'
@@ -13,7 +13,7 @@ export const NAV: { id: Page; label: string; icon: ReactNode; iconSm: ReactNode 
   { id: 'progress', label: '进展', icon: <Sprout size={18} aria-hidden />, iconSm: <Sprout size={22} aria-hidden /> },
 ]
 
-export const PAGE_TITLE: Record<Page, string> = { now: '现在', plan: '规划', inbox: '待整理', progress: '进展' }
+export const PAGE_TITLE: Record<Page, string> = { now: '现在', plan: '规划', inbox: '待整理', progress: '进展', all: '全部事项' }
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
@@ -47,6 +47,7 @@ export function SkipLink() {
 export function Sidebar() {
   const { page, go, state, storage } = useApp()
   const inboxCount = inboxItems(state).length
+  const openCount = state.tasks.filter((t) => t.status !== 'done').length
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[232px] flex-col border-r border-line bg-canvas px-4 py-5 lg:flex">
       <div className="px-2">
@@ -74,6 +75,20 @@ export function Sidebar() {
             </button>
           )
         })}
+        {/* 次要入口：想找一件事、看看一共有哪些时才用，不和上面四页抢注意力 */}
+        <div aria-hidden className="mx-3 my-2 h-px bg-line" />
+        <button
+          onClick={() => go('all')}
+          aria-current={page === 'all' ? 'page' : undefined}
+          className={cx(
+            'group flex h-9 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors',
+            page === 'all' ? 'bg-surface font-semibold text-ink shadow-[var(--shadow-card)] ring-1 ring-line' : 'text-muted hover:bg-sunken hover:text-ink',
+          )}
+        >
+          <ListTodo size={16} aria-hidden className={page === 'all' ? 'text-accent' : undefined} />
+          <span className="flex-1 text-left">全部事项</span>
+          <span className="text-[12px] tabular-nums">{openCount}</span>
+        </button>
       </nav>
 
       <p className="mt-auto px-2 text-[12px] leading-relaxed text-muted">
