@@ -5,7 +5,14 @@ export type Bucket = 'inbox' | 'plan' | 'maintain' | 'later' | 'archived'
 
 export type TaskStatus = 'todo' | 'draft' | 'done'
 
-export type StuckReason = 'unknown' | 'too_big' | 'distracted'
+/**
+ * 卡住的原因。前三个处理“行为”问题；后三个来自成人 ADHD-CBT 手册的拖延触发因素：
+ * afraid（担心做不好）和 boring（无聊、回报太晚）先换个想法、再只承诺开始几分钟；tired 切到低精力模式。
+ */
+export type StuckReason = 'unknown' | 'too_big' | 'distracted' | 'afraid' | 'boring' | 'tired'
+
+/** 走“换个说法”这条路的两种原因 */
+export type ReframeReason = 'afraid' | 'boring'
 
 export type Adjust =
   | { reason: 'unknown'; example: string; hint: string }
@@ -18,6 +25,8 @@ export type Adjust =
       checks: { id: string; label: string; value: string }[]
     }
   | { reason: 'distracted' }
+  /** 换个说法，再只承诺开始 minutes 分钟（Pychyl：只承诺开始；CBT：认知重构） */
+  | { reason: ReframeReason; minutes: number; step: string }
 
 export interface Suggestion {
   bucket: Exclude<Bucket, 'inbox'>
@@ -55,6 +64,8 @@ export interface Task {
   adjust?: Adjust
   progress?: string[]
   note?: string
+  /** 打开计时时，在简洁视图里实际专注的分钟数（累计）；用来按同类事的实际用时校准预计时间 */
+  actualMins?: number
   /** 来自“待整理”的随手记录 */
   captured?: boolean
   /** 约好的开始时间（ISO）：用户说“现在不方便”时定下的 */
@@ -161,7 +172,8 @@ export interface AppState {
   justCompleted: { taskId: string; artifactId?: string; feedback?: Feedback } | null
 }
 
-export type Page = 'now' | 'plan' | 'inbox' | 'progress'
+/** all 是“全部事项”：不在主导航里（侧栏下方、规划页和待整理页有入口），日常只看首页那一件 */
+export type Page = 'now' | 'plan' | 'inbox' | 'progress' | 'all' | 'ai'
 
 /** 完成一件事后，用户对难度的反馈 */
 export type Feedback = 'ok' | 'hard' | 'more'

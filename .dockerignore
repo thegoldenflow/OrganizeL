@@ -1,0 +1,15 @@
+# 不要把这些送进构建上下文：
+# .env 里有数据库密码，绝对不能进镜像
+.env
+.env.*
+node_modules
+dist
+.git
+.claude
+docs
+deploy
+*.md
+*.zip
+Dockerfile
+.dockerignore
+compose.yaml

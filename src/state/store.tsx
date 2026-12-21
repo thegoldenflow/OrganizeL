@@ -15,7 +15,9 @@ import type {
   Task,
   TimelineEvent,
 } from '../data/types'
-import { buildScenario, loadState, saveState, STORAGE_KEY } from '../data/seed'
+import { buildScenario } from '../data/seed'
+import { createSync, dropLocalCopy, type Boot, type Storage } from '../lib/sync'
+import { currentUser, logout, storageKey, type User } from '../lib/account'
 import { aiHelp, breakdownFor, draftFor, organize, type OrganizeResult, type PlanTemplate } from '../lib/mockAI'
 import { daysFromToday, fromIso, parseDue, restTimeFromText, todayKey } from '../lib/dates'
 import { firstStepOf, planAbsolute, planLabel } from '../lib/plan'
@@ -43,15 +45,20 @@ function writeLS(key: string, value: string | null) {
   }
 }
 
-/** 距离上次打开过了几天（模块加载时只算一次；开发模式下组件会重复渲染，放在这里不会算错） */
-export const VISIT_GAP_DAYS = (() => {
-  const key = `${STORAGE_KEY}-last-visit`
+/**
+ * 距离这个账号上次打开过了几天。第一次用到时算一次并记下（登录之后才知道是哪个账号，所以不能在模块加载时算）；
+ * 之后一直返回同一个数，开发模式下组件重复渲染也不会算错
+ */
+let visitGap: number | null = null
+export function visitGapDays() {
+  if (visitGap !== null) return visitGap
+  const key = storageKey('last-visit')
   const prev = readLS(key)
   const today = todayKey()
   writeLS(key, today)
-  if (!prev) return 0
-  return Math.max(0, Math.round((fromIso(today).getTime() - fromIso(prev).getTime()) / 86400000))
-})()
+  visitGap = prev ? Math.max(0, Math.round((fromIso(today).getTime() - fromIso(prev).getTime()) / 86400000)) : 0
+  return visitGap
+}
 
 /** 分组名称：全应用只用这一套叫法 */
 export const BUCKET_LABEL: Record<Bucket, string> = {
@@ -120,7 +127,11 @@ export type Action =
   | { type: 'save_example'; taskId: string; text: string }
   | { type: 'toggle_step'; taskId: string; index: number }
   | { type: 'log_progress'; taskId?: string; title: string; detail?: string }
+  /** 简洁视图里实际专注的分钟数（只在打开计时时记），累加到任务上，用来校准预计时间 */
+  | { type: 'add_actual'; taskId: string; mins: number }
   | { type: 'add_item'; id: string; text: string }
+  /** 在规划页某个阶段里直接加一件（不经过待整理） */
+  | { type: 'add_task'; id: string; title: string; stageId: string }
   | { type: 'rename_task'; id: string; title: string }
   | { type: 'set_due'; id: string; due?: string }
   | { type: 'organizing'; ids: string[] }
@@ -340,11 +351,22 @@ function baseReducer(s: AppState, a: Action): AppState {
       // 卡住了也是“现在在做”：之前约的时间作废
       const out = patchTask(s, a.taskId, a.adjust ? { adjust: a.adjust, planAt: undefined, planEventId: undefined, planCal: undefined } : { adjust: undefined })
       if (!a.adjust || a.adjust.reason === 'distracted') return out
+      const adj = a.adjust
       const title =
-        a.adjust.reason === 'too_big'
-          ? `当前行动缩小为：${a.adjust.smallTitle}`
-          : `为“${task.title}”给出第一段示例`
-      return { ...out, events: [...out.events, ev('adjust', title, { taskId: task.id, detail: a.adjust.reason === 'too_big' ? '原因：这一步太大' : '原因：不知道怎么做' })] }
+        adj.reason === 'too_big'
+          ? `当前行动缩小为：${adj.smallTitle}`
+          : adj.reason === 'unknown'
+            ? `为“${task.title}”给出第一段示例`
+            : `换个说法，先开始 ${adj.minutes} 分钟：${adj.step}`
+      const detail =
+        adj.reason === 'too_big'
+          ? '原因：这一步太大'
+          : adj.reason === 'unknown'
+            ? '原因：不知道怎么做'
+            : adj.reason === 'afraid'
+              ? '原因：担心做不好'
+              : '原因：无聊、回报太晚'
+      return { ...out, events: [...out.events, ev('adjust', title, { taskId: task.id, detail })] }
     }
 
     case 'update_check':
@@ -399,6 +421,9 @@ function baseReducer(s: AppState, a: Action): AppState {
     case 'log_progress':
       return { ...s, events: [...s.events, ev('progress', a.title, { taskId: a.taskId, detail: a.detail })] }
 
+    case 'add_actual':
+      return a.mins >= 1 ? patchTask(s, a.taskId, (t) => ({ actualMins: (t.actualMins ?? 0) + Math.round(a.mins) })) : s
+
     case 'add_item': {
       const task: Task = {
         id: a.id,
@@ -412,6 +437,34 @@ function baseReducer(s: AppState, a: Action): AppState {
         createdAt: now(),
       }
       return { ...s, tasks: [...s.tasks, task] }
+    }
+
+    case 'add_task': {
+      const stage = s.stages.find((x) => x.id === a.stageId)
+      const title = a.title.trim()
+      if (!stage || !title || stage.status === 'done') return s
+      const siblings = stageTasks(s, stage.id)
+      const base: Task = {
+        id: a.id,
+        title,
+        // 同一阶段的事一般是同一类（求职路线里都是求职）；阶段还空着，就按标题猜
+        category: siblings[0]?.category ?? organize(title).category,
+        bucket: 'plan',
+        stageId: stage.id,
+        order: Math.max(0, ...siblings.map((t) => t.order)) + 1,
+        status: 'todo',
+        due: parseDue(title),
+        createdAt: now(),
+      }
+      // 和“加入当前规划”一样：系统先拆成几步（标成“AI 拆的”，可以改）
+      const task: Task = { ...base, ...aiStepsPatch(base) }
+      return {
+        ...s,
+        tasks: [...s.tasks, task],
+        // 首页正空着（行动都做完了），加在当前阶段的这件就是下一件
+        focusTaskId: s.focusTaskId ?? (stage.status === 'current' ? task.id : null),
+        events: [...s.events, ev('adjust', `在“${stage.title}”加了一件：${title}`, { taskId: task.id })],
+      }
     }
 
     case 'rename_task':
@@ -642,7 +695,8 @@ function baseReducer(s: AppState, a: Action): AppState {
         justCompleted: null,
         events: [
           ...s.events,
-          ev('adjust', `按新方向重新规划：${a.title}`, {
+          // 新账号第一次写方向时，进展里记“定下近期方向”，而不是“重新规划”
+          ev('adjust', s.direction.title.trim() ? `按新方向重新规划：${a.title}` : `定下近期方向：${a.title}`, {
             detail: `${stages.length} 个阶段${pending.size ? `；原来没做完的 ${pending.size} 件放到了稍后考虑` : ''}`,
           }),
         ],
@@ -745,9 +799,11 @@ interface AppContextValue {
   bookPlan: (taskId: string, at: Date, opts?: { refocus?: boolean }) => boolean
   /** 不按约定来了：start 是现在就做，cancel 是撤回约定 */
   cancelPlan: (taskId: string, reason: 'start' | 'cancel') => void
-  /** 新手引导：first 是第一次打开时自动出现，manual 是从菜单里主动打开 */
-  onboarding: false | 'first' | 'manual'
-  setOnboarding: (v: false | 'first' | 'manual') => void
+  /** 新手引导卡片：first 是第一次打开时自动出现在首页 */
+  onboarding: false | 'first'
+  setOnboarding: (v: false | 'first') => void
+  /** 新手导览：压暗背景、照亮按钮、小手指着点哪里（lib/tour.ts） */
+  startTour: () => void
   toast: Toast | null
   showToast: (text: string, undo?: () => void) => void
   hideToast: () => void
@@ -764,52 +820,57 @@ interface AppContextValue {
   restDecision: RestDecision
   decideRest: (d: RestDecision) => void
   registerBack: (fn: () => void) => () => void
+  /** 数据存在哪：db 是 PostgreSQL；local 是这次没连上数据库，只存在本机 */
+  storage: Storage
+  /** 现在登录的账号 */
+  user: User
+  /** 先把没存的改动存进去，再退出登录，回到登录页 */
+  signOut: () => Promise<void>
 }
 
 const Ctx = createContext<AppContextValue | null>(null)
 
 const pageFromHash = (): Page => {
   const h = location.hash.replace('#', '')
-  return (['now', 'plan', 'inbox', 'progress'] as Page[]).includes(h as Page) ? (h as Page) : 'now'
+  return (['now', 'plan', 'inbox', 'progress', 'all', 'ai'] as Page[]).includes(h as Page) ? (h as Page) : 'now'
 }
 
-const VIEW_KEY = `${STORAGE_KEY}-view`
-const ONBOARD_KEY = `${STORAGE_KEY}-onboarded`
+// 本机存储的键都带账号（lib/account.ts）：登录之后才知道，所以写成函数，用到时再取
+const viewKey = () => storageKey('view')
+const onboardKey = () => storageKey('onboarded')
 let reloadCleaned = false
 /** “今天到这里”的有效期：到第二天早上 5 点为止 */
 const restKey = () => {
   const d = new Date()
   if (d.getHours() < 5) d.setDate(d.getDate() - 1)
-  return `${STORAGE_KEY}-rest-${todayKey(d)}`
+  return storageKey(`rest-${todayKey(d)}`)
 }
 
-export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, rawDispatch] = useReducer(reducer, undefined, () => withFocusSteps(loadState()))
+export function AppProvider({ boot, children }: { boot: Boot; children: ReactNode }) {
+  const [state, rawDispatch] = useReducer(reducer, boot.state, withFocusSteps)
   const [page, setPage] = useState<Page>(pageFromHash)
   const [drawer, setDrawer] = useState<DrawerTarget | null>(null)
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1280px)').matches)
   const [assistantOpen, setAssistantOpenRaw] = useState<boolean>(() => {
     // 窄屏上助手是浮层，进入时默认收起
     if (window.innerWidth < 1280) return false
-    const v = readLS(`${STORAGE_KEY}-assistant`)
+    const v = readLS(storageKey('assistant'))
     if (v !== null) return v === '1'
     return window.innerWidth >= 1360
   })
   const [processing, setProcessing] = useState<{ taskId: string; step: number } | null>(null)
   const [organizingAll, setOrganizingAll] = useState(false)
-  const [nowView, setNowViewRaw] = useState<'home' | 'self'>(() => (readLS(VIEW_KEY) === 'self' ? 'self' : 'home'))
+  const [nowView, setNowViewRaw] = useState<'home' | 'self'>(() => (readLS(viewKey()) === 'self' ? 'self' : 'home'))
   const [focusMode, setFocusMode] = useState(false)
   const [stuckFor, setStuckForRaw] = useState<string | null>(null)
   const [planFor, setPlanFor] = useState<string | null>(null)
-  const [onboarding, setOnboardingRaw] = useState<false | 'first' | 'manual'>(() => (readLS(ONBOARD_KEY) === '1' ? false : 'first'))
+  const [onboarding, setOnboardingRaw] = useState<false | 'first'>(() => (readLS(onboardKey()) === '1' ? false : 'first'))
   const [toast, setToast] = useState<Toast | null>(null)
   const [restDecision, setRestDecision] = useState<RestDecision>(() => readLS(restKey()) as RestDecision)
   const timers = useRef<number[]>([])
   const stateRef = useRef(state)
   stateRef.current = state
   const undoRef = useRef<{ snap: AppState; taskId: string } | null>(null)
-
-  useEffect(() => saveState(state), [state])
 
   useEffect(() => {
     const m = window.matchMedia('(min-width: 1280px)')
@@ -837,7 +898,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (v: 'home' | 'self') => {
       if (v === 'self') startNow(stateRef.current.focusTaskId)
       setNowViewRaw(v)
-      writeLS(VIEW_KEY, v === 'self' ? 'self' : null)
+      writeLS(viewKey(), v === 'self' ? 'self' : null)
     },
     [startNow],
   )
@@ -853,9 +914,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [startNow],
   )
 
-  const setOnboarding = useCallback((v: false | 'first' | 'manual') => {
+  const setOnboarding = useCallback((v: false | 'first') => {
     setOnboardingRaw(v)
-    writeLS(ONBOARD_KEY, v ? null : '1')
+    writeLS(onboardKey(), v ? null : '1')
   }, [])
 
   /* -------- 浏览器返回键：先关掉浮层，再在页面之间后退 -------- */
@@ -932,13 +993,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       history.pushState(null, '', `#${p}`)
     }
     setNowViewRaw('home')
-    writeLS(VIEW_KEY, null)
+    writeLS(viewKey(), null)
     window.scrollTo({ top: 0 })
   }, [])
 
   const setAssistantOpen = useCallback((v: boolean) => {
     setAssistantOpenRaw(v)
-    writeLS(`${STORAGE_KEY}-assistant`, v ? '1' : '0')
+    writeLS(storageKey('assistant'), v ? '1' : '0')
   }, [])
 
   const say = useCallback((text: string, action?: ChatAction) => {
@@ -949,6 +1010,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToast({ id: Date.now(), text, undo })
   }, [])
   const hideToast = useCallback(() => setToast(null), [])
+
+  /* -------- 存数据：本机副本 + PostgreSQL（见 lib/sync.ts） -------- */
+
+  /** 最近一份已经和数据库一致的状态：是它就不用再存 */
+  const syncedRef = useRef<AppState>(boot.state)
+  const syncRef = useRef<ReturnType<typeof createSync> | null>(null)
+  syncRef.current ??= createSync(boot, {
+    onConflict: (latest) => {
+      syncedRef.current = latest
+      dispatch({ type: 'load', state: latest })
+      showToast('这份数据在别的窗口里改过，已换成数据库里的最新版本')
+    },
+    onFail: () => showToast('暂时没存进数据库，改动先留在本机，会自动重试'),
+    onRecover: () => showToast('数据库连上了，改动都已存好'),
+    onAuthLost: () => {
+      // 改动已经在本机副本里记着“没存进去”，重新登录同一个账号后会补存
+      showToast('登录已过期，请重新登录。刚才的改动留在本机，登录后会补存')
+      window.setTimeout(() => location.reload(), 2500)
+    },
+  })
+
+  useEffect(() => {
+    if (state === syncedRef.current) return
+    syncedRef.current = state
+    syncRef.current!.save(state)
+  }, [state])
+
+  useEffect(() => {
+    const sync = syncRef.current!
+    const unbind = sync.bindPageHide()
+    return () => {
+      unbind()
+      sync.dispose()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (boot.storage === 'local') showToast('没连上数据库，这次的改动先存在本机')
+  }, [boot.storage, showToast])
   const [announcement, setAnnouncement] = useState('')
   const announce = useCallback((text: string) => {
     setAnnouncement('')
@@ -1139,13 +1239,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const resetDemo = useCallback(() => {
     clearTransient()
-    writeLS(STORAGE_KEY, null)
+    writeLS(storageKey(), null)
     // 恢复成第一次打开的样子，引导也回来
     setOnboarding('first')
     rawDispatch({ type: 'load', state: buildScenario('normal') })
     go('now')
     showToast('演示已重置为初始示例')
   }, [clearTransient, go, showToast, setOnboarding])
+
+  /** 导览从“现在”页开始：只收起挡住页面的浮层，不动数据，也不取消正在进行的事（AI 生成、撤销、“今天到这里”） */
+  const startTour = useCallback(() => {
+    setDrawer(null)
+    setStuckFor(null)
+    setPlanFor(null)
+    setFocusMode(false)
+    setNowView('home')
+    if (!wide) setAssistantOpen(false)
+    setOnboarding(false)
+    go('now')
+    // driver.js 只有开始导览时才需要：按需加载，不占首屏的包
+    void import('../lib/tour').then((m) => m.runTour(go))
+  }, [setStuckFor, setNowView, wide, setAssistantOpen, setOnboarding, go])
+
+  const user = currentUser()
+  const signOut = useCallback(async () => {
+    await syncRef.current!.flushNow()
+    dropLocalCopy()
+    await logout()
+    // 整页重新加载：内存里这个账号的状态全部丢掉，回到登录页
+    location.replace(location.pathname)
+  }, [])
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -1176,6 +1299,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       cancelPlan,
       onboarding,
       setOnboarding,
+      startTour,
       toast,
       showToast,
       hideToast,
@@ -1190,8 +1314,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       restDecision,
       decideRest,
       registerBack,
+      storage: boot.storage,
+      user,
+      signOut,
     }),
-    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, onboarding, setOnboarding, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack],
+    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, onboarding, setOnboarding, startTour, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage, user, signOut],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

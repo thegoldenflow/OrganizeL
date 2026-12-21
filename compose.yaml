@@ -1,0 +1,32 @@
+# 本地开发用的 PostgreSQL。
+#   npm run db:start   启动（第一次会下载 postgres:17 镜像），等到数据库能连上才返回
+#   npm run db:stop    停止
+#
+# 数据存在 Docker 卷 nextstep-pgdata 里：停掉、删掉容器都不会丢；
+# 只有 docker compose down -v 才会把数据一起删掉。
+#
+# 这里的账号密码只用于本机开发，端口也只开给本机（127.0.0.1），
+# 和 .env.example 里的 DATABASE_URL 对应。
+
+services:
+  db:
+    image: postgres:17
+    container_name: nextstep-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: nextstep-dev
+      POSTGRES_DB: nextstep
+    ports:
+      # 用 5440：避开本机直接安装的 PostgreSQL 默认的 5432，以及其他项目常用的 5433、5434
+      - "127.0.0.1:5440:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nextstep"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
+    name: nextstep-pgdata
