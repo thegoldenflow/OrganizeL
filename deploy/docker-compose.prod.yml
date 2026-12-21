@@ -1,0 +1,63 @@
+# NextStep 生产部署（服务器 /opt/myapp/nextstep/docker-compose.prod.yml）。
+#
+#   cd /opt/myapp/nextstep
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# 同目录的 .env（权限 600，不进 git）里要有：
+#   POSTGRES_PASSWORD=...   数据库密码，用十六进制字符串（openssl rand -hex 24），放进连接串不用转义
+#   IMAGE_TAG=v0.1.0        要运行的镜像版本
+#
+# 镜像在本机构建，用 docker save | ssh docker load 传到服务器，没有推到 Docker Hub，
+# 所以 pull_policy 设成 never：万一有人执行 docker compose pull，也不会去 Hub 找一个不存在的镜像。
+#
+# 数据存在命名卷 nextstep_pgdata 里。docker compose down 不会删它；down -v 会，不要用。
+# 数据库不对外发布端口；应用只绑 127.0.0.1，由 Caddy 反代并加基本认证。
+
+name: nextstep
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: nextstep_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nextstep
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?在 .env 里设置 POSTGRES_PASSWORD}
+      POSTGRES_DB: nextstep
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nextstep -d nextstep"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # 这台机器上其他应用大多没设内存上限，这里给个上限，免得自己失控时拖累别人。
+    # memswap_limit 和 mem_limit 一样 = 不允许用 swap。
+    mem_limit: 384m
+    memswap_limit: 384m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  app:
+    image: wsyjh8/nextstep:${IMAGE_TAG:?在 .env 里设置 IMAGE_TAG}
+    pull_policy: never
+    container_name: nextstep_app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: "8787"
+      DATABASE_URL: postgres://nextstep:${POSTGRES_PASSWORD}@db:5432/nextstep
+    ports:
+      - "127.0.0.1:8787:8787"
+    mem_limit: 256m
+    memswap_limit: 256m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  pgdata:
+    name: nextstep_pgdata
