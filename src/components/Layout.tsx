@@ -93,12 +93,13 @@ const SCENARIOS: { id: Scenario; label: string; hint: string }[] = [
 
 /** 顶部低调标识“演示数据”，同时也是切换演示场景的菜单 */
 function DemoMenu() {
-  const { state, loadScenario, resetDemo, setOnboarding, go, storage } = useApp()
+  const { state, loadScenario, resetDemo, startTour, storage } = useApp()
   const m = useMenu()
   return (
     <div className={cx('relative', m.open && 'z-40')} ref={m.rootRef}>
       <button
         {...m.triggerProps}
+        data-tour="demo-menu"
         title="界面中的岗位、事项和对话均为虚构示例。点开可切换演示场景"
         className={cx(
           'inline-flex h-8 items-center gap-1 rounded-lg border border-dashed px-2.5 text-[12px] font-medium transition-colors touch:h-11',
@@ -154,15 +155,13 @@ function DemoMenu() {
             role="menuitem"
             onClick={() => {
               m.close(false)
-              setOnboarding('manual')
-              go('now')
-              requestAnimationFrame(() => document.getElementById('onboard-title')?.focus())
+              startTour()
             }}
             className={cx(menuItem, 'items-center')}
           >
             <CircleHelp size={15} className="text-muted" aria-hidden />
             新手引导
-            <span className="ml-auto text-[12px] text-muted">再看一遍</span>
+            <span className="ml-auto text-[12px] text-muted">带我走一遍</span>
           </button>
         </div>
       )}
@@ -186,6 +185,7 @@ function EnergyToggle({ align = 'left' }: { align?: 'left' | 'right' }) {
     <div className={cx('relative', m.open && 'z-40')} ref={m.rootRef}>
       <button
         {...m.triggerProps}
+        data-tour="energy"
         aria-label={`今天的精力：${low ? '偏低' : '正常'}，点开可以调整`}
         className={cx(
           'inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-colors touch:h-11 touch:px-3',

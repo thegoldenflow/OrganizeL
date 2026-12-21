@@ -762,9 +762,11 @@ interface AppContextValue {
   bookPlan: (taskId: string, at: Date, opts?: { refocus?: boolean }) => boolean
   /** 不按约定来了：start 是现在就做，cancel 是撤回约定 */
   cancelPlan: (taskId: string, reason: 'start' | 'cancel') => void
-  /** 新手引导：first 是第一次打开时自动出现，manual 是从菜单里主动打开 */
-  onboarding: false | 'first' | 'manual'
-  setOnboarding: (v: false | 'first' | 'manual') => void
+  /** 新手引导卡片：first 是第一次打开时自动出现在首页 */
+  onboarding: false | 'first'
+  setOnboarding: (v: false | 'first') => void
+  /** 新手导览：压暗背景、照亮按钮、小手指着点哪里（lib/tour.ts） */
+  startTour: () => void
   toast: Toast | null
   showToast: (text: string, undo?: () => void) => void
   hideToast: () => void
@@ -820,7 +822,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
   const [focusMode, setFocusMode] = useState(false)
   const [stuckFor, setStuckForRaw] = useState<string | null>(null)
   const [planFor, setPlanFor] = useState<string | null>(null)
-  const [onboarding, setOnboardingRaw] = useState<false | 'first' | 'manual'>(() => (readLS(ONBOARD_KEY) === '1' ? false : 'first'))
+  const [onboarding, setOnboardingRaw] = useState<false | 'first'>(() => (readLS(ONBOARD_KEY) === '1' ? false : 'first'))
   const [toast, setToast] = useState<Toast | null>(null)
   const [restDecision, setRestDecision] = useState<RestDecision>(() => readLS(restKey()) as RestDecision)
   const timers = useRef<number[]>([])
@@ -870,7 +872,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     [startNow],
   )
 
-  const setOnboarding = useCallback((v: false | 'first' | 'manual') => {
+  const setOnboarding = useCallback((v: false | 'first') => {
     setOnboardingRaw(v)
     writeLS(ONBOARD_KEY, v ? null : '1')
   }, [])
@@ -1198,6 +1200,20 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     showToast('演示已重置为初始示例')
   }, [clearTransient, go, showToast, setOnboarding])
 
+  /** 导览从“现在”页开始：只收起挡住页面的浮层，不动数据，也不取消正在进行的事（AI 生成、撤销、“今天到这里”） */
+  const startTour = useCallback(() => {
+    setDrawer(null)
+    setStuckFor(null)
+    setPlanFor(null)
+    setFocusMode(false)
+    setNowView('home')
+    if (!wide) setAssistantOpen(false)
+    setOnboarding(false)
+    go('now')
+    // driver.js 只有开始导览时才需要：按需加载，不占首屏的包
+    void import('../lib/tour').then((m) => m.runTour(go))
+  }, [setStuckFor, setNowView, wide, setAssistantOpen, setOnboarding, go])
+
   const value = useMemo<AppContextValue>(
     () => ({
       state,
@@ -1227,6 +1243,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
       cancelPlan,
       onboarding,
       setOnboarding,
+      startTour,
       toast,
       showToast,
       hideToast,
@@ -1243,7 +1260,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
       registerBack,
       storage: boot.storage,
     }),
-    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, onboarding, setOnboarding, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage],
+    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, onboarding, setOnboarding, startTour, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

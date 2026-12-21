@@ -5,6 +5,7 @@ import { AssistantFab, MobileTabBar, PAGE_TITLE, Sidebar, SkipLink, ToastHost, T
 import { AssistantOverlay, AssistantPanel } from './components/AssistantPanel'
 import { Drawer } from './components/Drawer'
 import { FocusOverlay } from './components/FocusOverlay'
+import { TourHand } from './components/TourHand'
 import { NowPage } from './pages/NowPage'
 import { PlanPage } from './pages/PlanPage'
 import { InboxPage } from './pages/InboxPage'
@@ -57,6 +58,7 @@ function Shell() {
       <Drawer />
       <FocusOverlay />
       <ToastHost />
+      <TourHand />
     </>
   )
 }
