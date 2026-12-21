@@ -287,7 +287,7 @@ document.getAnimations().forEach((a) => {
 ## 案例 5：Gemini 的“限流”“过载”测试每条要多等 6 秒，别家都不到 1 秒
 
 - 日期：2026-12-21
-- 分支：`feat/ai-keys`，提交见本案例末尾
+- 分支：`feat/ai-keys`，提交 `06b4a6c`（AI 模型连接，修复包含在内）
 - 相关代码：`server/ai/adapters/gemini.ts`（`retryOptions`、`INTERACTION_RETRIES`）、`server/ai/dev/fakeProviders.ts`（假厂商）、`server/ai/ai.test.ts`
 
 ### 现象
