@@ -124,7 +124,7 @@ auth.get('/me', async (req, res) => {
 })
 
 async function signIn(req: Request, res: Response, user: User) {
-  const token = await createSession(user.id)
+  const token = await createSession(user.id, user.isDemo)
   setCookie(req, res, token)
   await touchLogin(user.id)
   res.json({ user })

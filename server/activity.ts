@@ -15,7 +15,11 @@ import { pool } from './db.ts'
  *            按“属于哪一天”读出记录，给以后的统计页用。
  *
  * 只增不减：没有改和删的接口（演示账号的 reset 除外）。表结构见 schema.sql 的 activity。
+ * 例外：演示账号谁都能免密进、能写，只留最近收到的 DEMO_ACTIVITY_MAX 条，免得有人不停地写把磁盘写满。
  */
+
+/** 演示账号最多留多少条行为记录（3 周的模拟历史约 300 条，留足余量） */
+export const DEMO_ACTIVITY_MAX = 3000
 
 const COLS = ['user_id', 'id', 'at', 'tz', 'utc_offset_min', 'local_day', 'type', 'task_id', 'stage_id', 'data', 'source'] as const
 const CASTS = ['bigint', 'text', 'timestamptz', 'text', 'smallint', 'date', 'text', 'text', 'text', 'jsonb', 'text']
@@ -36,12 +40,23 @@ async function insertRows(db: PoolClient, userId: number, rows: Row[]) {
   return inserted
 }
 
-export async function appendActivity(userId: number, rows: Row[], opts: { reset?: boolean } = {}) {
+/**
+ * keep：存完以后这个账号最多留多少条，按收到的先后，最早的先删（只给演示账号用）。
+ * 同一次存进来的收到时间相同，再按 id 排。
+ */
+export async function appendActivity(userId: number, rows: Row[], opts: { reset?: boolean; keep?: number } = {}) {
   const db = await pool.connect()
   try {
     await db.query('begin')
     if (opts.reset) await db.query('delete from activity where user_id = $1', [userId])
     const inserted = await insertRows(db, userId, rows)
+    if (opts.keep !== undefined) {
+      await db.query(
+        `delete from activity where user_id = $1 and id in (
+           select id from activity where user_id = $1 order by received_at desc, id desc offset $2)`,
+        [userId, opts.keep],
+      )
+    }
     await db.query('commit')
     return inserted
   } catch (e) {
@@ -104,7 +119,7 @@ activityRouter.post('/', async (req, res) => {
     }
   })
   if (rejected.length) console.warn(`[activity] 账号 ${user.id} 有 ${rejected.length} 条记录格式不对，已跳过：${rejected[0].error}`)
-  const inserted = await appendActivity(user.id, rows, { reset: !!reset })
+  const inserted = await appendActivity(user.id, rows, { reset: !!reset, keep: user.isDemo ? DEMO_ACTIVITY_MAX : undefined })
   res.json({ inserted, rejected: rejected.slice(0, 20) })
 })
 

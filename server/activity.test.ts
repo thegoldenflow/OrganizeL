@@ -69,9 +69,9 @@ const express = (await import('express')).default
 const { pool } = await import('./db.ts')
 const { prepareDatabase } = await import('./migrate.ts')
 const { readState, writeState } = await import('./stateRepo.ts')
-const { activityRouter } = await import('./activity.ts')
+const { activityRouter, DEMO_ACTIVITY_MAX } = await import('./activity.ts')
 const { requireUser } = await import('./auth.ts')
-const { createSession } = await import('./accounts.ts')
+const { createSession, DEMO_SESSIONS_MAX, userForToken } = await import('./accounts.ts')
 
 let api: string
 let server: ReturnType<ReturnType<typeof express>['listen']>
@@ -281,5 +281,48 @@ describe('行为记录接口', () => {
       [['d-3', 'demo']],
     )
     assert.deepEqual(await q<{ n: number }>('select count(*)::int as n from activity where user_id = 1'), ownerBefore)
+  })
+})
+
+describe('演示账号谁都能写：总量有上限', () => {
+  // 一批 500 条，id 补零，字典序就是先后
+  const batch = (prefix: string, from: number, n: number) =>
+    Array.from({ length: n }, (_, i) => item(`${prefix}-${String(from + i).padStart(5, '0')}`, '2026-12-21T01:00:00.000Z', '2026-12-21'))
+  const count = async (userId: number) => (await q<{ n: number }>('select count(*)::int as n from activity where user_id = $1', [userId]))[0].n
+
+  test(`演示账号只留最近收到的 ${DEMO_ACTIVITY_MAX} 条，最早的先删；别的账号不受影响`, async () => {
+    const total = DEMO_ACTIVITY_MAX + 600
+    const ownerBefore = await count(1)
+    for (let from = 0; from < total; from += 500) {
+      const r = await call('POST', '/', demoCookie, { items: batch('cap', from, Math.min(500, total - from)), reset: from === 0 })
+      assert.equal(r.status, 200)
+    }
+    assert.equal(await count(2), DEMO_ACTIVITY_MAX)
+    const [range] = await q<{ lo: string; hi: string }>('select min(id) as lo, max(id) as hi from activity where user_id = 2')
+    // 第一批（0–499）整批删掉；第二批里 id 最小的 100 条（500–599）也删掉
+    assert.deepEqual(range, { lo: 'cap-00600', hi: `cap-${String(total - 1).padStart(5, '0')}` })
+    assert.equal(await count(1), ownerBefore)
+  })
+
+  test('普通账号不设上限', async () => {
+    const before = await count(1)
+    const total = DEMO_ACTIVITY_MAX + 100
+    for (let from = 0; from < total; from += 500) {
+      const r = await call('POST', '/', ownerCookie, { items: batch('own', from, Math.min(500, total - from)) })
+      assert.equal(r.status, 200)
+    }
+    assert.equal(await count(1), before + total)
+  })
+
+  test(`演示账号最多留 ${DEMO_SESSIONS_MAX} 个登录状态，最久没用的先退出；普通账号不受影响`, async () => {
+    const ownerSessions = (await q<{ n: number }>('select count(*)::int as n from sessions where user_id = 1'))[0].n
+    let last = ''
+    for (let i = 0; i < DEMO_SESSIONS_MAX + 5; i++) last = await createSession(2, true)
+    assert.equal((await q<{ n: number }>('select count(*)::int as n from sessions where user_id = 2'))[0].n, DEMO_SESSIONS_MAX)
+    assert.equal((await userForToken(last))?.user.id, 2)
+    // 最早的那个（before 里建的 demoCookie）已经退出
+    assert.equal((await call('GET', '/', demoCookie)).status, 401)
+    assert.equal((await q<{ n: number }>('select count(*)::int as n from sessions where user_id = 1'))[0].n, ownerSessions)
+    assert.equal((await call('GET', '/', ownerCookie)).status, 200)
   })
 })
