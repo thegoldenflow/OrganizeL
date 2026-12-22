@@ -38,6 +38,16 @@
 
 数据格式版本 `STATE_VERSION` 从 5 升到 6，升级规则在 `src/data/seed.ts` 的 `upgradeState`。
 
+### v0.5.0：先存着、以后再拆
+
+| 字段 | 存在哪 | 说明 |
+|---|---|---|
+| `AppState.savedDirection` `{ title, savedAt }` | `app_state.saved_direction_title`、`saved_direction_at`（只加了这两列） | 写方向时点了“先存着，以后再拆”：只存这句话和存下的时间，不拟路线，现在的方向和路线都不动。以后点“拆解”、确认路线后，它成为近期方向，这里清空；“不要了”也清空。同一时间只存一个，再存一个就换掉 |
+
+加进规划的事（在阶段里加一件、从待整理或稍后考虑移进来）不再马上拆步骤：**没有 `steps` 就是“还没拆”**，没有新字段。规划页上标“未拆”、行尾有“拆解”；成了当前行动时自动拆（和以前“用到时再拆”一样）。
+
+`STATE_VERSION` 从 6 升到 7：只改版本号，旧数据里没有存着的方向，已经拆好的步骤原样保留。
+
 ## 行为记录（activity 表）
 
 ### 每条都有的列
@@ -62,24 +72,26 @@
 | type | 什么时候 | data 里主要有什么 | 统计 |
 |---|---|---|---|
 | `app_opened` | 打开页面（每次加载一次） | `gapDays` 距上次打开几天、`energy` | 时段规律、使用频率 |
-| `direction_set` | 写下或换了近期方向 | `title`、`kind`、`stages`、`movedToLater`、`replan` | 完成节奏 |
+| `direction_set` | 写下或换了近期方向 | `title`、`kind`、`stages`、`movedToLater`、`replan`；拆的是先存着的方向时多 `fromSaved: true`、`savedAt`、`savedMins` 存了多久才拆 | 完成节奏 |
+| `direction_saved` | 方向先存着、还没拆成路线（v0.5.0） | `title`、`hasRoute` 当时有没有正在走的路线、`replaced` 换掉了之前存着的哪一个 | 完成节奏（先存后拆隔多久） |
+| `direction_dropped` | 存着的方向不要了（v0.5.0） | `title`、`savedAt`、`savedMins` | |
 | `stage_started` / `stage_done` | 阶段成为当前 / 做完 | `title`；做完时有 `startedAt`、`stageMins` | 完成节奏 |
-| `task_created` | 记下一件事、在阶段里加一件、重新规划生成的事 | `via`（`inbox` / `focus` 简洁视图里走神时记的 / `plan` / `replan`）、`estimateMins`、`due` | 完成节奏 |
-| `task_moved` | 分组变了 | `from`、`to`、`via`（`manual` / `apply_all` 一键整理 / `unarchive` / `focus` / `replan`） | 完成节奏（拖延、放弃） |
+| `task_created` | 记下一件事、在阶段里加一件、重新规划生成的事 | `via`（`inbox` / `focus` 简洁视图里走神时记的 / `plan` / `replan`）、`estimateMins`、`due`、`steps` 加进来时拆了几步（0 是先存着没拆，v0.5.0） | 完成节奏 |
+| `task_moved` | 分组变了 | `from`、`to`、`via`（`manual` / `apply_all` 一键整理 / `unarchive` / `focus` / `replan`）；移进规划时带 `steps`（v0.5.0） | 完成节奏（拖延、放弃） |
 | `focus_set` | 手动换了当前行动 | `from` 原来那件 | 卡住和精力（来回切换） |
 | `due_set` | 改了期限 | `from`、`to` | 完成节奏 |
 | `work_started` | 开始做：`via` 是 `ai` / `self` / `focus` / `stuck`（`stuck` 只在第一次接触时记） | `first` 是不是第一次开始、`estimateMins`、`planned` 有没有约时间、`stepIndex` 从第几步开始 | 时段规律、完成节奏 |
 | `focus_start` / `focus_end` | 进出简洁视图。**不管开没开“计时”都记**，只进统计，界面照旧不显示，也不拿来校准 | `session`；结束时 `secs` 真正停在这里的秒数（切走、锁屏不算）、`wallSecs` 总时长、`timerShown`、`stepsDone`、`captured` 记下几个念头、`endedBy`（`done` / `exit` / `stuck` / `leave` 关了页面 / `closed`） | 预估 vs 实际、时段规律 |
 | `paused` | 草稿改到一半离开（同一位置只记一次） | `artifactId`、`where` | 完成节奏（中断） |
 | `step_toggled` | 勾上或取消某一步 | `index`、`done`、`doneCount`、`total`、`via` | 卡住（卡在第几步） |
-| `steps_set` | 步骤换了（用户改、AI 拆） | `count`、`by` | |
+| `steps_set` | 步骤换了（用户改、AI 拆） | `count`、`by`、`via`（`break_down` 点了“拆解” / `set_steps` 自己写或改 / `set_focus` 等：成了当前行动时自动拆）；`first` 是不是第一次拆，第一次时 `waitMins` 从放进现在这个分组到拆隔了多久（v0.5.0） | 完成节奏（先存后拆隔多久） |
 | `stuck` | 点“卡住了”选了原因（包括“容易分心”“太累了”） | `reason`、`stepIndex` 卡在第几步、`stepsDone`、`stepsTotal`、`energy` 当时的精力 | 卡住和精力 |
 | `unstuck` | 卡住后缩小的一步做完了、写好了开头 | `how`（`small_step` / `example`） | 卡住和精力 |
 | `energy_set` | 精力切换 | `from`、`to`、`via`（`menu` / `assistant` / `stuck`） | 卡住和精力 |
 | `artifact_drafted` / `artifact_adopted` | AI 写好草稿 / 采用 | `artifactId`、`reworking`、`use` | |
 | `task_done` | 做完一件 | `via`（`complete` / `adopt`）、`estimateMins`、`timerMins`（打开计时时的分钟数）、`createdAt`、`startedAt`、`leadMins` 从记下到做完、`workMins` 从开始到做完、`steps`、`stepsDone`；维持安排里的周期事项带 `recurring: true`（状态不变） | 完成节奏、预估 vs 实际 |
 | `feedback` | 做完后点“刚好 / 有点吃力 / 还有余力” | `level` | 预估 vs 实际 |
-| `undo` | 撤销：`what` 是 `complete` 完成 / `plan` 约时间 / `rework` AI 补完 | | 统计完成数时要去掉被撤销的 |
+| `undo` | 撤销：`what` 是 `complete` 完成 / `plan` 约时间 / `rework` AI 补完 / `break_down` 拆解 / `direction_saved` 先存着 / `direction_dropped` 不要了（后三个 v0.5.0） | | 统计完成数时要去掉被撤销的 |
 | `plan_set` / `plan_started` / `plan_cancelled` | 约时间 / 到点（或提前）开始了 / 撤回约定 | `planAt`；开始时 `lateMins` 比约定晚几分钟（负数是提前） | 时段规律（约了几点、实际几点开始） |
 | `outcome_added` / `outcome_updated` | 记下外部反馈 / 收到回复 | `status`；收到回复时 `waitedMins` | |
 | `rest_decision` | 到了休息时间，选“今天到这里”或“还想做一点” | `decision` | 时段规律 |

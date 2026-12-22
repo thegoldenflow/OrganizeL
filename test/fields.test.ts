@@ -16,7 +16,8 @@ const { dayOf, estimateMinutes, timeZone } = await import('../src/lib/dates.ts')
 const { reducer, taskById } = await import('../src/state/reducer.ts')
 const { activitiesFor } = await import('../src/state/activityRules.ts')
 const { stamp } = await import('../src/lib/activity.ts')
-const { buildScenario, upgradeState, STATE_VERSION } = await import('../src/data/seed.ts')
+const { buildScenario, emptyState, hasDirection, upgradeState, STATE_VERSION } = await import('../src/data/seed.ts')
+const { needsBreakdown } = await import('../src/state/reducer.ts')
 const { demoHistory } = await import('../src/data/demoHistory.ts')
 const { checkActivity, MAX_ITEMS } = await import('../server/activityCheck.ts')
 
@@ -91,18 +92,71 @@ describe('每个操作记下的字段和行为记录', () => {
     assert.equal(one(f.acts, 'task_created').data?.via, 'focus')
   })
 
-  test('加入当前规划：更新 bucketAt，系统拆步骤时带上预计分钟数，记 task_moved 和 steps_set', () => {
+  test('加入当前规划：更新 bucketAt，先存着不拆（task_moved 带 steps: 0）；点“拆解”才拆，带上预计分钟数，记 steps_set', () => {
     const s = buildScenario('normal')
     const { next, acts } = run(s, { type: 'move', id: 'i-ddia', bucket: 'plan' })
     const t = taskById(next, 'i-ddia')!
     assert.equal(t.bucket, 'plan')
     assert.ok(t.bucketAt && t.bucketAt > t.createdAt)
-    assert.equal(t.estimateMins, estimateMinutes(t.estimate))
-    assert.ok(typeof t.estimateMins === 'number')
+    assert.equal(t.steps, undefined)
+    assert.equal(t.estimate, undefined)
+    assert.ok(needsBreakdown(t))
     const m = one(acts, 'task_moved')
-    assert.deepEqual([m.data?.from, m.data?.to, m.data?.via], ['inbox', 'plan', 'manual'])
+    assert.deepEqual([m.data?.from, m.data?.to, m.data?.via, m.data?.steps], ['inbox', 'plan', 'manual', 0])
     assert.equal(m.at, t.bucketAt)
-    assert.equal(one(acts, 'steps_set').data?.by, 'ai')
+    assert.deepEqual(types(acts), ['task_moved'])
+
+    const b = run(next, { type: 'break_down', taskId: 'i-ddia' })
+    const after = taskById(b.next, 'i-ddia')!
+    assert.ok(after.steps!.length >= 2)
+    assert.equal(after.stepsBy, 'ai')
+    assert.equal(after.estimateMins, estimateMinutes(after.estimate))
+    assert.ok(typeof after.estimateMins === 'number')
+    assert.ok(!needsBreakdown(after))
+    const st = one(b.acts, 'steps_set')
+    assert.deepEqual([st.data?.by, st.data?.via, st.data?.first, st.data?.count], ['ai', 'break_down', true, after.steps!.length])
+    assert.equal(typeof st.data?.waitMins, 'number')
+    assert.match(b.next.events.at(-1)!.title, /^把“.+”拆成了 \d+ 步$/)
+  })
+
+  test('拆解：已经有步骤的不重拆，做完的不拆，不存在的不动', () => {
+    const s = buildScenario('normal')
+    assert.equal(reducer(s, { type: 'break_down', taskId: 't-skills' }), s)
+    assert.equal(reducer(s, { type: 'break_down', taskId: 't-browse' }), s)
+    assert.equal(reducer(s, { type: 'break_down', taskId: 'nope' }), s)
+  })
+
+  test('在阶段里加一件：先存着不拆；首页正空着时它成了当前行动，就自动拆好', () => {
+    const s = buildScenario('normal')
+    const a = run(s, { type: 'add_task', id: 't-new', title: '给内推人发一条感谢消息', stageId: 's2' })
+    const t = taskById(a.next, 't-new')!
+    assert.equal(t.steps, undefined)
+    assert.ok(needsBreakdown(t))
+    const c = one(a.acts, 'task_created')
+    assert.deepEqual([c.data?.via, c.data?.steps], ['plan', 0])
+    assert.ok(!a.acts.some((x) => x.type === 'steps_set'))
+
+    // 行动都做完了（首页空着）：加的这件就是下一件，用到了就拆
+    const idle = { ...s, focusTaskId: null }
+    const b = run(idle, { type: 'add_task', id: 't-next', title: '给内推人发一条感谢消息', stageId: 's2' })
+    assert.equal(b.next.focusTaskId, 't-next')
+    const tb = taskById(b.next, 't-next')!
+    assert.ok(tb.steps!.length >= 2)
+    assert.equal(one(b.acts, 'task_created').data?.steps, tb.steps!.length)
+  })
+
+  test('没拆的事设为当前行动：自动拆好（first: true）', () => {
+    const s = buildScenario('normal')
+    assert.ok(needsBreakdown(taskById(s, 't-github')!))
+    const a = run(s, { type: 'set_focus', taskId: 't-github' })
+    assert.equal(a.next.focusTaskId, 't-github')
+    const t = taskById(a.next, 't-github')!
+    assert.ok(t.steps!.length >= 2)
+    assert.equal(t.stepsBy, 'ai')
+    const st = one(a.acts, 'steps_set')
+    assert.deepEqual([st.data?.via, st.data?.first], ['set_focus', true])
+    // 演示数据里它是昨晚 22:13 加的：到现在至少隔了好几个小时
+    assert.ok((st.data?.waitMins as number) > 60)
   })
 
   test('开始做：只记第一次的 startedAt，每次开始都记 work_started', () => {
@@ -169,10 +223,13 @@ describe('每个操作记下的字段和行为记录', () => {
     assert.equal(d.data?.leadMins, Math.round((Date.parse(t.doneAt!) - Date.parse(t.createdAt)) / 60000))
     assert.equal(d.data?.workMins, 0)
 
-    // 把 s2 剩下的两件也做完：s2 完成、s3 成为当前阶段
+    // 把 s2 剩下的三件也做完：s2 完成、s3 成为当前阶段
     let s2 = a.next
     s2 = reducer(s2, { type: 'complete_task', taskId: 't-skills' })
-    const last = run(s2, { type: 'complete_task', taskId: 't-intro' })
+    s2 = reducer(s2, { type: 'complete_task', taskId: 't-intro' })
+    // 先存着没拆的 t-github：成了当前行动时已经自动拆好
+    assert.ok(taskById(s2, 't-github')!.steps!.length >= 2)
+    const last = run(s2, { type: 'complete_task', taskId: 't-github' })
     const stages = Object.fromEntries(last.next.stages.map((x) => [x.id, x]))
     assert.equal(stages.s2.status, 'done')
     assert.ok(stages.s2.doneAt)
@@ -290,6 +347,93 @@ describe('每个操作记下的字段和行为记录', () => {
   })
 })
 
+describe('方向先存着、以后再拆', () => {
+  const plan = {
+    kind: 'project' as const,
+    category: '个人项目' as const,
+    horizon: '未来 4 周',
+    adjustCondition: '两周后看看进度',
+    stages: [
+      { title: '理清功能', outcome: '一份上线要做的功能清单', tasks: [{ title: '列出上线前必须有的功能', estimate: '约 20 分钟' }, { title: '砍掉可以以后再做的', estimate: '约 15 分钟' }] },
+      { title: '做完上线', outcome: '小程序能在手机上用', tasks: [{ title: '提交审核', estimate: '约 30 分钟' }] },
+    ],
+  }
+
+  test('新账号：先存着，不拟路线；首页还是“先定方向”，记 direction_saved（hasRoute: false）', () => {
+    const s = emptyState()
+    const a = run(s, { type: 'save_direction', title: '  三个月内考过英语六级 ' })
+    assert.deepEqual(a.next.savedDirection?.title, '三个月内考过英语六级')
+    assert.ok(a.next.savedDirection!.savedAt)
+    assert.equal(hasDirection(a.next), false)
+    assert.deepEqual(a.next.stages, [])
+    const d = one(a.acts, 'direction_saved')
+    assert.equal(d.at, a.next.savedDirection!.savedAt)
+    assert.deepEqual([d.data?.title, d.data?.hasRoute, d.data?.replaced], ['三个月内考过英语六级', false, undefined])
+
+    // 再存一个：换掉原来存着的
+    const b = run(a.next, { type: 'save_direction', title: '每周跑三次步' })
+    assert.equal(b.next.savedDirection!.title, '每周跑三次步')
+    assert.equal(one(b.acts, 'direction_saved').data?.replaced, '三个月内考过英语六级')
+    // 空的、和存着的一样：什么都不变
+    assert.equal(reducer(b.next, { type: 'save_direction', title: '每周跑三次步' }), b.next)
+    assert.equal(reducer(b.next, { type: 'save_direction', title: '   ' }), b.next)
+  })
+
+  test('新账号：以后点“拆解”、确认路线：方向和路线定下来，存着的清掉；direction_set 带 fromSaved 和存了多久', () => {
+    let s = emptyState()
+    s = reducer(s, { type: 'save_direction', title: '把记账小程序做到能上线' })
+    s = { ...s, savedDirection: { ...s.savedDirection!, savedAt: new Date(Date.now() - 90 * 60_000).toISOString() } }
+    const a = run(s, { type: 'replan', title: '把记账小程序做到能上线', plan, fromSaved: true } as Action)
+    assert.equal(a.next.direction.title, '把记账小程序做到能上线')
+    assert.equal(a.next.savedDirection, undefined)
+    assert.equal(a.next.stages.length, 2)
+    // 第一件成了当前行动，用到了就拆；后面的先不拆
+    const first = taskById(a.next, a.next.focusTaskId)!
+    assert.ok(first.steps!.length >= 2)
+    assert.ok(a.next.tasks.filter((t) => t.id !== first.id).every((t) => !t.steps))
+    const d = one(a.acts, 'direction_set')
+    assert.deepEqual([d.data?.fromSaved, d.data?.replan, d.data?.savedAt], [true, false, s.savedDirection!.savedAt])
+    assert.ok(Math.abs((d.data?.savedMins as number) - 90) <= 1)
+  })
+
+  test('已有路线：先存着不动现在的方向和路线；拆它时重新规划，没拆别的方向时它接着存着', () => {
+    const s = { ...buildScenario('normal'), savedDirection: undefined }
+    const a = run(s, { type: 'save_direction', title: '把记账小程序做到能上线' })
+    assert.equal(a.next.direction, s.direction)
+    assert.equal(a.next.stages, s.stages)
+    assert.equal(a.next.focusTaskId, s.focusTaskId)
+    assert.equal(one(a.acts, 'direction_saved').data?.hasRoute, true)
+    assert.match(a.next.events.at(-1)!.title, /^存下一个方向：/)
+    // 和现在的方向一样：不用另存
+    assert.equal(reducer(s, { type: 'save_direction', title: s.direction.title }), s)
+
+    // 按另一个方向重新规划：存着的那个不受影响
+    const other = run(a.next, { type: 'replan', title: '把数据系统的基础打牢', plan } as Action)
+    assert.equal(other.next.savedDirection, a.next.savedDirection)
+    assert.equal(one(other.acts, 'direction_set').data?.fromSaved, undefined)
+
+    // 拆存着的那个：标题一样也算（没带 fromSaved）
+    const b = run(a.next, { type: 'replan', title: '把记账小程序做到能上线', plan } as Action)
+    assert.equal(b.next.savedDirection, undefined)
+    assert.equal(b.next.direction.title, '把记账小程序做到能上线')
+    assert.equal(taskById(b.next, 't-skills')!.bucket, 'later')
+    const d = one(b.acts, 'direction_set')
+    assert.deepEqual([d.data?.fromSaved, d.data?.replan], [true, true])
+  })
+
+  test('不要了：清掉存着的方向，记 direction_dropped；没有存着的就什么都不做', () => {
+    const s = buildScenario('normal')
+    assert.ok(s.savedDirection)
+    const a = run(s, { type: 'drop_saved_direction' })
+    assert.equal(a.next.savedDirection, undefined)
+    const d = one(a.acts, 'direction_dropped')
+    assert.deepEqual([d.data?.title, d.data?.savedAt], [s.savedDirection!.title, s.savedDirection!.savedAt])
+    assert.ok((d.data?.savedMins as number) > 0)
+    assert.deepEqual(run(a.next, { type: 'drop_saved_direction' }).acts, [])
+    assert.equal(reducer(a.next, { type: 'drop_saved_direction' }), a.next)
+  })
+})
+
 describe('旧快照升级', () => {
   /** 一份 v0.3.1（STATE_VERSION 5）时存下的快照：没有任何新字段 */
   function v5(): State {
@@ -328,6 +472,18 @@ describe('旧快照升级', () => {
     assert.equal(taskById(after, 't-project')!.status, 'done')
   })
 
+  test('6 → 7：只改版本号；没有存着的方向，已经拆好的步骤原样保留，没拆的事照常能拆', () => {
+    const old = structuredClone(buildScenario('normal'))
+    old.version = 6
+    delete old.savedDirection
+    const up = upgradeState(old)
+    assert.equal(up.version, 7)
+    assert.equal(up.savedDirection, undefined)
+    assert.deepEqual(up.tasks, old.tasks)
+    const b = reducer(up, { type: 'break_down', taskId: 't-github' })
+    assert.ok(taskById(b, 't-github')!.steps!.length >= 2)
+  })
+
   test('已经是新格式的原样返回；更新的版本只改版本号', () => {
     const s = buildScenario('normal')
     assert.equal(upgradeState(s), s)
@@ -362,6 +518,11 @@ describe('演示账号的模拟历史', () => {
       assert.equal(done.at, taskById(s, id)!.doneAt)
     }
     assert.ok(demoHistory('resume').some((a) => a.type === 'paused' && a.taskId === 't-project'))
+    // 先存着的方向、先存着没拆的事：快照和记录对得上
+    const saved = list.find((a) => a.type === 'direction_saved')!
+    assert.deepEqual([saved.at, saved.data?.title], [s.savedDirection!.savedAt, s.savedDirection!.title])
+    const gh = list.find((a) => a.type === 'task_created' && a.taskId === 't-github')!
+    assert.deepEqual([gh.at, gh.data?.steps], [taskById(s, 't-github')!.createdAt, 0])
   })
 
   test('放进去的规律在：3 周里大多数天有完成、求职总是低估、下午最容易卡住', () => {

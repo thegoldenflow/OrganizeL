@@ -68,7 +68,7 @@ const dbName = decodeURIComponent(new URL(url).pathname.slice(1))
 const express = (await import('express')).default
 const { pool } = await import('./db.ts')
 const { prepareDatabase } = await import('./migrate.ts')
-const { readState, writeState } = await import('./stateRepo.ts')
+const { checkState, readState, writeState } = await import('./stateRepo.ts')
 const { activityRouter, DEMO_ACTIVITY_MAX } = await import('./activity.ts')
 const { requireUser } = await import('./auth.ts')
 const { createSession, DEMO_SESSIONS_MAX, userForToken } = await import('./accounts.ts')
@@ -187,6 +187,41 @@ describe('从 v0.3.1 的库升级', () => {
     assert.ok(w.ok)
     const back = (await readState(1))!
     assert.deepEqual(back.state, s)
+  })
+
+  test('v0.5.0：先存着的方向只加两列；存进去原样读回，清掉后读回来没有这个字段；格式不对的拒绝', async () => {
+    const cols = await q<{ column_name: string }>(
+      `select column_name from information_schema.columns
+        where table_schema = current_schema() and table_name = 'app_state' and column_name like 'saved_direction%' order by 1`,
+    )
+    assert.deepEqual(
+      cols.map((c) => c.column_name),
+      ['saved_direction_at', 'saved_direction_title'],
+    )
+    const snap = (await readState(1))!
+    assert.equal('savedDirection' in snap.state, false)
+
+    const s = structuredClone(snap.state)
+    s.version = 7
+    s.savedDirection = { title: '把记账小程序做到能上线', savedAt: '2026-12-21T14:25:00.000Z' }
+    assert.ok((await writeState(1, s, snap.revision)).ok)
+    const back = (await readState(1))!
+    assert.deepEqual(back.state, s)
+    const [row] = await q('select saved_direction_title, saved_direction_at from app_state where user_id = 1')
+    assert.equal(row.saved_direction_title, '把记账小程序做到能上线')
+    assert.equal((row.saved_direction_at as Date).toISOString(), '2026-12-21T14:25:00.000Z')
+
+    // 拆了（或不要了）：两列回到 null，读回来没有这个字段
+    const cleared = structuredClone(back.state)
+    delete cleared.savedDirection
+    assert.ok((await writeState(1, cleared, back.revision)).ok)
+    const again = (await readState(1))!
+    assert.equal('savedDirection' in again.state, false)
+    assert.deepEqual(again.state, cleared)
+
+    assert.equal(checkState({ ...cleared, savedDirection: { title: ' ', savedAt: '2026-12-21T14:25:00.000Z' } }), 'state.savedDirection 格式不对')
+    assert.equal(checkState({ ...cleared, savedDirection: { title: '学法语', savedAt: '不是时间' } }), 'state.savedDirection 格式不对')
+    assert.equal(checkState({ ...cleared, savedDirection: null }), null)
   })
 
   test('存快照时少了进展记录（比如撤销）：activity 不受影响', async () => {

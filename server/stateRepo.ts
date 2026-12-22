@@ -152,6 +152,7 @@ const SINGLE_FIELDS: Record<keyof SingleFields, true> = {
   energy: true,
   energyAt: true,
   direction: true,
+  savedDirection: true,
   adjustCondition: true,
   planKind: true,
   focusTaskId: true,
@@ -244,6 +245,7 @@ async function readWith(db: PoolClient, userId: number): Promise<Snapshot | null
     energy: a.energy,
     ...(a.energy_at ? { energyAt: (a.energy_at as Date).toISOString() } : {}),
     direction: { title: a.direction_title, horizon: a.direction_horizon },
+    ...(a.saved_direction_title ? { savedDirection: { title: a.saved_direction_title, savedAt: (a.saved_direction_at as Date).toISOString() } } : {}),
     adjustCondition: a.adjust_condition,
     ...(a.plan_kind ? { planKind: a.plan_kind } : {}),
     focusTaskId: a.focus_task_id,
@@ -305,6 +307,7 @@ export async function writeState(userId: number, state: AppState, baseRevision: 
          adjust_condition = $6, plan_kind = $7, focus_task_id = $8,
          resume = $9::jsonb, just_completed = $10::jsonb,
          energy_at = $12::timestamptz,
+         saved_direction_title = $13, saved_direction_at = $14::timestamptz,
          updated_at = now()
        where user_id = $11
        returning revision`,
@@ -321,6 +324,8 @@ export async function writeState(userId: number, state: AppState, baseRevision: 
         toDb('json', state.justCompleted),
         userId,
         state.energyAt ?? null,
+        state.savedDirection?.title ?? null,
+        state.savedDirection?.savedAt ?? null,
       ],
     )
     for (const [key, t] of LISTS) await syncTable(db, userId, t, state[key])
@@ -341,6 +346,9 @@ export function checkState(s: unknown): string | null {
   if (typeof st.version !== 'number') return 'state.version 必须是数字'
   const d = st.direction as Record<string, unknown> | undefined
   if (!d || typeof d.title !== 'string' || typeof d.horizon !== 'string') return 'state.direction 格式不对'
+  const sd = st.savedDirection as Record<string, unknown> | undefined | null
+  if (sd != null && (typeof sd.title !== 'string' || !sd.title.trim() || typeof sd.savedAt !== 'string' || !Number.isFinite(Date.parse(sd.savedAt))))
+    return 'state.savedDirection 格式不对'
   for (const [key] of LISTS) {
     const list = st[key]
     if (!Array.isArray(list)) return `state.${key} 必须是数组`

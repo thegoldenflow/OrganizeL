@@ -276,7 +276,15 @@ export function demoHistory(scenario: Scenario = 'normal'): Activity[] {
     ['i-app', '给记账小程序加导出 Excel 的功能，之前答应过朋友', 22 * 60 + 21],
   ]
   add('app_opened', T(1, 22 * 60 + 12), { data: { gapDays: 0, energy: 'normal' } })
+  // 在“准备材料”阶段加了一件，先存着没拆（steps: 0）
+  add('task_created', T(1, 22 * 60 + 13), {
+    taskId: 't-github',
+    stageId: 's2',
+    data: { title: '整理 GitHub 主页，置顶两个和岗位相关的项目', category: '求职', bucket: 'plan', via: 'plan', steps: 0 },
+  })
   for (const [id, title, m] of captures) add('task_created', T(1, m), { taskId: id, data: { title, category: '其他', bucket: 'inbox', via: 'inbox' } })
+  // 记账小程序：先存成一个方向，还没拆成路线
+  add('direction_saved', T(1, 22 * 60 + 25), { data: { title: '把记账小程序做到能上线', hasRoute: true } })
 
   // 今天早上
   add('app_opened', T(0, 8 * 60 + 38), { data: { gapDays: 1, energy: 'normal', focusTaskId: 't-project' } })

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BatteryLow,
+  Bookmark,
   CalendarClock,
   CalendarPlus,
   Check,
@@ -69,24 +70,42 @@ const DIRECTION_EXAMPLES = ['找到一份合适的前端开发工作', '三个�
 
 function DirectionSetup() {
   const { state, dispatch, go, say, showToast } = useApp()
+  const saved = state.savedDirection
   const [value, setValue] = useState('')
+  // 有存着的方向：先给它一张卡（现在拆解 / 改一改），点了“改一改”才回到输入框
+  const [editing, setEditing] = useState(!saved)
   // 系统先拟路线给用户看，确认了才定下来（系统提议，用户决定）
   const [proposal, setProposal] = useState<{ title: string; plan: PlanTemplate } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const inbox = inboxItems(state).length
   const focusLater = (fn: () => void) => requestAnimationFrame(fn)
+  const showProposal = (title: string) => {
+    setProposal({ title, plan: planDirection(title) })
+    focusLater(() => document.getElementById('first-route-title')?.focus())
+  }
 
   const propose = () => {
     const title = value.trim()
     if (!title) return inputRef.current?.focus()
-    setProposal({ title, plan: planDirection(title) })
-    focusLater(() => document.getElementById('first-route-title')?.focus())
+    showProposal(title)
+  }
+
+  /** 先存着，以后再拆：不拟路线，首页先放这张卡 */
+  const saveForLater = () => {
+    const title = value.trim()
+    if (!title) return inputRef.current?.focus()
+    dispatch({ type: 'save_direction', title })
+    setEditing(false)
+    setValue('')
+    showToast(saved && saved.title !== title ? `存下了，换掉了之前存着的“${saved.title}”` : '存下了，想好了再拆成路线')
+    focusLater(() => document.getElementById('saved-direction-title')?.focus())
   }
 
   const start = () => {
     if (!proposal) return
     const { title, plan } = proposal
-    dispatch({ type: 'replan', title, plan })
+    // 这一页只有一个方向的位置：有存着的方向时，拆的就是它（可能改过说法）
+    dispatch({ type: 'replan', title, plan, fromSaved: !!saved })
     const first = plan.stages[0]
     say(`定好了近期方向：“${title}”。路线分 ${plan.stages.length} 个阶段，现在从“${first.title}”开始，第一件是：${first.tasks[0].title}。`)
     showToast('近期方向定好了，先从这一件开始')
@@ -96,11 +115,67 @@ function DirectionSetup() {
   return (
     <div className="mx-auto w-full max-w-[760px]">
       <header className="mb-5 sm:mb-6">
-        <h1 className="text-[24px] font-semibold leading-tight tracking-tight text-ink sm:text-[28px]">{greeting()}，先定一个近期方向</h1>
-        <p className="mt-2 text-[14px] leading-relaxed text-muted">接下来几周，你最想推进的是哪件事？写一句就行，之后随时能改。</p>
+        <h1 className="text-[24px] font-semibold leading-tight tracking-tight text-ink sm:text-[28px]">
+          {saved && !editing ? `${greeting()}，存着的方向还没拆` : `${greeting()}，先定一个近期方向`}
+        </h1>
+        <p className="mt-2 text-[14px] leading-relaxed text-muted">
+          {saved && !editing ? '想好了就拆成路线；还没想好，放着也不要紧。' : '接下来几周，你最想推进的是哪件事？写一句就行，之后随时能改。'}
+        </p>
       </header>
 
-      {!proposal ? (
+      {proposal ? (
+        <section aria-labelledby="first-route-title" className="card animate-rise border-accent/30 p-5 sm:p-6">
+          <h2 id="first-route-title" tabIndex={-1} className="text-[17px] font-semibold leading-snug text-ink outline-none">
+            按“{proposal.title}”拟了一条路线
+          </h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-muted">大约{proposal.plan.horizon.replace(/^未来/, '需要')}。你看看合不合适：</p>
+          <RoutePreview plan={proposal.plan} />
+          <p className="mt-4 rounded-lg bg-canvas px-3 py-2 text-[13px] leading-relaxed text-ink-2">
+            先只拆第一件事的步骤，后面的事用到时再拆。路线随时能在“规划”页调整。
+          </p>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Button variant="primary" className="w-full sm:w-auto" onClick={start}>
+              就从第一件开始
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setProposal(null)
+                if (editing) return focusLater(() => inputRef.current?.focus())
+                focusLater(() => document.getElementById('saved-direction-title')?.focus())
+              }}
+            >
+              {editing ? '换个说法' : '先不拆'}
+            </Button>
+          </div>
+        </section>
+      ) : saved && !editing ? (
+        <section aria-labelledby="saved-direction-title" className="card animate-rise p-5 sm:p-6">
+          <p className="flex items-center gap-1.5 text-[12px] text-muted">
+            <Bookmark size={13} aria-hidden className="text-accent" />
+            先存着的方向 · {relativeTime(saved.savedAt)}存下 · 还没拆成路线
+          </p>
+          <h2 id="saved-direction-title" tabIndex={-1} className="mt-1.5 text-[19px] font-semibold leading-snug tracking-tight text-ink outline-none">
+            {saved.title}
+          </h2>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted">点“现在拆解”，系统把它拆成几个阶段、每个阶段几件事，先给你看，确认了才开始。</p>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Button variant="primary" className="w-full sm:w-auto" iconRight={<ArrowRight size={16} aria-hidden />} onClick={() => showProposal(saved.title)}>
+              现在拆解
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setValue(saved.title)
+                setEditing(true)
+                focusLater(() => inputRef.current?.select())
+              }}
+            >
+              改一改
+            </Button>
+          </div>
+        </section>
+      ) : (
         <section className="card p-5 sm:p-6">
           <form
             onSubmit={(e) => {
@@ -127,53 +202,49 @@ function DirectionSetup() {
                 拟一条路线
               </Button>
             </div>
-          </form>
-          <div className="mt-4">
-            <p className="text-[12px] text-muted">不知道怎么写？点一个改改看：</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {DIRECTION_EXAMPLES.map((ex) => (
-                <button
-                  key={ex}
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Button type="button" variant="ghost" size="sm" icon={<Bookmark size={14} aria-hidden />} onClick={saveForLater}>
+                先存着，以后再拆
+              </Button>
+              {saved && (
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => {
-                    setValue(ex)
-                    inputRef.current?.focus()
+                    setEditing(false)
+                    setValue('')
+                    focusLater(() => document.getElementById('saved-direction-title')?.focus())
                   }}
-                  className="min-h-8 rounded-full border border-line bg-surface px-3 text-[13px] text-ink-2 transition-colors hover:border-line-strong hover:text-ink touch:min-h-11"
                 >
-                  {ex}
-                </button>
-              ))}
+                  取消
+                </Button>
+              )}
             </div>
-          </div>
+          </form>
+          {!saved && (
+            <div className="mt-4">
+              <p className="text-[12px] text-muted">不知道怎么写？点一个改改看：</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {DIRECTION_EXAMPLES.map((ex) => (
+                  <button
+                    key={ex}
+                    type="button"
+                    onClick={() => {
+                      setValue(ex)
+                      inputRef.current?.focus()
+                    }}
+                    className="min-h-8 rounded-full border border-line bg-surface px-3 text-[13px] text-ink-2 transition-colors hover:border-line-strong hover:text-ink touch:min-h-11"
+                  >
+                    {ex}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <p className="mt-5 border-t border-line pt-4 text-[13px] leading-relaxed text-muted">
-            写好后，系统会把它拆成几个阶段、每个阶段几件具体的事，先给你看；你确认了才开始。首页每次只放一件事。
+            写好后，系统会把它拆成几个阶段、每个阶段几件具体的事，先给你看；你确认了才开始。还没想好怎么拆，可以先存着。首页每次只放一件事。
           </p>
-        </section>
-      ) : (
-        <section aria-labelledby="first-route-title" className="card animate-rise border-accent/30 p-5 sm:p-6">
-          <h2 id="first-route-title" tabIndex={-1} className="text-[17px] font-semibold leading-snug text-ink outline-none">
-            按“{proposal.title}”拟了一条路线
-          </h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-muted">大约{proposal.plan.horizon.replace(/^未来/, '需要')}。你看看合不合适：</p>
-          <RoutePreview plan={proposal.plan} />
-          <p className="mt-4 rounded-lg bg-canvas px-3 py-2 text-[13px] leading-relaxed text-ink-2">
-            先只拆第一件事的步骤，后面的事用到时再拆。路线随时能在“规划”页调整。
-          </p>
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button variant="primary" className="w-full sm:w-auto" onClick={start}>
-              就从第一件开始
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setProposal(null)
-                focusLater(() => inputRef.current?.focus())
-              }}
-            >
-              换个说法
-            </Button>
-          </div>
         </section>
       )}
 
@@ -261,6 +332,18 @@ function NowHome() {
           <span className="truncate font-medium text-ink">{state.direction.title}</span>
           <ArrowRight size={14} aria-hidden className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent" />
         </button>
+        {/* 存着还没拆的方向：只提一句，不抢“这一件”的位置；精力低、收工了就不提 */}
+        {state.savedDirection && !low && !resting && (
+          <button
+            onClick={() => go('plan')}
+            className="group mt-1 flex min-h-8 max-w-full items-center gap-1.5 rounded-lg text-left text-[13px] text-muted hover:text-ink-2 touch:min-h-11"
+          >
+            <Bookmark size={13} aria-hidden className="shrink-0" />
+            <span className="shrink-0">还存着一个方向没拆：</span>
+            <span className="truncate text-ink-2">{state.savedDirection.title}</span>
+            <ArrowRight size={13} aria-hidden className="shrink-0 transition-transform group-hover:translate-x-0.5" />
+          </button>
+        )}
       </header>
 
       {restPrompt && rest.rule && <RestBanner ruleTitle={rest.rule.title} clock={clockLabel(rest.now)} />}

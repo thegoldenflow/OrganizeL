@@ -7,8 +7,10 @@ import { storageKey } from '../lib/account'
  * 数据格式版本。改了 AppState 的结构就加 1，并在 upgradeState 里写清楚旧版本怎么变成新版本。
  *   5 → 6（v0.4.0）：加了统计用的时间字段（Task.estimateMins / startedAt / bucketAt、Stage.startedAt / doneAt、
  *         Outcome.createdAt、AppState.energyAt），都是可选的
+ *   6 → 7（v0.5.0）：加了 AppState.savedDirection（先存着、还没拆成路线的方向），可选的；
+ *         加进规划的事不再马上拆步骤（没有 steps 就是“还没拆”），数据结构不变
  */
-export const STATE_VERSION = 6
+export const STATE_VERSION = 7
 
 const inDays = (n: number) => isoDate(addDays(startOfDay(), n))
 
@@ -101,6 +103,16 @@ function baseTasks(): Task[] {
       criteria: '写出一段能念出来、约 250 字的介绍',
       steps: ['写下你是谁、做过什么', '补一句为什么想做这个岗位', '读一遍，删掉拗口的地方'],
       reasons: [{ label: '支持主线', text: '材料阶段的最后一块，完成后就可以开始投递' }],
+    }),
+    // 昨晚在这个阶段加的一件，先存着还没拆（规划页显示“未拆”和“拆解”；成了当前行动时会自动拆）
+    t({
+      id: 't-github',
+      title: '整理 GitHub 主页，置顶两个和岗位相关的项目',
+      category: '求职',
+      bucket: 'plan',
+      stageId: 's2',
+      order: 4,
+      createdAt: pastAt(1, 22, 13),
     }),
 
     /* 阶段三：投递并根据反馈调整（之后） */
@@ -229,6 +241,8 @@ function baseEvents(): TimelineEvent[] {
     { id: 'e4', at: pastAt(3, 19, 40), kind: 'outcome', title: '学长回复了简历方向的问题', detail: '建议突出项目落地的过程，而不只是列技术栈', outcomeId: 'o1' },
     { id: 'e5', at: pastAt(2, 20, 15), kind: 'adjust', title: '把“给个人博客换主题”放到稍后考虑', detail: '不影响求职，这几周先不占用精力' },
     { id: 'e6', at: pastAt(1, 21, 30), kind: 'adjust', title: '设定休息时间：晚上 9 点半后不处理求职的事', detail: '上周两次熬夜，第二天状态都不好' },
+    { id: 'e6b', at: pastAt(1, 22, 13), kind: 'adjust', title: '在“准备与岗位对应的材料”加了一件：整理 GitHub 主页，置顶两个和岗位相关的项目', taskId: 't-github' },
+    { id: 'e6c', at: pastAt(1, 22, 25), kind: 'adjust', title: '存下一个方向：把记账小程序做到能上线', detail: '还没拆成路线，想好了再拆' },
   ]
 }
 
@@ -242,6 +256,8 @@ function baseState(): AppState {
     scenario: 'normal',
     energy: 'normal',
     direction: { title: '找到合适的软件／AI 工程师岗位', horizon: '未来 6–8 周' },
+    // 昨晚先存下的一个方向，还没拆成路线（规划页有“拆解”，首页提一句）
+    savedDirection: { title: '把记账小程序做到能上线', savedAt: pastAt(1, 22, 25) },
     adjustCondition: '完成一轮针对性投递并收到反馈后，再检查材料和岗位方向。',
     stages: [
       {
@@ -375,6 +391,7 @@ export const hasDirection = (s: AppState) => !!s.direction.title.trim()
  * 把旧格式的数据升级成现在的格式（STATE_VERSION）。只补能确定的，不编造：
  *   5 → 6：预计用时的文字里读得出确定分钟数的（“约 20 分钟”），补上 estimateMins；
  *          开始、移动、阶段起止这些以前没记的时间留空（从升级之后开始记）
+ *   6 → 7：只改版本号。旧数据里没有存着的方向（savedDirection 留空）；已经拆好的步骤原样保留
  * 比现在还新的版本（用新版本存过、又退回了旧版本的页面）原样接着用，只改版本号。
  * 返回新对象，不改传进来的那份。
  */

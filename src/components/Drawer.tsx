@@ -16,6 +16,7 @@ import {
   Footprints,
   Info,
   ListChecks,
+  ListTree,
   Pencil,
   Repeat,
   Sparkles,
@@ -23,10 +24,11 @@ import {
   X,
 } from 'lucide-react'
 import type { Bucket, Task } from '../data/types'
-import { BUCKET_LABEL, MOVE_VERB, artifactById, focusTask, parseSteps, planAddNote, stageTasks, taskById, uid, useApp, useBackHandler } from '../state/store'
+import { BUCKET_LABEL, MOVE_VERB, artifactById, focusTask, needsBreakdown, parseSteps, planAddNote, stageTasks, taskById, uid, useApp, useBackHandler } from '../state/store'
 import { adoptLabel, breakdownFor, withStarter } from '../lib/mockAI'
 import { dueLabel, relativeTime } from '../lib/dates'
 import { planLabel } from '../lib/plan'
+import { track } from '../lib/activity'
 import { compareDraft } from '../lib/diff'
 import { useDialog, useMedia, useMenu, useSheetDrag } from '../lib/hooks'
 import { Button, CategoryTag, IconButton, Pill, cx, menuItem, menuPanel } from './ui'
@@ -456,6 +458,19 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
   const isFocus = state.focusTaskId === task.id
   const done = task.status === 'done'
   const recurring = task.bucket === 'maintain' && !!task.schedule
+  // 加进规划时先存着、还没拆的事
+  const unbroken = needsBreakdown(task)
+
+  const breakDown = () => {
+    const snap = state
+    dispatch({ type: 'break_down', taskId: task.id })
+    showToast(`拆成了 ${breakdownFor(task).steps.length} 步，AI 拆的，可以改`, () => {
+      dispatch({ type: 'load', state: snap })
+      track({ type: 'undo', taskId: task.id, data: { what: 'break_down' } })
+      showToast('已撤销')
+    })
+    requestAnimationFrame(() => document.getElementById('task-steps')?.focus())
+  }
 
   const move = (b: Exclude<Bucket, 'inbox'>) => {
     const snap = state
@@ -667,13 +682,24 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
               <h3 id="task-steps" tabIndex={-1} className="text-[13px] font-medium text-ink-2 outline-none">
                 具体步骤
                 {task.stepsBy === 'ai' && !editing && <span className="ml-1.5 font-normal text-muted">· AI 拆的，可以改</span>}
+                {unbroken && !editing && <span className="ml-1.5 font-normal text-muted">· 还没拆</span>}
               </h3>
               {!done && !editing && (
-                <button onClick={() => setEditing(true)} className="hit inline-flex items-center gap-1 rounded-md py-0.5 text-[13px] font-medium text-accent hover:underline">
-                  <Pencil size={12} aria-hidden /> {task.steps?.length ? '改步骤' : '拆成几步'}
-                </button>
+                <span className="flex items-center gap-3">
+                  {unbroken && (
+                    <button onClick={breakDown} className="hit inline-flex items-center gap-1 rounded-md py-0.5 text-[13px] font-medium text-accent hover:underline">
+                      <ListTree size={12} aria-hidden /> 拆解
+                    </button>
+                  )}
+                  <button onClick={() => setEditing(true)} className="hit inline-flex items-center gap-1 rounded-md py-0.5 text-[13px] font-medium text-accent hover:underline">
+                    <Pencil size={12} aria-hidden /> {task.steps?.length ? '改步骤' : '自己写'}
+                  </button>
+                </span>
               )}
             </div>
+            {unbroken && !editing && (
+              <p className="text-[13px] leading-relaxed text-muted">先存着没拆。成了当前行动时会自动拆好；也可以现在点“拆解”，或者自己写。</p>
+            )}
             {editing ? (
               <StepsEditor
                 task={task}

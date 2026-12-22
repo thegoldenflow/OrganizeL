@@ -139,6 +139,21 @@ docker exec nextstep_db psql -U nextstep -d nextstep -c "drop table activity, sc
 
 步骤和 v0.4.0 一样：先 `pg_dump` 备份，本机 `docker build -t wsyjh8/nextstep:v0.4.1 .`，`docker save … | ssh $SERVER 'gunzip | docker load'`，服务器上 `sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=v0.4.1/' .env`，`up -d app`，看 `/api/health`。回滚：`IMAGE_TAG` 改回 `v0.4.0`。
 
+## 升级到 v0.5.0（规划可以先存着、以后再拆）
+
+- 写方向时可以“先存着，以后再拆”：`app_state` 加两列 `saved_direction_title`、`saved_direction_at`（只加不改，启动时自动加）。旧行是空的。
+- 加进规划的事先存着不拆，规划页上点“拆解”或成了当前行动时再拆。数据结构不变。
+- 前端数据格式从 6 升到 7（只改版本号）；演示账号第一次打开时换成新的演示数据（多了一个先存着的方向和一件没拆的事）。
+- 行为记录多了 `direction_saved`、`direction_dropped`，几种已有记录多了字段，见 `docs/data-fields.md`。
+
+步骤和 v0.4.0 一样：先 `pg_dump` 备份，本机 `docker build --label org.opencontainers.image.revision=<提交号> -t wsyjh8/nextstep:v0.5.0 .`，`docker save … | ssh $SERVER 'gunzip | docker load'`，服务器上 `.env` 只改 `IMAGE_TAG=v0.5.0`，`up -d app`，看 `/api/health`，再查一下两列加上了：
+
+```bash
+docker exec nextstep_db psql -U nextstep -d nextstep -c "select column_name from information_schema.columns where table_name = 'app_state' and column_name like 'saved_direction%'"
+```
+
+**回滚**：`IMAGE_TAG` 改回 `v0.4.1`。旧版本读写时不看这两列（在本机用 v0.4.1 的代码连升级后的库试过：读、存都正常，两列的值不动），所以回滚期间存着的方向看不到，也不会丢，再升级回来还在。
+
 ## 账号和邀请码
 
 在服务器上用应用容器里的命令行管理（读容器里的 `DATABASE_URL`，不用另外配置）：

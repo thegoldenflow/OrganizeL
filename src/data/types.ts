@@ -177,6 +177,11 @@ export interface AppState {
   /** 精力最近一次切换的时间 */
   energyAt?: string
   direction: { title: string; horizon: string }
+  /**
+   * 先存着、还没拆成路线的方向（v0.5.0）：写下方向时点了“先存着，以后再拆”。
+   * 现在的方向和路线不受影响；以后点“拆解”、确认路线后，它才成为近期方向，这里清空。同一时间只存一个
+   */
+  savedDirection?: { title: string; savedAt: string }
   adjustCondition: string
   /** 现在这条阶段路线是按哪一类方向排的（求职 / 学习 / 运动 / 项目 / 其他）；没有就是示例里的求职路线 */
   planKind?: 'job' | 'learn' | 'fitness' | 'project' | 'general'
@@ -207,6 +212,10 @@ export type Feedback = 'ok' | 'hard' | 'more'
 export type ActivityType =
   | 'app_opened'
   | 'direction_set'
+  /** 方向先存着、还没拆成路线 */
+  | 'direction_saved'
+  /** 存着的方向不要了 */
+  | 'direction_dropped'
   | 'stage_started'
   | 'stage_done'
   | 'task_created'

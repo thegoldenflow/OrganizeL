@@ -52,7 +52,8 @@ export function InboxPage() {
     const n = suggested.length
     const toPlan = suggested.filter((t) => t.suggestion?.bucket === 'plan' && !t.steps?.length).length
     dispatch({ type: 'apply_all' })
-    const note = toPlan === 1 ? '，加入规划的那件 AI 先拆好了步骤' : toPlan > 1 ? `，加入规划的 ${toPlan} 件 AI 都先拆好了步骤` : ''
+    // 加入规划的事先存着不拆，要拆时在规划页点“拆解”（成了当前行动会自动拆）
+    const note = toPlan === 1 ? '，加入规划的那件先存着没拆' : toPlan > 1 ? `，加入规划的 ${toPlan} 件先存着没拆` : ''
     showToast(`已按建议放好 ${n} 件事${note}`, () => {
       dispatch({ type: 'load', state: snap })
       showToast('已撤销')
