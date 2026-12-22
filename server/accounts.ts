@@ -164,7 +164,13 @@ export async function register(username: string, password: string, invite: strin
 
 /* ---------------- 登录状态 ---------------- */
 
-export async function createSession(userId: number) {
+/**
+ * 演示账号最多同时留多少个登录状态。它免密就能进，谁都能不停地新建；
+ * 超出时，最久没用的先退出（有效期每天顺延，最近用过的到期最晚），再点一次“看看演示”就又进来了。
+ */
+export const DEMO_SESSIONS_MAX = 1000
+
+export async function createSession(userId: number, isDemo = false) {
   const token = randomBytes(32).toString('base64url')
   await pool.query(`insert into sessions (token_hash, user_id, expires_at) values ($1, $2, now() + make_interval(days => $3::int))`, [
     sha256(token),
@@ -173,6 +179,13 @@ export async function createSession(userId: number) {
   ])
   // 顺手清掉过期的，表不会越积越多
   await pool.query('delete from sessions where expires_at < now()')
+  if (isDemo) {
+    await pool.query(
+      `delete from sessions where user_id = $1 and token_hash in (
+         select token_hash from sessions where user_id = $1 order by expires_at desc, created_at desc offset $2)`,
+      [userId, DEMO_SESSIONS_MAX],
+    )
+  }
   return token
 }
 

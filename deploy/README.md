@@ -1,6 +1,6 @@
 # 部署记录与更新方法
 
-线上地址：`https://nextstep.jasonyao.dev`。两道门：外面是 Caddy 的基本认证（一个共用密码），里面是应用自己的账号（v0.2.0 起）。用户名和密码都不在仓库里。
+线上地址：`https://nextstep.jasonyao.dev`。2026-12-22 起只有一道门：应用自己的账号（v0.2.0 起）。之前外面还有一层 Caddy 的基本认证（一个共用密码），已经去掉，见下面“外层基本认证（2026-12-22 已去掉）”。用户名和密码都不在仓库里。
 
 下面的命令里 `$SERVER` 指服务器的 SSH 地址（`用户@IP`）。这个仓库是公开的，源站地址不写在这里；域名在 Cloudflare 后面，源站 IP 不外露是故意的。先在终端里设一下：`SERVER=用户@IP`。
 
@@ -11,8 +11,8 @@
   - `.env`（权限 600，不进 git）：`POSTGRES_PASSWORD`（随机十六进制）和 `IMAGE_TAG`
 - 两个容器：`nextstep_app`（Node，只绑 `127.0.0.1:8787`，页面和 API 同一个进程）、`nextstep_db`（`postgres:17-alpine`，不对外开端口）。内存上限 256 MiB / 384 MiB，不允许用 swap。
 - 数据在 Docker 卷 `nextstep_pgdata`。`docker compose down` 不会删它，`down -v` 会：不要用。
-- 域名：Cloudflare 上 `nextstep` 一条 A 记录指向服务器；Caddy 的站点块在 `/etc/caddy/Caddyfile` 末尾（`basicauth` + `reverse_proxy 127.0.0.1:8787`）。服务器上的 Caddy 是 2.6.2，指令叫 `basicauth`，不是新版的 `basic_auth`。
-- v0.1.x 的应用本身没有登录，**全靠 Caddy 的基本认证挡着**。v0.2.0 起应用有了账号（用户名密码，凭邀请码注册，另有公开的演示账号：用户名和密码都是 `guest`，登录页也能免密进入），Caddy 的共用密码暂时保留作为外层。要去掉 Caddy 认证之前想清楚：演示账号谁都能进、能改；其他账号靠密码和登录失败次数限制挡着。
+- 域名：Cloudflare 上 `nextstep` 一条 A 记录指向服务器；Caddy 的站点块在 `/etc/caddy/Caddyfile` 末尾（`reverse_proxy 127.0.0.1:8787` 加访问日志；2026-12-22 之前还有 `basicauth`）。服务器上的 Caddy 是 2.6.2，基本认证的指令叫 `basicauth`，不是新版的 `basic_auth`。
+- v0.1.x 的应用本身没有登录，全靠 Caddy 的基本认证挡着。v0.2.0 起应用有了账号（用户名密码，凭邀请码注册，另有公开的演示账号：用户名和密码都是 `guest`，登录页也能免密进入），Caddy 的共用密码当时保留作为外层，**2026-12-22 去掉了**。去掉后的风险和 v0.4.1 加的限制见“外层基本认证（2026-12-22 已去掉）”。
 
 ## 发新版本
 
@@ -130,6 +130,15 @@ docker exec nextstep_db psql -U nextstep -d nextstep -c "select source, type, co
 docker exec nextstep_db psql -U nextstep -d nextstep -c "drop table activity, schema_migrations"
 ```
 
+## 升级到 v0.4.1（去掉外层认证后，给演示账号的写入加上限）
+
+只改了服务器代码，表结构不变：
+
+- 演示账号的行为记录只留最近收到的 3000 条（`server/activity.ts` 的 `DEMO_ACTIVITY_MAX`），超出时最早收到的先删。普通账号不设上限。
+- 演示账号的登录状态最多 1000 个（`server/accounts.ts` 的 `DEMO_SESSIONS_MAX`），超出时最久没用的先退出。
+
+步骤和 v0.4.0 一样：先 `pg_dump` 备份，本机 `docker build -t wsyjh8/nextstep:v0.4.1 .`，`docker save … | ssh $SERVER 'gunzip | docker load'`，服务器上 `sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=v0.4.1/' .env`，`up -d app`，看 `/api/health`。回滚：`IMAGE_TAG` 改回 `v0.4.0`。
+
 ## 账号和邀请码
 
 在服务器上用应用容器里的命令行管理（读容器里的 `DATABASE_URL`，不用另外配置）：
@@ -144,9 +153,31 @@ docker exec nextstep_app node server/admin.ts rename 旧用户名 新用户名
 
 邀请码发给对方，对方在登录页点“注册一个账号”填进去。演示账号是 `guest`，密码固定是 `guest`（公开的），不能改密码也不能改名，不用管。v0.2.0 时它叫 `demo`，v0.2.1 启动时会自动改名。
 
-## 改 Caddy 的共用密码
+## 外层基本认证（2026-12-22 已去掉）
 
-这是外层基本认证的密码，不是应用账号的密码（账号密码见上面“账号和邀请码”）。
+以前打开网站要先过 Caddy 的基本认证（一个共用密码），再登录应用账号。2026-12-22 把它从 `nextstep` 站点块里去掉了，现在只有应用账号这一道门。去掉前的配置备份在服务器上的 `/etc/caddy/Caddyfile.bak.2026-12-22-061951-noauth`（里面是当时的密码哈希）。
+
+去掉以后多出来的风险，以及 v0.4.1 做了什么：
+
+- 演示账号谁都能免密进、能写。它的行为记录只留最近收到的 3000 条，登录状态最多 1000 个（最久没用的先退出），免得有人不停地写把磁盘写满。
+- 你的账号只靠密码挡：同一个用户名 15 分钟内输错 10 次，锁 15 分钟。
+- 应用看到的客户端 IP 多半是 Cloudflare 的（Caddy 没有配置信任 Cloudflare 的地址段），所以按 IP 的限制不可靠，主要靠按用户名的限制。
+- 扫描器的请求会直接到应用：只有页面和 `/api`，镜像里没有 `.env`。
+
+**加回来**：把备份拷回去，校验，再平滑重载（只影响 `nextstep` 站点块；备份之后如果 Caddyfile 里别的站点改过，就不要整份拷回，只把 `nextstep` 块里的 `basicauth { … }` 三行加回去）：
+
+```bash
+ssh -t $SERVER
+sudo cp -p /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak.$(date +%F-%H%M%S)-before-auth
+sudo cp -p /etc/caddy/Caddyfile.bak.2026-12-22-061951-noauth /etc/caddy/Caddyfile
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
+```
+
+加回来以后，密码是去掉前的那个；要换就用下面的脚本。
+
+### 改外层密码（加回来以后才用得上）
+
+这是外层基本认证的密码，不是应用账号的密码（账号密码见上面“账号和邀请码”）。现在 Caddyfile 里没有 `basicauth`，脚本会报“没有找到 basicauth 行”，什么都不改。
 
 ```bash
 ssh -t $SERVER /opt/myapp/nextstep/set-password.sh
