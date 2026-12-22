@@ -27,6 +27,8 @@ const STAGE_COLS: Columns<Stage> = {
   outcome: 'text',
   status: 'text',
   summary: 'text',
+  startedAt: 'ts',
+  doneAt: 'ts',
 }
 
 const TASK_COLS: Columns<Task> = {
@@ -45,6 +47,7 @@ const TASK_COLS: Columns<Task> = {
   stepsBy: 'text',
   reasons: 'json',
   estimate: 'text',
+  estimateMins: 'int',
   due: 'date',
   schedule: 'text',
   rest: 'bool',
@@ -62,6 +65,8 @@ const TASK_COLS: Columns<Task> = {
   planEventId: 'text',
   planCal: 'ts',
   createdAt: 'ts',
+  startedAt: 'ts',
+  bucketAt: 'ts',
   doneAt: 'ts',
 }
 
@@ -97,6 +102,7 @@ const OUTCOME_COLS: Columns<Outcome> = {
   status: 'text',
   result: 'text',
   at: 'ts',
+  createdAt: 'ts',
 }
 
 const MESSAGE_COLS: Columns<ChatMessage> = {
@@ -144,6 +150,7 @@ const SINGLE_FIELDS: Record<keyof SingleFields, true> = {
   version: true,
   scenario: true,
   energy: true,
+  energyAt: true,
   direction: true,
   adjustCondition: true,
   planKind: true,
@@ -235,6 +242,7 @@ async function readWith(db: PoolClient, userId: number): Promise<Snapshot | null
     version: a.version,
     scenario: a.scenario,
     energy: a.energy,
+    ...(a.energy_at ? { energyAt: (a.energy_at as Date).toISOString() } : {}),
     direction: { title: a.direction_title, horizon: a.direction_horizon },
     adjustCondition: a.adjust_condition,
     ...(a.plan_kind ? { planKind: a.plan_kind } : {}),
@@ -296,6 +304,7 @@ export async function writeState(userId: number, state: AppState, baseRevision: 
          direction_title = $4, direction_horizon = $5,
          adjust_condition = $6, plan_kind = $7, focus_task_id = $8,
          resume = $9::jsonb, just_completed = $10::jsonb,
+         energy_at = $12::timestamptz,
          updated_at = now()
        where user_id = $11
        returning revision`,
@@ -311,6 +320,7 @@ export async function writeState(userId: number, state: AppState, baseRevision: 
         toDb('json', state.resume),
         toDb('json', state.justCompleted),
         userId,
+        state.energyAt ?? null,
       ],
     )
     for (const [key, t] of LISTS) await syncTable(db, userId, t, state[key])

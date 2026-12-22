@@ -1,0 +1,170 @@
+# 统计用的数据：字段和行为记录（v0.4.0）
+
+这一版不做统计界面，只把以后做统计需要的数据记全，重点是时间。以后想看的统计有四类：
+
+| 统计 | 想回答的问题 |
+|---|---|
+| 完成节奏 | 每天、每周做完多少件？从记下到开始、到做完隔了多久？ |
+| 预估 vs 实际 | 预计的分钟数和实际专注的时长差多少？哪类事总是低估？ |
+| 时段规律 | 一天里几点开始、专注、做完得最多？哪个时段效率高？ |
+| 卡住和精力 | 常在哪一步、因为什么卡住？卡住后做完了没有？精力什么时候变低，那天做了多少？ |
+
+## 两份数据：快照和行为记录
+
+| | 快照（AppState） | 行为记录（activity） |
+|---|---|---|
+| 是什么 | 现在是什么样 | 发生过什么 |
+| 存在哪 | `app_state`、`tasks` 等 7 张表，前端整份存（`src/lib/sync.ts`） | `activity` 表，前端一条条追加（`src/lib/activity.ts` → `POST /api/activity`） |
+| 撤销、换成别的窗口存的新版本 | 整份换掉，之后的改动没了 | 不动；撤销本身再追加一条 `undo` |
+| 能不能改、删 | 每次保存都会改、删 | 只增不减。唯一例外：演示账号换演示数据时整份换掉 |
+| 统计用它做什么 | 看“现在”（当前阶段、还没做完的事） | 算历史（每天做了多少、几点做的、卡在哪） |
+
+所以统计历史一律从 `activity` 算。快照里新加的时间字段是方便界面直接用的“当前值”。
+
+## 快照里新加的字段
+
+都是可选字段，旧数据里没有就是空的（不补编）。
+
+| 字段 | 什么时候记 | 用在哪类统计 |
+|---|---|---|
+| `Task.estimateMins` | 有预计文字时从里面读出确定的分钟数（`lib/dates.ts` 的 `estimateMinutes`）：“约 20 分钟”→20，“15–20 分钟”→18，“约 1 小时”→60；“分 2–3 次完成”读不出，不记。完成后反馈“有点吃力”只改给人看的 `estimate` 文字，不改这个数 | 预估 vs 实际 |
+| `Task.startedAt` | 第一次开始做：AI 先帮我做、我来做、进简洁视图、点“卡住了”，哪个先算哪个，之后不改 | 完成节奏（记下 → 开始 → 做完） |
+| `Task.bucketAt` | 放进现在这个分组的时间：记下、加入规划、移动、归档、恢复、重新规划时 | 完成节奏（在待整理里放了多久） |
+| `Stage.startedAt` / `doneAt` | 阶段成为当前阶段、阶段做完时 | 完成节奏（一个阶段走了多久） |
+| `Outcome.createdAt` | 第一次记下（发出去）时，之后不变；`at` 仍然是最近一次变化 | 等回复等了多久 |
+| `AppState.energyAt` | 精力最近一次切换时 | 卡住和精力 |
+
+原来就有的：`Task.createdAt`、`doneAt`、`actualMins`（只在打开“计时”时累计，界面上拿来校准同类事的预计时间，**意思没变**）、`planAt`；草稿的 `createdAt` / `updatedAt`。
+
+数据格式版本 `STATE_VERSION` 从 5 升到 6，升级规则在 `src/data/seed.ts` 的 `upgradeState`。
+
+## 行为记录（activity 表）
+
+### 每条都有的列
+
+| 列 | 说明 |
+|---|---|
+| `id` | 前端生成（`v-…`；演示历史是 `demo-…`；升级时导入的是 `import-…`）。同一个账号里重复的 id 只存一次，所以前端没确认收到就可以放心重发 |
+| `at` | 发生的时间（UTC） |
+| `tz` | 当时浏览器的时区，如 `Asia/Shanghai`、`America/Toronto`。导入的旧记录是空的 |
+| `utc_offset_min` | 当时和 UTC 差几分钟（东八区 480，多伦多冬天 -300） |
+| `local_day` | 属于哪一天：本地日期，**凌晨 5 点前算前一天**（熬夜做完的算在当天，和“今天到这里”的规则一样，见 `lib/dates.ts` 的 `dayOf`） |
+| `type` | 记录的种类，见下表 |
+| `task_id`、`stage_id` | 和哪件事、哪个阶段有关 |
+| `data` | 每种记录自己的内容（jsonb）。和事项有关的记录都带当时的 `title`、`category`、`bucket`：事项改名或删掉了，统计也不用回头查 |
+| `source` | `app` 用户操作产生的；`demo` 演示账号的模拟历史；`import` 升级时从旧数据导入的 |
+| `received_at` | 服务器收到的时间（断网后补发的会比 `at` 晚很多） |
+
+### 记录的种类
+
+规则在 `src/state/activityRules.ts`（由操作前后的两份状态算出来）和几处界面代码（进出简洁视图、今天到这里、撤销、打开页面）。
+
+| type | 什么时候 | data 里主要有什么 | 统计 |
+|---|---|---|---|
+| `app_opened` | 打开页面（每次加载一次） | `gapDays` 距上次打开几天、`energy` | 时段规律、使用频率 |
+| `direction_set` | 写下或换了近期方向 | `title`、`kind`、`stages`、`movedToLater`、`replan` | 完成节奏 |
+| `stage_started` / `stage_done` | 阶段成为当前 / 做完 | `title`；做完时有 `startedAt`、`stageMins` | 完成节奏 |
+| `task_created` | 记下一件事、在阶段里加一件、重新规划生成的事 | `via`（`inbox` / `focus` 简洁视图里走神时记的 / `plan` / `replan`）、`estimateMins`、`due` | 完成节奏 |
+| `task_moved` | 分组变了 | `from`、`to`、`via`（`manual` / `apply_all` 一键整理 / `unarchive` / `focus` / `replan`） | 完成节奏（拖延、放弃） |
+| `focus_set` | 手动换了当前行动 | `from` 原来那件 | 卡住和精力（来回切换） |
+| `due_set` | 改了期限 | `from`、`to` | 完成节奏 |
+| `work_started` | 开始做：`via` 是 `ai` / `self` / `focus` / `stuck`（`stuck` 只在第一次接触时记） | `first` 是不是第一次开始、`estimateMins`、`planned` 有没有约时间、`stepIndex` 从第几步开始 | 时段规律、完成节奏 |
+| `focus_start` / `focus_end` | 进出简洁视图。**不管开没开“计时”都记**，只进统计，界面照旧不显示，也不拿来校准 | `session`；结束时 `secs` 真正停在这里的秒数（切走、锁屏不算）、`wallSecs` 总时长、`timerShown`、`stepsDone`、`captured` 记下几个念头、`endedBy`（`done` / `exit` / `stuck` / `leave` 关了页面 / `closed`） | 预估 vs 实际、时段规律 |
+| `paused` | 草稿改到一半离开（同一位置只记一次） | `artifactId`、`where` | 完成节奏（中断） |
+| `step_toggled` | 勾上或取消某一步 | `index`、`done`、`doneCount`、`total`、`via` | 卡住（卡在第几步） |
+| `steps_set` | 步骤换了（用户改、AI 拆） | `count`、`by` | |
+| `stuck` | 点“卡住了”选了原因（包括“容易分心”“太累了”） | `reason`、`stepIndex` 卡在第几步、`stepsDone`、`stepsTotal`、`energy` 当时的精力 | 卡住和精力 |
+| `unstuck` | 卡住后缩小的一步做完了、写好了开头 | `how`（`small_step` / `example`） | 卡住和精力 |
+| `energy_set` | 精力切换 | `from`、`to`、`via`（`menu` / `assistant` / `stuck`） | 卡住和精力 |
+| `artifact_drafted` / `artifact_adopted` | AI 写好草稿 / 采用 | `artifactId`、`reworking`、`use` | |
+| `task_done` | 做完一件 | `via`（`complete` / `adopt`）、`estimateMins`、`timerMins`（打开计时时的分钟数）、`createdAt`、`startedAt`、`leadMins` 从记下到做完、`workMins` 从开始到做完、`steps`、`stepsDone`；维持安排里的周期事项带 `recurring: true`（状态不变） | 完成节奏、预估 vs 实际 |
+| `feedback` | 做完后点“刚好 / 有点吃力 / 还有余力” | `level` | 预估 vs 实际 |
+| `undo` | 撤销：`what` 是 `complete` 完成 / `plan` 约时间 / `rework` AI 补完 | | 统计完成数时要去掉被撤销的 |
+| `plan_set` / `plan_started` / `plan_cancelled` | 约时间 / 到点（或提前）开始了 / 撤回约定 | `planAt`；开始时 `lateMins` 比约定晚几分钟（负数是提前） | 时段规律（约了几点、实际几点开始） |
+| `outcome_added` / `outcome_updated` | 记下外部反馈 / 收到回复 | `status`；收到回复时 `waitedMins` | |
+| `rest_decision` | 到了休息时间，选“今天到这里”或“还想做一点” | `decision` | 时段规律 |
+| `timeline` | 只在升级时由服务器导入：旧的进展记录原样搬过来 | `kind`、`title`、`detail` | 只做参考 |
+
+### 时区和“属于哪一天”
+
+- 前端记录时带上浏览器的时区、和 UTC 的偏移、本地日期（凌晨 5 点换天）。换了时区（出差）也能按当时当地的钟点算。
+- 按钟点统计时用 `at at time zone tz`，不要用服务器的时区（服务器是 UTC）。
+- 导入的旧记录没有时区：`tz` 是空的，`local_day` 按环境变量 `IMPORT_TZ`（默认 `UTC`）算。统计这类记录时，用用户现在的时区从 `at` 重新算：`at at time zone coalesce(tz, '用户现在的时区')`。
+
+### 撤销和多窗口
+
+- 撤销完成：快照回到完成前，`activity` 里那条 `task_done` 还在，后面多一条 `undo`（`what = complete`）。统计完成数时去掉“后面 30 分钟内有同一件事的 `undo`”的 `task_done`（撤销只能在刚完成时点）。
+- 两个窗口同时改、一个被换成另一个的版本：快照里这一边的改动没了，但这一边已经发出去的行为记录都在。
+- 断网：记录先存在本机的待发队列（`localStorage`，键里带账号），连上后补发；服务器按 id 去重。
+
+## 旧数据和演示数据
+
+- **旧数据不编造。** 升级时（`server/migrate.ts` 的 `importHistory`，只做一次，记在 `schema_migrations`）：每条旧的进展记录导入为 `timeline`；每件事的创建时间导入为 `task_created`，做完的事的完成时间导入为 `task_done`；都标 `source = import`。前端读到版本 5 的快照时，只把读得出确定分钟数的预计文字补成 `estimateMins`，开始时间、移动时间、阶段起止都留空，从升级之后开始记。
+- **演示账号有 3 周的模拟历史**（`src/data/demoHistory.ts`，`source = demo`）。固定的随机种子，日期跟着今天走。演示账号第一次打开、切演示场景、重置演示、数据格式升级时，整份换成新的。里面放了几条规律，方便演示统计：工作日每天 2–3 件、周日基本不做；求职和学习的实际用时约是预计的 1.5 倍、生活类约 1.2 倍；上午做完的最多、下午最容易卡住；每周有一天精力偏低（那天的卡住原因是“太累了”）；约好第二天早上做的，开始时间常常晚一些。最近 6 天和演示快照里的故事一一对应。
+
+## 以后做统计：查询示例
+
+下面的 SQL 都在演示账号的模拟历史上跑过。`$1` 是账号 id，`$2` 是用户现在的时区（给没有时区的导入记录用）。
+
+```sql
+-- 完成节奏：每天做完多少（去掉被撤销的；周期事项单独数）
+select d.local_day,
+       count(*) filter (where not coalesce((d.data->>'recurring')::boolean, false)) as done,
+       count(*) filter (where (d.data->>'recurring')::boolean) as routine
+  from activity d
+ where d.user_id = $1 and d.type = 'task_done'
+   and not exists (select 1 from activity u
+                    where u.user_id = d.user_id and u.type = 'undo' and u.data->>'what' = 'complete'
+                      and u.task_id = d.task_id and u.at >= d.at and u.at < d.at + interval '30 minutes')
+ group by 1 order by 1;
+
+-- 完成节奏：从记下到做完、从开始到做完（中位数，分钟）
+select data->>'category' as category, count(*) as n,
+       percentile_cont(0.5) within group (order by (data->>'leadMins')::int) as lead_median,
+       percentile_cont(0.5) within group (order by (data->>'workMins')::int) as work_median
+  from activity where user_id = $1 and type = 'task_done' and data ? 'leadMins'
+ group by 1;
+
+-- 预估 vs 实际：专注时长 / 预计分钟数，按类别取中位数（大于 1 是低估）
+with focus as (
+  select task_id, sum((data->>'secs')::int) / 60.0 as focus_mins
+    from activity where user_id = $1 and type = 'focus_end' group by 1
+)
+select d.data->>'category' as category, count(*) as n,
+       percentile_cont(0.5) within group (order by f.focus_mins / (d.data->>'estimateMins')::numeric) as median_ratio
+  from activity d join focus f on f.task_id = d.task_id
+ where d.user_id = $1 and d.type = 'task_done' and d.data ? 'estimateMins'
+ group by 1;
+
+-- 时段规律：按本地钟点数开始、做完、卡住、专注分钟
+select extract(hour from at at time zone coalesce(tz, $2))::int as hour,
+       count(*) filter (where type = 'work_started') as started,
+       count(*) filter (where type = 'task_done') as done,
+       count(*) filter (where type = 'stuck') as stuck,
+       round(coalesce(sum((data->>'secs')::int) filter (where type = 'focus_end'), 0) / 60.0) as focus_mins
+  from activity where user_id = $1
+ group by 1 order by 1;
+
+-- 卡住：原因、平均卡在第几步、后来做完了几次
+select s.data->>'reason' as reason, count(*) as times,
+       round(avg((s.data->>'stepIndex')::int), 1) as avg_step,
+       count(*) filter (where exists (select 1 from activity d
+                                       where d.user_id = s.user_id and d.type = 'task_done'
+                                         and d.task_id = s.task_id and d.at > s.at)) as later_done
+  from activity s where s.user_id = $1 and s.type = 'stuck'
+ group by 1 order by 2 desc;
+
+-- 精力：哪天调低过，那天做完多少
+select local_day,
+       bool_or(type = 'energy_set' and data->>'to' = 'low') as went_low,
+       count(*) filter (where type = 'task_done' and not coalesce((data->>'recurring')::boolean, false)) as done
+  from activity where user_id = $1
+ group by 1 order by 1;
+```
+
+## 还没记、或者记不准的
+
+- **“我来做”里的实际用时**：这个视图不计时，只知道开始（`work_started`）和做完（`task_done`）的时间，`workMins` 是上限，不是专注时长。只有在简洁视图里做的事有准确的专注时长。
+- **在别的地方做的事**（比如手机上直接去交了电费，回来点完成）：只有完成时间。
+- **AI 写草稿那段**：只记了生成和采用的时间，用户改草稿用了多久没记（改草稿时每敲一个字都会存一次，记下来太多）。
+- **导入的旧记录**：没有时区；旧的进展记录是中文标题，没有拆成结构化的种类。

@@ -1,6 +1,8 @@
 import type { AppState } from '../data/types'
-import { initialState, loadState, saveState, STATE_VERSION } from '../data/seed'
+import { initialState, loadState, saveState, STATE_VERSION, upgradeState } from '../data/seed'
+import { demoHistory } from '../data/demoHistory'
 import { storageKey, type User } from './account'
+import { replaceDemoHistory } from './activity'
 
 /*
  * 前端和数据库之间的同步。
@@ -112,18 +114,21 @@ export async function boot(user: User, offline = false): Promise<Boot> {
   try {
     // 这个账号在数据库里还没有数据：本机有没存进去的改动就存它，否则给一份初始数据
     // （新账号是空白，演示账号是演示数据）
-    if (res.status === 204) return await adopt(local && meta.dirty ? local : initialState(user.isDemo), null)
+    if (res.status === 204) {
+      if (local && meta.dirty) return await adopt(local, null)
+      return await adoptInitial(user, null)
+    }
     if (!res.ok) return fallback
 
     const remote = (await res.json()) as { state: AppState; revision: number }
     // 本机有没存进去的改动，而且是在数据库这一版的基础上改的：补存进去
     if (local && meta.dirty && meta.revision === remote.revision) return await adopt(local, remote.revision)
     if (remote.state.version !== STATE_VERSION) {
-      // 数据库里是旧格式的数据（前端升级过）：演示账号直接换成新的演示数据；
-      // 普通账号是用户自己的数据，不能丢，原样接着用
-      if (user.isDemo) return await adopt(initialState(true), remote.revision)
-      console.warn(`[sync] 数据格式版本是 ${remote.state.version}，当前是 ${STATE_VERSION}，按原样接着用`)
-      remote.state = { ...remote.state, version: STATE_VERSION }
+      // 数据库里是旧格式的数据（前端升级过）：演示账号直接换成新的演示数据（连同统计用的模拟历史）；
+      // 普通账号是用户自己的数据，不能丢，升级格式后接着用（下次保存时存回数据库）
+      if (user.isDemo) return await adoptInitial(user, remote.revision)
+      console.info(`[sync] 数据格式版本是 ${remote.state.version}，升级到 ${STATE_VERSION}`)
+      remote.state = upgradeState(remote.state)
     }
 
     saveState(remote.state)
@@ -133,6 +138,13 @@ export async function boot(user: User, offline = false): Promise<Boot> {
     if (e instanceof AuthLost) throw e
     return fallback
   }
+}
+
+/** 存一份初始数据（新账号空白，演示账号是演示数据）；演示账号的行为记录也换成配套的模拟历史 */
+async function adoptInitial(user: User, baseRevision: number | null) {
+  const b = await adopt(initialState(user.isDemo), baseRevision)
+  if (user.isDemo) await replaceDemoHistory(demoHistory(b.state.scenario))
+  return b
 }
 
 /** 把一份数据存进数据库并作为这次打开用的数据；冲突时改用数据库里的最新版本 */

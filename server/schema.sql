@@ -20,6 +20,11 @@
 -- 设了外键这些保存会整个失败。所以引用关系由前端的逻辑保证。
 --
 -- 从单用户版本（app_state 只有 id = 1 一行、表里没有 user_id）升级的迁移在 server/migrate.ts。
+--
+-- 另外有一张 activity 表：行为记录（统计用），和上面 7 张表不同，它不随快照同步，只增不减，见文件末尾。
+--
+-- 升级规则：已经上线的表只加列、不改不删。新加的列在 create table 里写一遍（新库直接建好），
+-- 文件末尾再用 add column if not exists 补一遍（老库启动时补上）。
 
 create table if not exists users (
   id             bigint generated always as identity primary key,
@@ -64,6 +69,7 @@ create table if not exists app_state (
   focus_task_id     text,
   resume            jsonb,
   just_completed    jsonb,
+  energy_at         timestamptz,                      -- 精力最近一次切换的时间（v0.4.0）
   updated_at        timestamptz not null default now()
 );
 
@@ -75,6 +81,8 @@ create table if not exists stages (
   outcome   text not null,
   status    text not null check (status in ('done', 'current', 'upcoming')),
   summary   text,
+  started_at  timestamptz,             -- 成为当前阶段的时间（v0.4.0）
+  done_at     timestamptz,             -- 阶段完成的时间（v0.4.0）
   primary key (user_id, id)
 );
 
@@ -95,7 +103,8 @@ create table if not exists tasks (
   steps_done     jsonb,                -- 做完的步骤下标 [0, 1]
   steps_by       text,                 -- 'ai' | 'user'
   reasons        jsonb,
-  estimate       text,
+  estimate       text,                 -- 给人看的预计投入，如“约 20 分钟”
+  estimate_mins  integer,              -- 预计分钟数，读不出确定的数就是 null（v0.4.0）
   due            date,
   schedule       text,
   rest           boolean,
@@ -113,6 +122,8 @@ create table if not exists tasks (
   plan_event_id  text,
   plan_cal       timestamptz,
   created_at     timestamptz not null,
+  started_at     timestamptz,          -- 第一次开始做的时间（v0.4.0）
+  bucket_at      timestamptz,          -- 放进现在这个分组的时间（v0.4.0）
   done_at        timestamptz,
   primary key (user_id, id)
 );
@@ -156,7 +167,8 @@ create table if not exists outcomes (
   title     text not null,
   status    text not null check (status in ('waiting', 'positive', 'neutral', 'negative')),
   result    text,
-  at        timestamptz not null,
+  at        timestamptz not null,       -- 最近一次变化（收到回复时更新）
+  created_at timestamptz,               -- 第一次记下的时间（v0.4.0）
   primary key (user_id, id)
 );
 
@@ -169,4 +181,45 @@ create table if not exists messages (
   at        timestamptz not null,
   action    jsonb,
   primary key (user_id, id)
+);
+
+-- ---------------------------------------------------------------------------
+-- v0.4.0：给统计打基础（字段和事件的说明见 docs/data-fields.md）
+-- ---------------------------------------------------------------------------
+
+-- 老库补列（新库在上面的 create table 里已经有了，这里什么都不做）
+alter table app_state add column if not exists energy_at     timestamptz;
+alter table stages    add column if not exists started_at    timestamptz;
+alter table stages    add column if not exists done_at       timestamptz;
+alter table tasks     add column if not exists estimate_mins integer;
+alter table tasks     add column if not exists started_at    timestamptz;
+alter table tasks     add column if not exists bucket_at     timestamptz;
+alter table outcomes  add column if not exists created_at    timestamptz;
+
+-- 行为记录：发生过什么（开始、专注、卡住、完成、移动、精力切换……），统计都从这里算。
+-- 只增不减：服务端只有插入（重复的 id 忽略），没有更新和删除的接口。
+-- 撤销、换快照不会动这里，撤销本身也是追加一条 type = 'undo'。
+-- 唯一的例外：演示账号换成新的演示数据时，它的记录整份换成新的模拟历史（server/activity.ts）。
+create table if not exists activity (
+  user_id         bigint not null references users (id) on delete cascade,
+  id              text not null,                     -- 前端生成，同一个账号里唯一（重复发送只存一次）
+  at              timestamptz not null,              -- 发生的时间
+  tz              text,                              -- 当时浏览器的时区，如 Asia/Shanghai；导入的旧记录是 null
+  utc_offset_min  smallint,                          -- 当时和 UTC 差几分钟（东八区 480）
+  local_day       date not null,                     -- 属于哪一天：本地日期，凌晨 5 点前算前一天
+  type            text not null,                     -- task_done、stuck、focus_end……（见 src/data/types.ts 的 ActivityType）
+  task_id         text,
+  stage_id        text,
+  data            jsonb,                             -- 每种记录自己的内容
+  source          text not null default 'app' check (source in ('app', 'demo', 'import')),
+  received_at     timestamptz not null default now(), -- 服务器收到的时间（断网补发时会比 at 晚）
+  primary key (user_id, id)
+);
+create index if not exists activity_user_day_idx on activity (user_id, local_day);
+create index if not exists activity_user_type_idx on activity (user_id, type, at);
+
+-- 一次性的数据迁移做过没有（比如把旧的进展记录导入 activity）。表结构的变化不用记在这里：都写成了可以反复执行的语句
+create table if not exists schema_migrations (
+  name        text primary key,
+  applied_at  timestamptz not null default now()
 );

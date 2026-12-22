@@ -49,7 +49,13 @@ export interface Task {
   /** 步骤是谁定的：ai 是系统拆的建议（页面上会标出来，可以改）；user 是用户改过或确认过的 */
   stepsBy?: 'ai' | 'user'
   reasons?: { label: string; text: string }[]
+  /** 预计投入，给人看的文字，如“约 20 分钟”“分 2–3 次完成” */
   estimate?: string
+  /**
+   * 整件事预计要几分钟（数字，统计“预估和实际差多少”用）。从 estimate 里读得出确定的分钟数才有，
+   * 读不出（“分 2–3 次完成”）就没有。完成后反馈“有点吃力”只改给人看的 estimate，不改这个数
+   */
+  estimateMins?: number
   /** ISO 日期（yyyy-mm-dd） */
   due?: string
   /** 维持安排的时间说明，如“每周三、六 晚饭后” */
@@ -75,6 +81,10 @@ export interface Task {
   /** 生成日历文件时约的是哪个时间：之后改约或取消，提醒用户日历里还有旧的那条 */
   planCal?: string
   createdAt: string
+  /** 第一次开始做的时间（ISO）：AI 先帮我做、我来做、简洁视图、卡住了，哪个先算哪个。之后再开始不改它 */
+  startedAt?: string
+  /** 放进现在这个分组（bucket）的时间：移动、归档、恢复时更新 */
+  bucketAt?: string
   doneAt?: string
 }
 
@@ -84,6 +94,10 @@ export interface Stage {
   outcome: string
   status: 'done' | 'current' | 'upcoming'
   summary?: string
+  /** 成为当前阶段的时间 */
+  startedAt?: string
+  /** 阶段完成的时间 */
+  doneAt?: string
 }
 
 export interface Artifact {
@@ -125,7 +139,10 @@ export interface Outcome {
   title: string
   status: 'waiting' | 'positive' | 'neutral' | 'negative'
   result?: string
+  /** 最近一次变化的时间（收到回复时会更新） */
   at: string
+  /** 第一次记下（发出去）的时间，之后不变：和 at 一起算等了多久 */
+  createdAt?: string
 }
 
 export interface ChatAction {
@@ -157,6 +174,8 @@ export interface AppState {
   version: number
   scenario: Scenario
   energy: 'normal' | 'low'
+  /** 精力最近一次切换的时间 */
+  energyAt?: string
   direction: { title: string; horizon: string }
   adjustCondition: string
   /** 现在这条阶段路线是按哪一类方向排的（求职 / 学习 / 运动 / 项目 / 其他）；没有就是示例里的求职路线 */
@@ -177,3 +196,61 @@ export type Page = 'now' | 'plan' | 'inbox' | 'progress' | 'all' | 'ai'
 
 /** 完成一件事后，用户对难度的反馈 */
 export type Feedback = 'ok' | 'hard' | 'more'
+
+/*
+ * ---------------- 行为记录（统计用） ----------------
+ *
+ * 和上面的 AppState 分开存：AppState 是“现在是什么样”，会被撤销、换快照整份替换；
+ * 行为记录是“发生过什么”，存在服务器的 activity 表里，只增不减，撤销也只是再追加一条 undo。
+ * 每种记录的 data 里有什么、对应以后哪类统计，见 docs/data-fields.md。
+ */
+export type ActivityType =
+  | 'app_opened'
+  | 'direction_set'
+  | 'stage_started'
+  | 'stage_done'
+  | 'task_created'
+  | 'task_moved'
+  | 'focus_set'
+  | 'due_set'
+  | 'work_started'
+  | 'focus_start'
+  | 'focus_end'
+  | 'paused'
+  | 'step_toggled'
+  | 'steps_set'
+  | 'stuck'
+  | 'unstuck'
+  | 'energy_set'
+  | 'artifact_drafted'
+  | 'artifact_adopted'
+  | 'task_done'
+  | 'feedback'
+  | 'undo'
+  | 'plan_set'
+  | 'plan_cancelled'
+  | 'plan_started'
+  | 'outcome_added'
+  | 'outcome_updated'
+  | 'rest_decision'
+  /** 升级时从旧的进展记录导入的（只在服务器端生成） */
+  | 'timeline'
+
+export interface Activity {
+  /** 前端生成，服务器按 (账号, id) 去重：同一条发两次只存一次 */
+  id: string
+  /** 发生的时间（ISO，UTC） */
+  at: string
+  /** 当时浏览器的时区，如 Asia/Shanghai */
+  tz?: string
+  /** 当时和 UTC 差几分钟（东八区是 480） */
+  offsetMin?: number
+  /** 属于哪一天（本地日期 yyyy-mm-dd）：凌晨 5 点前算前一天，见 lib/dates.ts 的 dayOf */
+  day: string
+  type: ActivityType
+  taskId?: string
+  stageId?: string
+  data?: Record<string, unknown>
+  /** app：用户操作产生的；demo：演示账号的模拟历史；import：升级时从旧数据导入的 */
+  source?: 'app' | 'demo' | 'import'
+}

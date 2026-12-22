@@ -1,20 +1,26 @@
 import type { AppState, Artifact, ChatMessage, Scenario, Task, TimelineEvent } from './types'
-import { addDays, isoDate, pastAt, startOfDay } from '../lib/dates'
+import { addDays, estimateMinutes, isoDate, pastAt, startOfDay } from '../lib/dates'
 import { EXAMPLE_ROLE, PROJECT_BEFORE, PROJECT_PARTIAL, PROJECT_PARTIAL_HEAD } from '../lib/mockAI'
 import { storageKey } from '../lib/account'
 
-export const STATE_VERSION = 5
+/**
+ * 数据格式版本。改了 AppState 的结构就加 1，并在 upgradeState 里写清楚旧版本怎么变成新版本。
+ *   5 → 6（v0.4.0）：加了统计用的时间字段（Task.estimateMins / startedAt / bucketAt、Stage.startedAt / doneAt、
+ *         Outcome.createdAt、AppState.energyAt），都是可选的
+ */
+export const STATE_VERSION = 6
 
 const inDays = (n: number) => isoDate(addDays(startOfDay(), n))
 
 function baseTasks(): Task[] {
   const created = pastAt(6, 9)
-  const t = (x: Partial<Task> & Pick<Task, 'id' | 'title' | 'category' | 'bucket'>): Task => ({
-    order: 0,
-    status: 'todo',
-    createdAt: created,
-    ...x,
-  })
+  const t = (x: Partial<Task> & Pick<Task, 'id' | 'title' | 'category' | 'bucket'>): Task => {
+    const task: Task = { order: 0, status: 'todo', createdAt: created, ...x }
+    task.bucketAt ??= task.createdAt
+    const mins = estimateMinutes(task.estimate)
+    if (mins !== undefined) task.estimateMins ??= mins
+    return task
+  }
 
   return [
     /* 阶段一：澄清目标岗位（已完成） */
@@ -26,6 +32,9 @@ function baseTasks(): Task[] {
       stageId: 's1',
       order: 1,
       status: 'done',
+      estimate: '约 30 分钟',
+      startedAt: pastAt(5, 9, 35),
+      actualMins: 41,
       doneAt: pastAt(5, 10, 20),
     }),
     t({
@@ -37,6 +46,9 @@ function baseTasks(): Task[] {
       order: 2,
       status: 'done',
       artifactId: 'a-roles',
+      estimate: '约 20 分钟',
+      startedAt: pastAt(4, 20, 38),
+      actualMins: 24,
       doneAt: pastAt(4, 21, 5),
     }),
 
@@ -152,6 +164,8 @@ function baseTasks(): Task[] {
       title: '给个人博客换一个主题',
       category: '个人项目',
       bucket: 'later',
+      prevBucket: 'inbox',
+      bucketAt: pastAt(2, 20, 15),
       suggestion: undefined,
       note: '不影响求职，等这一轮投递结束后再做。',
     }),
@@ -235,12 +249,15 @@ function baseState(): AppState {
         title: '澄清目标岗位',
         outcome: '确定两类目标岗位，选出 3 个示例岗位作为参照',
         status: 'done',
+        startedAt: pastAt(6, 9),
+        doneAt: pastAt(4, 21, 10),
       },
       {
         id: 's2',
         title: '准备与岗位对应的材料',
         outcome: '一份对准 AI 应用工程师的简历，加一段 1 分钟自我介绍',
         status: 'current',
+        startedAt: pastAt(4, 21, 10),
       },
       {
         id: 's3',
@@ -254,8 +271,8 @@ function baseState(): AppState {
     artifacts: baseArtifacts(),
     events: baseEvents(),
     outcomes: [
-      { id: 'o1', title: '向学长请教简历方向', status: 'positive', result: '建议突出项目落地的过程', at: pastAt(3, 19, 40) },
-      { id: 'o2', title: '在技术社区提问：AI 应用岗更看重什么', status: 'waiting', at: pastAt(2, 18, 0) },
+      { id: 'o1', title: '向学长请教简历方向', status: 'positive', result: '建议突出项目落地的过程', at: pastAt(3, 19, 40), createdAt: pastAt(4, 12, 30) },
+      { id: 'o2', title: '在技术社区提问：AI 应用岗更看重什么', status: 'waiting', at: pastAt(2, 18, 0), createdAt: pastAt(2, 18, 0) },
     ],
     messages: [
       msg('m1', 'assistant', '昨晚记下的 8 件事还在待整理，不着急。今天先推进一件就好。', pastAt(0, 8, 50)),
@@ -273,6 +290,7 @@ export function buildScenario(s: Scenario): AppState {
 
   if (s === 'low') {
     st.energy = 'low'
+    st.energyAt = pastAt(0, 9, 12)
     st.messages = [
       msg('m1', 'user', '昨晚没睡好，今天没什么精神。', pastAt(0, 9, 12)),
       msg('m2', 'assistant', '那今天只推进一小步。首页只留了当前这件事，其他的我先收着。', pastAt(0, 9, 12)),
@@ -285,6 +303,7 @@ export function buildScenario(s: Scenario): AppState {
     task.status = 'draft'
     task.artifactId = 'a-project'
     task.stepsDone = [0, 1]
+    task.startedAt = pastAt(3, 21, 5)
     st.artifacts.push({
       id: 'a-project',
       taskId: 't-project',
@@ -352,13 +371,34 @@ export function initialState(isDemo: boolean): AppState {
 /** 还没写近期方向（新账号）：首页先请用户写方向 */
 export const hasDirection = (s: AppState) => !!s.direction.title.trim()
 
-/** 当前账号在本机的数据副本；没有（或格式过时）返回 null */
+/**
+ * 把旧格式的数据升级成现在的格式（STATE_VERSION）。只补能确定的，不编造：
+ *   5 → 6：预计用时的文字里读得出确定分钟数的（“约 20 分钟”），补上 estimateMins；
+ *          开始、移动、阶段起止这些以前没记的时间留空（从升级之后开始记）
+ * 比现在还新的版本（用新版本存过、又退回了旧版本的页面）原样接着用，只改版本号。
+ * 返回新对象，不改传进来的那份。
+ */
+/** 本机副本最旧能升级的版本 */
+const MIN_UPGRADABLE = 5
+
+export function upgradeState(s: AppState): AppState {
+  if (s.version >= STATE_VERSION) return s.version === STATE_VERSION ? s : { ...s, version: STATE_VERSION }
+  const tasks = (s.tasks ?? []).map((t) => {
+    if (t.estimateMins !== undefined) return t
+    const mins = estimateMinutes(t.estimate)
+    return mins === undefined ? t : { ...t, estimateMins: mins }
+  })
+  return { ...s, tasks, version: STATE_VERSION }
+}
+
+/** 当前账号在本机的数据副本；没有（或读不出来）返回 null。旧格式的副本先升级再用（里面可能有还没存进数据库的改动） */
 export function loadState(): AppState | null {
   try {
     const raw = localStorage.getItem(storageKey())
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
-      if (parsed.version === STATE_VERSION) return parsed
+      // 5 以前的格式差得多，这几个版本早就不在用了：和以前一样当作没有
+      if (typeof parsed?.version === 'number' && parsed.version >= MIN_UPGRADABLE && Array.isArray(parsed.tasks)) return upgradeState(parsed)
     }
   } catch {
     /* 读取失败时当作没有 */
