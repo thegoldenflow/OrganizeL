@@ -33,7 +33,7 @@ curl -s http://127.0.0.1:8787/api/health      # 应该返回 {"ok":true}
 
 回滚：把 `IMAGE_TAG` 改回旧版本再 `up -d app`。所以发新版之前别急着删旧镜像（服务器磁盘比较紧，旧的留一两个版本就够）。**例外**：从 v0.2.0 回到 v0.1.x 要先退回表结构，见下面“升级到多账号版本”。
 
-`server/schema.sql` 全是 `create table if not exists`，应用启动时会执行（`server/migrate.ts`）。**只加表或加列可以直接发；改列、删列要自己写迁移**，启动时不会替你做。单用户到多账号的那次迁移已经写在 `migrate.ts` 里，启动时自动做。
+`server/schema.sql` 全是 `create table if not exists` 和 `add column if not exists`，应用启动时会执行（`server/migrate.ts`）。**只加表或加列可以直接发；改列、删列要自己写迁移**，启动时不会替你做。一次性的数据迁移（比如 v0.4.0 导入旧历史）写在 `migrate.ts` 里，做过的记在表 `schema_migrations`，不会重复做。单用户到多账号的那次迁移已经写在 `migrate.ts` 里，启动时自动做。
 
 ## AI 模型的 API Key（feat/ai-keys 起）
 
@@ -93,6 +93,41 @@ docker compose -f docker-compose.prod.yml up -d app
 
 ```bash
 docker exec nextstep_db psql -U nextstep -d nextstep -c "drop table legacy_app_state, legacy_stages, legacy_tasks, legacy_artifacts, legacy_events, legacy_outcomes, legacy_messages"
+```
+
+## 升级到 v0.4.0（统计用的数据）
+
+这一版给以后的统计打基础：事项、阶段、外部反馈多了几个时间字段，另外加了一张只增不减的行为记录表 `activity`（说明见 `docs/data-fields.md`）。数据库的变化都是**只加不改**：
+
+- `tasks` 加 `estimate_mins`、`started_at`、`bucket_at`；`stages` 加 `started_at`、`done_at`；`outcomes` 加 `created_at`；`app_state` 加 `energy_at`。旧行的这些列是空的。
+- 新表 `activity`（行为记录）、`schema_migrations`（一次性迁移做过没有）。
+- 第一次启动时把已有的历史导入 `activity`：每条进展记录、每件事的创建时间、做完的事的完成时间，标 `source = import`。旧数据没记时区，按 UTC 分天（生产的 compose 文件没有传 `IMPORT_TZ`，用默认值）；统计时对这些记录按用户的时区从 `at` 重新算，见 `docs/data-fields.md`。
+- 前端数据格式从 5 升到 6：普通账号的数据在浏览器里升级，下次保存时存回去；演示账号第一次打开时换成新的演示数据和 3 周的模拟历史。
+
+compose 文件和 `.env` 都不用改，只换 `IMAGE_TAG`：
+
+```bash
+# 先备份（必做）
+ssh $SERVER 'docker exec nextstep_db pg_dump -U nextstep nextstep' > nextstep-before-v0.4.0-$(date +%F-%H%M).sql
+
+# 本机，仓库根目录
+docker build -t wsyjh8/nextstep:v0.4.0 .
+docker save wsyjh8/nextstep:v0.4.0 | gzip -1 | ssh $SERVER 'gunzip | docker load'
+
+# 服务器
+ssh $SERVER
+cd /opt/myapp/nextstep
+sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=v0.4.0/' .env
+docker compose -f docker-compose.prod.yml up -d app
+curl -s http://127.0.0.1:8787/api/health                       # {"ok":true}
+docker logs nextstep_app 2>&1 | grep '\[db\]'                  # 有一行“已把升级前的历史导入行为记录表……”
+docker exec nextstep_db psql -U nextstep -d nextstep -c "select source, type, count(*) from activity group by 1, 2 order by 1, 2"
+```
+
+**回滚**：把 `IMAGE_TAG` 改回 `v0.3.1` 再 `up -d app` 就行，表结构不用退。旧版本读写时不看新加的列和表（在本机用 v0.3.1 的代码连升级后的库试过：读、存都正常，新列的值和 `activity` 都不动）。回滚期间的操作不会有行为记录。确定不要这些数据了，才手动删：
+
+```bash
+docker exec nextstep_db psql -U nextstep -d nextstep -c "drop table activity, schema_migrations"
 ```
 
 ## 账号和邀请码

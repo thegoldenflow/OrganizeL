@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, CornerDownLeft, LifeBuoy, LogOut, Timer } from 'lucide-react'
 import { focusTask, uid, useApp, useBackHandler } from '../state/store'
 import { storageKey } from '../lib/account'
+import { track } from '../lib/activity'
 import { useDialog, useMedia, useNow } from '../lib/hooks'
 import { Button, KeepPhrases, cx } from './ui'
 
@@ -28,6 +29,17 @@ function writeTimerPref(on: boolean) {
 }
 
 const minutesSince = (t: number, now = Date.now()) => Math.max(0, Math.floor((now - t) / 60_000))
+
+/** 这一次进简洁视图（统计用）：openedAt 是进来的时刻，away 是期间切走、锁屏的总毫秒数 */
+interface FocusSession {
+  id: string
+  taskId: string
+  openedAt: number
+  away: number
+  ended: boolean
+}
+
+type EndedBy = 'exit' | 'done' | 'stuck' | 'leave' | 'closed'
 
 /** 每 15 秒刷新一次，只在计时打开时挂载 */
 function FocusClock({ since }: { since: number }) {
@@ -57,6 +69,43 @@ export function FocusOverlay() {
   }
   const touch = useMedia('(pointer: coarse)')
   const open = focusMode && !!task
+  const session = useRef<FocusSession | null>(null)
+
+  /**
+   * 结束这一次专注，记一条 focus_end。不管有没有打开“计时”都记（只进统计，界面上照旧不显示，也不拿来校准）。
+   * secs 是真正停在这里的秒数（切走、锁屏的时间不算），wallSecs 是从进来到离开的总时长
+   */
+  const endSession = (endedBy: EndedBy, extra: Record<string, unknown> = {}) => {
+    const s = session.current
+    if (!s || s.ended) return
+    s.ended = true
+    const wall = Date.now() - s.openedAt
+    const secs = Math.max(0, Math.round((wall - s.away) / 1000))
+    track({
+      type: 'focus_end',
+      taskId: s.taskId,
+      data: { session: s.id, secs, mins: Math.floor(secs / 60), wallSecs: Math.round(wall / 1000), timerShown: readTimerPref(), endedBy, ...extra },
+    })
+  }
+  const endRef = useRef(endSession)
+  endRef.current = endSession
+
+  // 进来时记一条 focus_start（也算“开始做了”）；不经过“退出”就关掉了（切页面、开导览）也补一条 focus_end
+  const taskId = task?.id
+  useEffect(() => {
+    if (!open || !taskId) return
+    const s: FocusSession = { id: uid('f'), taskId, openedAt: Date.now(), away: 0, ended: false }
+    session.current = s
+    track({ type: 'focus_start', taskId, data: { session: s.id, timerShown: readTimerPref() } })
+    dispatch({ type: 'start_work', taskId, via: 'focus' })
+    // 关掉页面：记为离开。被浏览器缓存、之后又回到这一页的情况很少，不再接着记
+    const onHide = () => endRef.current('leave', { stepsDone: doneHere.current, captured: captured.current })
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      window.removeEventListener('pagehide', onHide)
+      endRef.current('closed', { stepsDone: doneHere.current, captured: captured.current })
+    }
+  }, [open, taskId, dispatch])
 
   useEffect(() => {
     if (focusMode) {
@@ -78,6 +127,7 @@ export function FocusOverlay() {
         const away = Date.now() - hiddenAt
         hiddenAt = null
         setStartedAt((t) => t + away)
+        if (session.current) session.current.away += away
       }
     }
     document.addEventListener('visibilitychange', onVisibility)
@@ -90,11 +140,12 @@ export function FocusOverlay() {
     writeTimerPref(next)
   }
 
-  function exit(extra?: () => void) {
+  function exit(extra?: () => void, endedBy: EndedBy = 'exit') {
     if (!task) return setFocusMode(false)
     // 打开了计时才提专注时长；没打开就不统计给用户看
     const mins = showTimer ? minutesSince(startedAt) : 0
     const n = captured.current
+    endSession(endedBy, { stepsDone: doneHere.current, captured: n })
     // 成功不是“一次都没走神”，而是走神后回来了：记下一件、回到这里，就算一次
     const back = n > 0 ? `走神时记下 ${n} 件、回来了 ${n} 次` : ''
     if (doneHere.current > 0) {
@@ -133,7 +184,7 @@ export function FocusOverlay() {
   const saveNote = () => {
     const text = note.trim()
     if (!text) return
-    dispatch({ type: 'add_item', id: uid('i'), text })
+    dispatch({ type: 'add_item', id: uid('i'), text, via: 'focus' })
     captured.current += 1
     setNote('')
     setJustNoted(text)
@@ -264,7 +315,7 @@ export function FocusOverlay() {
                   exit(() => {
                     completeWithUndo({ type: 'complete_task', taskId: task.id }, task.id)
                     say(`“${task.title}”完成了，已记到进展。`)
-                  })
+                  }, 'done')
                 }
               >
                 做完了
@@ -278,7 +329,7 @@ export function FocusOverlay() {
               <Button variant="primary" size="lg" className="w-full sm:w-auto" icon={<Check size={17} aria-hidden />} onClick={stepDone}>
                 这一步做完了
               </Button>
-              <Button variant="ghost" size="lg" icon={<LifeBuoy size={16} aria-hidden />} onClick={() => exit(() => setStuckFor(task.id))}>
+              <Button variant="ghost" size="lg" icon={<LifeBuoy size={16} aria-hidden />} onClick={() => exit(() => setStuckFor(task.id), 'stuck')}>
                 还是卡住
               </Button>
             </>

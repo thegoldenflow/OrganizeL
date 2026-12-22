@@ -307,7 +307,7 @@ function EnergyToggle({ align = 'left' }: { align?: 'left' | 'right' }) {
   const set = (e: 'normal' | 'low') => {
     m.close()
     if (e === state.energy) return
-    dispatch({ type: 'set_energy', energy: e })
+    dispatch({ type: 'set_energy', energy: e, via: 'menu' })
     const text = e === 'low' ? '好，今天只推进一小步，首页先收起了其他内容' : '状态回来了，首页恢复正常内容'
     showToast(text)
     say(e === 'low' ? '好，今天只推进一小步。首页先收起了其他内容。' : '状态回来了。首页恢复正常内容。')

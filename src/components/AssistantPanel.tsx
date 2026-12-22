@@ -121,7 +121,7 @@ export function AssistantPanel({ variant }: { variant: 'column' | 'overlay' }) {
         return
       }
       case 'low_energy': {
-        app.dispatch({ type: 'set_energy', energy: 'low' })
+        app.dispatch({ type: 'set_energy', energy: 'low', via: 'assistant' })
         app.go('now')
         app.say('那今天只推进一小步。首页已经收起其他内容；做不动就点“卡住了”，我把它缩小。')
         return

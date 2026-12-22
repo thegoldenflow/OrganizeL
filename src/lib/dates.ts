@@ -158,3 +158,44 @@ export function restTimeFromText(text: string): string | undefined {
 }
 
 export const todayKey = (d = new Date()) => isoDate(d)
+
+/**
+ * 一天从凌晨几点算起：这之前的事算前一天（熬夜做完的算在当天）。
+ * “今天到这里”的有效期、行为记录的“属于哪一天”都用它
+ */
+export const DAY_START_HOUR = 5
+
+/** 某个时刻属于哪一天（本地日期 yyyy-mm-dd，凌晨 5 点换天） */
+export function dayOf(d = new Date()) {
+  const x = new Date(d)
+  if (x.getHours() < DAY_START_HOUR) x.setDate(x.getDate() - 1)
+  return isoDate(x)
+}
+
+/** 浏览器所在的时区（IANA 名称，如 Asia/Shanghai）；取不到返回 undefined */
+export function timeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * 从“约 20 分钟”这类文字里读出整件事预计的分钟数。只认确定的说法：
+ *   约 20 分钟 / 20 分钟（不含等待）→ 20；约 1 小时 → 60；约 1.5 小时 → 90；15–20 分钟 → 18（取中间）
+ * 读不出确定的数就返回 undefined：“分 2–3 次完成”；以及“先做前两步也行，约 10 分钟”——那是今天的一部分，不是整件事
+ */
+export function estimateMinutes(text?: string): number | undefined {
+  if (!text) return undefined
+  const t = text.trim()
+  if (/^先|一部分|前两步|前几步/.test(t)) return undefined
+  const range = t.match(/(\d+)\s*[-–—~～到至]\s*(\d+)\s*分钟/)
+  if (range) return Math.round((Number(range[1]) + Number(range[2])) / 2)
+  const min = t.match(/(\d+)\s*分钟/)
+  if (min) return Number(min[1])
+  const hour = t.match(/(\d+(?:\.\d+)?)\s*(?:个)?(?:小时|钟头)/)
+  if (hour) return Math.round(Number(hour[1]) * 60)
+  if (/半(?:个)?小时/.test(t)) return 30
+  return undefined
+}

@@ -31,6 +31,8 @@ npm run admin -- invite 给自己     # 打印一个邀请码，在登录页点�
 
 构建检查：`npm run build`（前端和后端都做类型检查）。构建完之后 `npm start` 只起一个服务，同时提供页面和 API。
 
+测试：`npm test` 不连数据库，测统计用的字段和行为记录（每个操作记下什么、旧快照升级、演示历史）；`npm run test:db` 用本机 Docker 数据库里单独的测试库 `nextstep_datafields_test`（每次删掉重建），测从 v0.3.1 的库升级、新字段存取和 `/api/activity` 接口。统计用的数据都记了什么，见 `docs/data-fields.md`。
+
 ## 账号
 
 - **登录**：用户名（不分大小写）加密码。密码用 scrypt 加盐哈希后存；登录状态放在 HttpOnly cookie 里，30 天内用过就自动顺延，库里只存 token 的哈希。同一个用户名或同一个来源 15 分钟内失败太多次，会先拒绝一阵子。

@@ -1001,7 +1001,7 @@ export function useApplyStuck() {
     if (!task) return
     if (reason === 'tired') {
       // 累不是意志力问题：不改这件事，只把今天的要求降到最小一步
-      dispatch({ type: 'set_energy', energy: 'low' })
+      dispatch({ type: 'set_energy', energy: 'low', via: 'stuck', taskId })
       setStuckFor(null)
       say('那今天只做最小的一步，做完就够了。累的时候先照顾好自己，进度都记着。')
       return

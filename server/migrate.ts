@@ -18,6 +18,10 @@ import { ensureDatabase, pool } from './db.ts'
  *
  * 判断“是不是旧版本”只看 app_state 有没有 id 列：迁移完 app_state 是新表（没有 id 列），
  * 所以重启不会再迁一次。
+ *
+ * v0.4.0 加了行为记录表 activity（统计用）。表和新列由 schema.sql 补上（只加不改）；
+ * 另外做一次数据迁移 importHistory：把已有的进展记录、事项的创建和完成时间导入 activity，
+ * 标成 source = 'import'。做过了记在 schema_migrations 里，之后不再做。
  */
 
 const DATA_TABLES = ['app_state', 'stages', 'tasks', 'artifacts', 'events', 'outcomes', 'messages'] as const
@@ -86,6 +90,61 @@ async function copyLegacy(db: PoolClient) {
   return { owner, userId, counts }
 }
 
+/** 一次性数据迁移的名字（记在 schema_migrations 里） */
+const IMPORT_HISTORY = 'v0.4.0-import-history'
+
+/**
+ * 把升级前已有的历史导入 activity（只导入确定的事实，不推算）：
+ *   - 每条进展记录（events）→ type = 'timeline'，原样带上 kind、标题、说明
+ *   - 每件事的创建时间 → task_created；做完的事的完成时间 → task_done
+ * 旧数据没有记时区：tz 留空，“属于哪一天”按环境变量 IMPORT_TZ（默认 UTC，即“不知道”）、凌晨 5 点换天来算。
+ * 统计时遇到 source = 'import'、tz 为空的记录，应该按用户现在的时区从 at 重新算日期和钟点，不要直接信 local_day。
+ * id 是固定的（import-…），即使重复执行也不会多出来。
+ */
+async function importHistory(db: PoolClient) {
+  const done = await db.query('select 1 from schema_migrations where name = $1', [IMPORT_HISTORY])
+  if (done.rowCount) return null
+  const tz = (process.env.IMPORT_TZ || 'UTC').trim()
+  await db.query('select now() at time zone $1', [tz]).catch(() => {
+    throw new Error(`[db] 环境变量 IMPORT_TZ 不是有效的时区：${tz}`)
+  })
+  const day = (col: string) => `((${col} at time zone $1) - interval '5 hours')::date`
+  const cols = 'user_id, id, at, tz, utc_offset_min, local_day, type, task_id, stage_id, data, source'
+  const timeline = await db.query(
+    `insert into activity (${cols})
+     select user_id, 'import-e-' || id, at, null, null, ${day('at')}, 'timeline', task_id, null,
+            jsonb_strip_nulls(jsonb_build_object('kind', kind, 'title', title, 'detail', detail, 'artifactId', artifact_id, 'outcomeId', outcome_id)),
+            'import'
+       from events
+     on conflict (user_id, id) do nothing`,
+    [tz],
+  )
+  const created = await db.query(
+    `insert into activity (${cols})
+     select user_id, 'import-tc-' || id, created_at, null, null, ${day('created_at')}, 'task_created', id, stage_id,
+            jsonb_strip_nulls(jsonb_build_object('title', title, 'category', category, 'bucket', bucket, 'via', 'import', 'estimate', estimate)),
+            'import'
+       from tasks
+     on conflict (user_id, id) do nothing`,
+    [tz],
+  )
+  const finished = await db.query(
+    `insert into activity (${cols})
+     select user_id, 'import-td-' || id, done_at, null, null, ${day('done_at')}, 'task_done', id, stage_id,
+            jsonb_strip_nulls(jsonb_build_object(
+              'title', title, 'category', category, 'bucket', bucket, 'via', 'import', 'estimate', estimate,
+              'timerMins', actual_mins, 'createdAt', created_at,
+              'leadMins', round(extract(epoch from done_at - created_at) / 60))),
+            'import'
+       from tasks
+      where status = 'done' and done_at is not null
+     on conflict (user_id, id) do nothing`,
+    [tz],
+  )
+  await db.query('insert into schema_migrations (name) values ($1)', [IMPORT_HISTORY])
+  return { tz, timeline: timeline.rowCount ?? 0, created: created.rowCount ?? 0, done: finished.rowCount ?? 0 }
+}
+
 const LABEL: Record<string, string> = {
   stages: '阶段',
   tasks: '事项',
@@ -107,8 +166,16 @@ export async function prepareDatabase() {
     if (legacy) await moveAside(db)
     await db.query(schema)
     const moved = legacy ? await copyLegacy(db) : null
+    const imported = await importHistory(db)
     await ensureDemoUser(db)
     await db.query('commit')
+
+    if (imported && imported.timeline + imported.created + imported.done > 0) {
+      console.log(
+        `[db] 已把升级前的历史导入行为记录表（activity，source = import，按 ${imported.tz} 分天）：` +
+          `进展记录 ${imported.timeline} 条、事项创建 ${imported.created} 条、完成 ${imported.done} 条`,
+      )
+    }
 
     if (legacy && moved) {
       const detail = Object.entries(moved.counts)
