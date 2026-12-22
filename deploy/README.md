@@ -152,7 +152,11 @@ docker exec nextstep_app node server/admin.ts rename 旧用户名 新用户名
 ssh -t $SERVER /opt/myapp/nextstep/set-password.sh
 ```
 
-密码在终端里输入（不回显，输两遍，至少 8 个字符）。脚本只替换 Caddyfile 里 `nextstep` 站点块中那一行哈希，先备份、再校验、再平滑重载，失败会自动换回备份。脚本是 `deploy/set-password.sh`，服务器上的那份要和它保持一致（改了脚本要重新 `scp`）。
+密码在终端里输入（不回显，输两遍，至少 8 个字符）。脚本只替换 Caddyfile 里 `nextstep` 站点块中那一行哈希，先备份、再校验、再平滑重载，失败会自动换回备份。
+
+- **只跑一次。** 连着跑两次，生效的是第二次输的密码（12-21 就因为连跑两次，后来用前一个密码进不去，见调试案例 11）。
+- 每次改都会在 `/etc/caddy/` 留一份改之前的配置：`Caddyfile.bak.年-月-日-时分秒-passwd`，时间是写入那一刻。同一秒里写两次时，第二次不改，也不覆盖已有的备份。
+- 浏览器弹框里填的是**外层的用户名**，不是应用里的账号名。脚本是 `deploy/set-password.sh`，服务器上的那份要和它保持一致（改了脚本要重新 `scp`）。
 
 忘了用户名：看服务器上的 `/etc/caddy/Caddyfile` 里 `nextstep.jasonyao.dev` 站点块的 `basicauth` 下面那一行，第一个词就是。
 

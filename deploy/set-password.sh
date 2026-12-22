@@ -14,8 +14,6 @@
 set -euo pipefail
 
 CF=/etc/caddy/Caddyfile
-STAMP=$(date +%Y-%m-%d-%H%M)
-BAK="$CF.bak.$STAMP-passwd"
 
 # 读密码：有终端时不回显、输两遍；没有终端（试运行）时从标准输入读一行
 if [ -t 0 ]; then
@@ -56,6 +54,14 @@ if [ "${DRYRUN:-}" = "1" ]; then
   exit 0
 fi
 
+# 备份名用写入这一刻的时间，精确到秒。以前在脚本一开始（输密码之前）就取时间，而且只到分钟：
+# 两次运行在同一分钟里开始，第二次就把第一次的备份盖掉了，改之前的配置再也找不回来。
+STAMP=$(date +%Y-%m-%d-%H%M%S)
+BAK="$CF.bak.$STAMP-passwd"
+if [ -e "$BAK" ]; then
+  echo "备份 $BAK 已经存在（同一秒里跑了两次？）。为了不盖掉它，没改。"
+  exit 1
+fi
 sudo cp -p "$CF" "$BAK"
 sudo install -m 644 -o root -g root "$OUT" "$CF"
 
