@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowDown,
   ArrowUp,
+  Bookmark,
   Check,
   ChevronDown,
   Circle,
@@ -12,6 +13,7 @@ import {
   FileText,
   Hourglass,
   ListTodo,
+  ListTree,
   Pencil,
   Plus,
   RefreshCcw,
@@ -19,13 +21,14 @@ import {
   Target,
 } from 'lucide-react'
 import type { Bucket, Stage, Task } from '../data/types'
-import { MOVE_VERB, focusTask, planAddNote, stageTasks, uid, useApp } from '../state/store'
-import { dueLabel } from '../lib/dates'
+import { MOVE_VERB, focusTask, needsBreakdown, planAddNote, stageTasks, uid, useApp } from '../state/store'
+import { dueLabel, relativeTime } from '../lib/dates'
 import { Button, CategoryTag, Pill, SectionHeader, cx, menuItem, menuPanel } from '../components/ui'
 import { useMenu } from '../lib/hooks'
 import { routeCaption } from '../lib/progress'
-import { directionKind, planDirection, type PlanTemplate } from '../lib/mockAI'
+import { breakdownFor, directionKind, planDirection, type PlanTemplate } from '../lib/mockAI'
 import { hasDirection } from '../data/seed'
+import { track } from '../lib/activity'
 
 export function PlanPage() {
   const { go } = useApp()
@@ -62,12 +65,13 @@ export function PlanPage() {
 
 function DirectionCard() {
   const { state, dispatch, showToast, say } = useApp()
-  // 还没写方向（新账号）：直接打开输入框
+  // 还没写方向（新账号）：直接打开输入框；先存了一个方向的，先给它看“拆解”
   const empty = !hasDirection(state)
-  const [editing, setEditing] = useState(empty)
+  const saved = state.savedDirection
+  const [editing, setEditing] = useState(empty && !saved)
   const [value, setValue] = useState(state.direction.title)
-  // 换了方向时，系统拟一条新路线让用户确认（系统提议，用户决定）
-  const [proposal, setProposal] = useState<{ title: string; plan: PlanTemplate; changed: boolean } | null>(null)
+  // 换了方向时，系统拟一条新路线让用户确认（系统提议，用户决定）。fromSaved：拆的是先存着的那个方向
+  const [proposal, setProposal] = useState<{ title: string; plan: PlanTemplate; changed: boolean; fromSaved?: boolean } | null>(null)
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (editing) ref.current?.select()
@@ -75,17 +79,58 @@ function DirectionCard() {
   useEffect(() => setValue(state.direction.title), [state.direction.title])
   const focusById = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus())
 
-  const propose = (title: string, changed: boolean) => {
-    setProposal({ title, plan: planDirection(title), changed })
+  const propose = (title: string, changed: boolean, fromSaved = false) => {
+    setProposal({ title, plan: planDirection(title), changed, fromSaved })
     focusById('replan-title')
+  }
+
+  const startEdit = () => {
+    // 新账号有存着的方向：从它改起
+    setValue(empty ? (saved?.title ?? '') : state.direction.title)
+    setEditing(true)
+  }
+  const cancelEdit = () => {
+    setEditing(false)
+    setValue(state.direction.title)
+  }
+
+  /** 先存着，以后再拆：现在的方向和路线都不动 */
+  const saveForLater = () => {
+    const v = value.trim()
+    cancelEdit()
+    if (!v) return
+    if (v === state.direction.title.trim()) return showToast('这就是现在的方向，不用另存')
+    if (v === saved?.title) return showToast('这个方向已经存着了')
+    const snap = state
+    dispatch({ type: 'save_direction', title: v })
+    showToast(saved ? `存下了，换掉了之前存着的“${saved.title}”` : empty ? '存下了，想好了再拆成路线' : '存下了，现在的路线不变，想好了再拆', () => {
+      dispatch({ type: 'load', state: snap })
+      // 快照回到存之前，行为记录里那条 direction_saved 还在：补一条撤销
+      track({ type: 'undo', data: { what: 'direction_saved', title: v } })
+      showToast('已撤销')
+    })
+    focusById('saved-direction-title')
+  }
+
+  const dropSaved = () => {
+    if (!saved) return
+    const snap = state
+    dispatch({ type: 'drop_saved_direction' })
+    showToast(`不要“${saved.title}”了`, () => {
+      dispatch({ type: 'load', state: snap })
+      track({ type: 'undo', data: { what: 'direction_dropped', title: saved.title } })
+      showToast('已撤销')
+    })
+    focusById('direction-title')
   }
 
   const save = () => {
     const v = value.trim()
     setEditing(false)
     if (!v || v === state.direction.title) return setValue(state.direction.title)
-    // 第一次写方向：先给路线看，确认了再连方向一起定下来（只写方向不排路线，首页就没有事可做）
-    if (empty) return propose(v, true)
+    // 第一次写方向：先给路线看，确认了再连方向一起定下来（只写方向不排路线，首页就没有事可做）。
+    // 有存着的方向时，这里改的就是它
+    if (empty) return propose(v, true, !!saved)
     // 只是改改措辞（还是同一类方向），不打扰；换了一类方向，或者原来还没有方向，才主动提议规划
     const changedKind = empty || directionKind(v) !== directionKind(state.direction.title)
     dispatch({ type: 'set_direction', title: v })
@@ -102,7 +147,7 @@ function DirectionCard() {
     const snap = state
     // 约好了时间的事会挪到“稍后考虑”，约定也随之取消：说出来，别让日历里的提醒变成“幽灵”
     const booked = state.tasks.find((t) => t.bucket === 'plan' && t.status !== 'done' && t.planAt && new Date(t.planAt).getTime() > Date.now())
-    dispatch({ type: 'replan', title: proposal.title, plan: proposal.plan })
+    dispatch({ type: 'replan', title: proposal.title, plan: proposal.plan, fromSaved: proposal.fromSaved })
     setProposal(null)
     showToast(empty ? '近期方向定好了，首页从第一件开始' : '已按新方向重新规划', () => {
       dispatch({ type: 'load', state: snap })
@@ -137,20 +182,28 @@ function DirectionCard() {
                 ref={ref}
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
-                onKeyDown={(e) => e.key === 'Escape' && (setEditing(false), setValue(state.direction.title))}
-                className="h-10 min-w-0 flex-1 rounded-lg border border-accent/50 bg-surface px-3 text-[17px] font-semibold outline-none ring-4 ring-accent/10"
+                onKeyDown={(e) => e.key === 'Escape' && cancelEdit()}
+                className="h-10 min-w-0 flex-1 basis-full rounded-lg border border-accent/50 bg-surface px-3 text-[17px] font-semibold outline-none ring-4 ring-accent/10 sm:basis-0"
                 aria-label="近期方向"
               />
               <Button type="submit" variant="primary" size="sm">
-                保存
+                {empty ? '拟一条路线' : '保存'}
               </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => (setEditing(false), setValue(state.direction.title))}>
+              <Button type="button" variant="secondary" size="sm" icon={<Bookmark size={14} aria-hidden />} onClick={saveForLater}>
+                先存着，以后再拆
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>
                 取消
               </Button>
+              {!empty && <p className="w-full text-[12px] text-muted">“先存着”不动现在的方向和路线，以后在这里点“拆解”再换。</p>}
             </form>
           ) : (
-            <p id="direction-title" tabIndex={-1} className={cx('text-[19px] font-semibold leading-snug tracking-tight outline-none', empty && 'text-muted')}>
-              {empty ? (proposal?.title ?? '还没写近期方向') : state.direction.title}
+            <p
+              id={empty && saved && !proposal ? 'saved-direction-title' : 'direction-title'}
+              tabIndex={-1}
+              className={cx('text-[19px] font-semibold leading-snug tracking-tight outline-none', empty && !saved && 'text-muted')}
+            >
+              {empty ? (proposal?.title ?? saved?.title ?? '还没写近期方向') : state.direction.title}
             </p>
           )}
           <p className="mt-1 text-[13px] text-muted">
@@ -158,14 +211,21 @@ function DirectionCard() {
               ? `近期方向 · ${state.direction.horizon}`
               : proposal
                 ? '确认下面的路线后定下来'
-                : '写下接下来几周最想推进的事，系统会拟一条路线给你确认'}
+                : saved
+                  ? `先存着的方向 · ${relativeTime(saved.savedAt)}存下 · 还没拆成路线`
+                  : '写下接下来几周最想推进的事，系统会拟一条路线给你确认'}
           </p>
           <RouteProgress />
         </div>
         {!editing && (
           <div className="flex items-center gap-1 self-start sm:flex-col sm:items-end sm:self-center">
-            <Button variant={empty ? 'soft' : 'ghost'} size="sm" icon={<Pencil size={14} />} onClick={() => setEditing(true)}>
-              {empty ? '写下方向' : '编辑'}
+            {empty && saved && !proposal && (
+              <Button variant="soft" size="sm" icon={<ListTree size={14} aria-hidden />} onClick={() => propose(saved.title, true, true)}>
+                拆解
+              </Button>
+            )}
+            <Button variant={empty && !saved ? 'soft' : 'ghost'} size="sm" icon={<Pencil size={14} />} onClick={startEdit}>
+              {empty && !saved ? '写下方向' : '编辑'}
             </Button>
             {!proposal && mismatch && (
               <button onClick={() => propose(state.direction.title, false)} className="hit rounded-md px-2 py-1 text-[12px] text-muted hover:text-ink">
@@ -176,10 +236,42 @@ function DirectionCard() {
         )}
       </section>
 
+      {/* 已经有路线，又先存了一个新方向：单独一张卡，想好了点“拆解” */}
+      {!empty && saved && !proposal?.fromSaved && (
+        <section
+          aria-labelledby="saved-direction-title"
+          className="mt-3 flex flex-col gap-3 rounded-2xl border border-dashed border-line-strong bg-surface/50 p-4 sm:flex-row sm:items-center sm:p-5"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-[12px] text-muted">
+              <Bookmark size={13} aria-hidden className="shrink-0 text-accent" />
+              先存着的方向 · {relativeTime(saved.savedAt)}存下 · 还没拆成路线
+            </p>
+            <p id="saved-direction-title" tabIndex={-1} className="mt-1 text-[16px] font-semibold leading-snug text-ink outline-none">
+              {saved.title}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button variant="soft" size="sm" icon={<ListTree size={14} aria-hidden />} onClick={() => propose(saved.title, true, true)}>
+              拆解
+            </Button>
+            <Button variant="ghost" size="sm" onClick={dropSaved}>
+              不要了
+            </Button>
+          </div>
+        </section>
+      )}
+
       {proposal && (
         <section aria-labelledby="replan-title" className="card mt-3 animate-rise border-accent/30 p-5 sm:p-6">
           <h2 id="replan-title" tabIndex={-1} className="text-[16px] font-semibold leading-snug text-ink outline-none">
-            {empty ? '按这个方向拟了一条路线，从这里开始吗？' : proposal.changed ? '方向变了，要按新方向重新规划阶段吗？' : '按现在的方向重新规划阶段？'}
+            {empty
+              ? '按这个方向拟了一条路线，从这里开始吗？'
+              : proposal.fromSaved
+                ? '按存着的方向重新规划阶段吗？'
+                : proposal.changed
+                  ? '方向变了，要按新方向重新规划阶段吗？'
+                  : '按现在的方向重新规划阶段？'}
           </h2>
           <p className="mt-1 text-[13px] leading-relaxed text-muted">
             系统按“{proposal.title}”拟了一条路线（{proposal.plan.horizon}），你看看合不合适：
@@ -196,14 +288,23 @@ function DirectionCard() {
             <Button
               variant="ghost"
               onClick={() => {
+                const p = proposal
                 setProposal(null)
-                // 第一次写方向时不满意：回到输入框接着改
-                if (empty) return setEditing(true)
+                // 第一次写方向时不满意：回到输入框接着改（从拟的这句改起）
+                if (empty) {
+                  setValue(p.title)
+                  return setEditing(true)
+                }
+                // 拆存着的方向，看了路线还想再放放：它接着存着
+                if (p.fromSaved) {
+                  showToast('好，接着存着，阶段保持不变')
+                  return focusById('saved-direction-title')
+                }
                 showToast('好，阶段保持不变')
                 focusById('direction-title')
               }}
             >
-              {empty ? '换个说法' : '保留现在的阶段'}
+              {empty ? '换个说法' : proposal.fromSaved ? '先不拆' : '保留现在的阶段'}
             </Button>
           </div>
         </section>
@@ -408,7 +509,7 @@ function StageAdd({ stage }: { stage: Stage }) {
     const snap = state
     const becomesFocus = !state.focusTaskId && stage.status === 'current'
     dispatch({ type: 'add_task', id: uid('t'), title, stageId: stage.id })
-    showToast(`已加到“${stage.title}”${becomesFocus ? '，首页现在就是这件' : '，AI 先拆好了步骤，可以改'}`, () => {
+    showToast(`已加到“${stage.title}”${becomesFocus ? '，首页现在就是这件' : '，先存着没拆，要拆时点“拆解”'}`, () => {
       dispatch({ type: 'load', state: snap })
       showToast('已撤销')
     })
@@ -474,9 +575,21 @@ function StageAdd({ stage }: { stage: Stage }) {
 }
 
 function ActionRow({ task, canUp, canDown }: { task: Task; canUp: boolean; canDown: boolean }) {
-  const { state, openTask } = useApp()
+  const { state, dispatch, openTask, showToast } = useApp()
   const isFocus = state.focusTaskId === task.id
   const done = task.status === 'done'
+  // 先存着还没拆的事：行尾一个“拆解”。拆完打开详情，拆成了哪几步一眼看到，也能接着改、设为当前行动
+  const unbroken = needsBreakdown(task) && !isFocus
+  const breakDown = () => {
+    const snap = state
+    dispatch({ type: 'break_down', taskId: task.id })
+    showToast(`拆成了 ${breakdownFor(task).steps.length} 步，AI 拆的，可以改`, () => {
+      dispatch({ type: 'load', state: snap })
+      track({ type: 'undo', taskId: task.id, data: { what: 'break_down' } })
+      showToast('已撤销')
+    })
+    openTask(task.id)
+  }
   return (
     <li
       className={cx(
@@ -497,27 +610,38 @@ function ActionRow({ task, canUp, canDown }: { task: Task; canUp: boolean; canDo
         <span className={cx('min-w-0 flex-1 text-[14px]', done ? 'text-muted line-through decoration-faint' : 'text-ink')}>
           <span className="block @lg:truncate">{task.title}</span>
           {task.adjust?.reason === 'too_big' && <span className="block text-[12px] text-amber-ink">已缩小为：{task.adjust.smallTitle}</span>}
-          {(isFocus || task.status === 'draft') && (
+          {(isFocus || task.status === 'draft' || unbroken) && (
             <span className="mt-1 flex flex-wrap gap-1.5 @lg:hidden">
-              <RowTags task={task} isFocus={isFocus} />
+              <RowTags task={task} isFocus={isFocus} unbroken={unbroken} />
             </span>
           )}
         </span>
         <span className="hidden shrink-0 items-center gap-1.5 @lg:flex">
-          <RowTags task={task} isFocus={isFocus} />
+          <RowTags task={task} isFocus={isFocus} unbroken={unbroken} />
           {task.adjust?.reason === 'too_big' && <Scissors size={13} className="text-amber-ink" />}
           {!done && task.estimate && <span className="hidden text-[12px] text-muted @xl:inline">{task.estimate}</span>}
         </span>
       </button>
+      {unbroken && (
+        <button
+          onClick={breakDown}
+          aria-label={`拆解“${task.title}”`}
+          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-accent hover:bg-accent-soft touch:min-h-11"
+        >
+          <ListTree size={13} aria-hidden />
+          拆解
+        </button>
+      )}
       {!done && <RowMenu task={task} canUp={canUp} canDown={canDown} />}
     </li>
   )
 }
 
-function RowTags({ task, isFocus }: { task: Task; isFocus: boolean }) {
+function RowTags({ task, isFocus, unbroken }: { task: Task; isFocus: boolean; unbroken: boolean }) {
   return (
     <>
       {isFocus && <Pill tone="accent">当前</Pill>}
+      {unbroken && <Pill tone="outline">未拆</Pill>}
       {task.status === 'draft' && (
         <Pill tone="sky" icon={<FileText size={11} />}>
           草稿

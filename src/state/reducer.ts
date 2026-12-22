@@ -68,6 +68,10 @@ export const restRule = (s: AppState) => {
 export type Action =
   | { type: 'load'; state: AppState }
   | { type: 'set_direction'; title: string }
+  /** 方向先存着，以后再拆成路线：现在的方向和路线都不动 */
+  | { type: 'save_direction'; title: string }
+  /** 存着的方向不要了 */
+  | { type: 'drop_saved_direction' }
   /** via：从哪里调的（统计用）；卡住时选“太累了”会带上 taskId */
   | { type: 'set_energy'; energy: AppState['energy']; via?: 'menu' | 'assistant' | 'stuck'; taskId?: string }
   | { type: 'draft_ready'; taskId: string; artifactId: string; draft: ReturnType<typeof draftFor> }
@@ -86,8 +90,10 @@ export type Action =
   | { type: 'add_item'; id: string; text: string; via?: 'focus' }
   /** 开始做某件事（AI 先帮我做、我来做、简洁视图、卡住了）：第一次开始时记下 startedAt */
   | { type: 'start_work'; taskId: string; via: WorkVia }
-  /** 在规划页某个阶段里直接加一件（不经过待整理） */
+  /** 在规划页某个阶段里直接加一件（不经过待整理）。先存着不拆，用到时或点“拆解”时再拆 */
   | { type: 'add_task'; id: string; title: string; stageId: string }
+  /** 点“拆解”：还没拆的事，由系统拆成几步（标成“AI 拆的”，可以改） */
+  | { type: 'break_down'; taskId: string }
   | { type: 'rename_task'; id: string; title: string }
   | { type: 'set_due'; id: string; due?: string }
   | { type: 'organizing'; ids: string[] }
@@ -111,8 +117,8 @@ export type Action =
   | { type: 'plan_cal'; taskId: string }
   /** 用户改步骤（改名、删、加、调顺序），或者确认了 AI 重新拆的步骤 */
   | { type: 'set_steps'; taskId: string; steps: { text: string; done: boolean }[]; by: 'ai' | 'user' }
-  /** 换了近期方向，按系统拟的新路线重新规划阶段 */
-  | { type: 'replan'; title: string; plan: PlanTemplate }
+  /** 换了近期方向，按系统拟的新路线重新规划阶段。fromSaved：拆的是之前存着的方向（拆完它就不再“存着”） */
+  | { type: 'replan'; title: string; plan: PlanTemplate; fromSaved?: boolean }
   /** 撤销刚才的约定：恢复原来的时间，并删掉那条记录 */
   | { type: 'undo_plan'; taskId: string; prevAt?: string; eventId: string }
 
@@ -179,8 +185,15 @@ function aiStepsPatch(t: Task): Partial<Task> {
   }
 }
 
-/** 加入当前规划时的提示：没有步骤的事，系统会先拆好（提示里说出来，用户知道可以去改） */
-export const planAddNote = (t: Task) => (t.steps?.length ? '' : `，AI 先拆成了 ${breakdownFor(t).steps.length} 步`)
+/** 加入当前规划时的提示：没有步骤的事先存着不拆（提示里说出来，用户知道去哪儿拆） */
+export const planAddNote = (t: Task) => (t.steps?.length ? '' : '，先存着没拆，要拆时在规划页点“拆解”')
+
+/** 规划里还没拆成步骤的事：没做完、没有步骤。用到时（成了当前行动）会自动拆 */
+export const needsBreakdown = (t: Task) => t.bucket === 'plan' && t.status !== 'done' && !t.steps?.length
+
+/** 拆一个之前存着的方向时，replan 要不要清掉它：明说是从存着的拆的，或者就是同一句话 */
+const clearsSaved = (s: AppState, a: { title: string; fromSaved?: boolean }) =>
+  !!s.savedDirection && (!!a.fromSaved || s.savedDirection.title.trim() === a.title.trim())
 
 /** 把“1. xxx”“· xxx”这类一行一步的文字读成步骤 */
 export function parseSteps(text: string) {
@@ -213,6 +226,20 @@ function baseReducer(s: AppState, a: Action): AppState {
         direction: { ...s.direction, title: a.title },
         events: [...s.events, ev('adjust', `近期方向更新为“${a.title}”`)],
       }
+
+    case 'save_direction': {
+      const title = a.title.trim()
+      // 和现在的方向一样、和已经存着的一样：没什么要存的
+      if (!title || title === s.direction.title.trim() || title === s.savedDirection?.title) return s
+      return {
+        ...s,
+        savedDirection: { title, savedAt: now() },
+        events: [...s.events, ev('adjust', `存下一个方向：${title}`, { detail: '还没拆成路线，想好了再拆' })],
+      }
+    }
+
+    case 'drop_saved_direction':
+      return s.savedDirection ? { ...s, savedDirection: undefined } : s
 
     case 'set_energy':
       // 精力没变（比如已经是偏低，又选了“太累了”）就不改切换时间
@@ -416,7 +443,8 @@ function baseReducer(s: AppState, a: Action): AppState {
       if (!stage || !title || stage.status === 'done') return s
       const siblings = stageTasks(s, stage.id)
       const at = now()
-      const base: Task = {
+      // 先存着、不拆：要拆时点“拆解”；成了当前行动会自动拆（见 withFocusSteps）
+      const task: Task = {
         id: a.id,
         title,
         // 同一阶段的事一般是同一类（求职路线里都是求职）；阶段还空着，就按标题猜
@@ -429,14 +457,24 @@ function baseReducer(s: AppState, a: Action): AppState {
         createdAt: at,
         bucketAt: at,
       }
-      // 和“加入当前规划”一样：系统先拆成几步（标成“AI 拆的”，可以改）
-      const task: Task = { ...base, ...aiStepsPatch(base) }
       return {
         ...s,
         tasks: [...s.tasks, task],
         // 首页正空着（行动都做完了），加在当前阶段的这件就是下一件
         focusTaskId: s.focusTaskId ?? (stage.status === 'current' ? task.id : null),
         events: [...s.events, ev('adjust', `在“${stage.title}”加了一件：${title}`, { taskId: task.id })],
+      }
+    }
+
+    case 'break_down': {
+      const t = taskById(s, a.taskId)
+      // 已经有步骤的不重拆（要重拆在“改步骤”里点“AI 重新拆”）；做完的不拆
+      if (!t || t.status === 'done' || t.steps?.length) return s
+      const out = patchTask(s, t.id, aiStepsPatch(t))
+      const steps = taskById(out, t.id)!.steps!
+      return {
+        ...out,
+        events: [...out.events, ev('adjust', `把“${t.title}”拆成了 ${steps.length} 步`, { taskId: t.id, detail: `第一步：${steps[0]}` })],
       }
     }
 
@@ -668,6 +706,7 @@ function baseReducer(s: AppState, a: Action): AppState {
       return {
         ...s,
         direction: { title: a.title, horizon: a.plan.horizon },
+        savedDirection: clearsSaved(s, a) ? undefined : s.savedDirection,
         adjustCondition: a.plan.adjustCondition,
         planKind: a.plan.kind,
         stages,
@@ -716,8 +755,7 @@ function moveTask(s: AppState, id: string, bucket: Bucket, log: boolean): AppSta
   if (bucket === 'plan') {
     patch.stageId = stage.id
     patch.order = Math.max(0, ...stageTasks(s, stage.id).map((x) => x.order)) + 1
-    // 新事加入规划：系统先拆成几步（标成“AI 拆的”，用户可以改）
-    if (!t.steps?.length) Object.assign(patch, aiStepsPatch(t))
+    // 新事加入规划：先存着不拆，要拆时点“拆解”；成了当前行动会自动拆
   } else {
     patch.stageId = t.bucket === 'plan' ? undefined : t.stageId
   }

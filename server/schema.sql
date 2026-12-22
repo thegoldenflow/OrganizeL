@@ -70,6 +70,8 @@ create table if not exists app_state (
   resume            jsonb,
   just_completed    jsonb,
   energy_at         timestamptz,                      -- 精力最近一次切换的时间（v0.4.0）
+  saved_direction_title text,                         -- 先存着、还没拆成路线的方向（v0.5.0）；没有就是 null
+  saved_direction_at    timestamptz,                  -- 它是什么时候存下的（v0.5.0）
   updated_at        timestamptz not null default now()
 );
 
@@ -217,6 +219,13 @@ create table if not exists activity (
 );
 create index if not exists activity_user_day_idx on activity (user_id, local_day);
 create index if not exists activity_user_type_idx on activity (user_id, type, at);
+
+-- ---------------------------------------------------------------------------
+-- v0.5.0：方向可以先存着、以后再拆成路线
+-- ---------------------------------------------------------------------------
+
+alter table app_state add column if not exists saved_direction_title text;
+alter table app_state add column if not exists saved_direction_at    timestamptz;
 
 -- 一次性的数据迁移做过没有（比如把旧的进展记录导入 activity）。表结构的变化不用记在这里：都写成了可以反复执行的语句
 create table if not exists schema_migrations (

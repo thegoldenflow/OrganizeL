@@ -89,12 +89,18 @@ export function activitiesFor(prev: AppState, a: Action, next: AppState): Activi
         at: t.createdAt,
         taskId: t.id,
         stageId: t.stageId,
-        data: { ...info(t), via: createdVia(a), estimateMins: t.estimateMins, due: t.due },
+        // steps：加进来时拆了几步（0 是先存着、还没拆）
+        data: { ...info(t), via: createdVia(a), estimateMins: t.estimateMins, due: t.due, steps: t.steps?.length ?? 0 },
       })
       continue
     }
     if (p.bucket !== t.bucket) {
-      out.push({ type: 'task_moved', at: t.bucketAt, taskId: t.id, data: { title: t.title, category: t.category, from: p.bucket, to: t.bucket, via: movedVia(a) } })
+      out.push({
+        type: 'task_moved',
+        at: t.bucketAt,
+        taskId: t.id,
+        data: { title: t.title, category: t.category, from: p.bucket, to: t.bucket, via: movedVia(a), ...(t.bucket === 'plan' ? { steps: t.steps?.length ?? 0 } : {}) },
+      })
     }
     if (p.status !== 'done' && t.status === 'done') out.push(doneRecord(t, a))
     if (sameSteps(p, t)) {
@@ -106,7 +112,20 @@ export function activitiesFor(prev: AppState, a: Action, next: AppState): Activi
         out.push({ type: 'step_toggled', taskId: t.id, data: { index: i, done: now.has(i), doneCount: now.size, total, via: a.type } })
       }
     } else if (t.steps?.length) {
-      out.push({ type: 'steps_set', taskId: t.id, data: { title: t.title, count: t.steps.length, by: t.stepsBy, via: a.type } })
+      // first：这件事第一次拆（之前存着没拆）。waitMins：从放进现在这个分组到拆，隔了多少分钟（先存后拆隔了多久）
+      const first = !p.steps?.length
+      out.push({
+        type: 'steps_set',
+        taskId: t.id,
+        data: {
+          title: t.title,
+          count: t.steps.length,
+          by: t.stepsBy,
+          via: a.type,
+          first,
+          ...(first ? { waitMins: minsBetween(p.bucketAt ?? p.createdAt, nowIso) } : {}),
+        },
+      })
     }
   }
 
@@ -133,12 +152,42 @@ export function activitiesFor(prev: AppState, a: Action, next: AppState): Activi
 
     case 'replan': {
       const moved = next.tasks.filter((t) => before.get(t.id)?.bucket === 'plan' && t.bucket === 'later').length
+      // 拆的是之前存着的方向：记下存了多久才拆
+      const saved = prev.savedDirection && !next.savedDirection ? prev.savedDirection : undefined
       out.push({
         type: 'direction_set',
-        data: { title: a.title, kind: a.plan.kind, stages: a.plan.stages.length, movedToLater: moved, replan: !!prev.direction.title.trim() },
+        data: {
+          title: a.title,
+          kind: a.plan.kind,
+          stages: a.plan.stages.length,
+          movedToLater: moved,
+          replan: !!prev.direction.title.trim(),
+          ...(saved ? { fromSaved: true, savedAt: saved.savedAt, savedMins: minsBetween(saved.savedAt, nowIso) } : {}),
+        },
       })
       break
     }
+
+    case 'save_direction':
+      if (next.savedDirection && next.savedDirection !== prev.savedDirection) {
+        out.push({
+          type: 'direction_saved',
+          at: next.savedDirection.savedAt,
+          data: {
+            title: next.savedDirection.title,
+            // 有没有正在走的路线（新账号第一次写方向就先存着：false）；换掉了之前存着的哪一个
+            hasRoute: !!prev.direction.title.trim(),
+            replaced: prev.savedDirection?.title,
+          },
+        })
+      }
+      break
+
+    case 'drop_saved_direction':
+      if (prev.savedDirection) {
+        out.push({ type: 'direction_dropped', data: { title: prev.savedDirection.title, savedAt: prev.savedDirection.savedAt, savedMins: minsBetween(prev.savedDirection.savedAt, nowIso) } })
+      }
+      break
 
     case 'set_energy':
       if (prev.energy !== next.energy) out.push({ type: 'energy_set', data: { from: prev.energy, to: next.energy, via: a.via } })
