@@ -296,7 +296,7 @@ export function AssistantPanel({ variant }: { variant: 'column' | 'overlay' }) {
           <button
             type="submit"
             disabled={!input.trim()}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-action text-white transition-opacity disabled:opacity-35 touch:h-11 touch:w-11"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-action text-on-action transition-opacity disabled:opacity-35 touch:h-11 touch:w-11"
             aria-label="发送"
           >
             <ArrowUp size={16} aria-hidden />
@@ -317,7 +317,7 @@ export function AssistantOverlay() {
   if (!assistantOpen) return null
   return (
     <div ref={ghost} className="fixed inset-0 z-[55]">
-      <div data-exit="fade" className="absolute inset-0 animate-fade-in bg-ink/30" onClick={close} aria-hidden />
+      <div data-exit="fade" className="absolute inset-0 animate-fade-in bg-scrim/30" onClick={close} aria-hidden />
       <div
         ref={ref}
         data-exit="drawer"

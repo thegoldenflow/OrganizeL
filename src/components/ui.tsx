@@ -29,7 +29,7 @@ export function Button({
   const variants: Record<Variant, string> = {
     // 主按钮用专门的“行动绿”（见 index.css 的 --color-action）：全屏只有它是这么亮的颜色
     primary:
-      'bg-action text-white shadow-[0_1px_0_rgba(255,255,255,0.15)_inset,0_1px_2px_color-mix(in_oklab,var(--color-action-hover)_30%,transparent)] hover:bg-action-hover disabled:hover:bg-action',
+      'bg-action text-on-action shadow-[0_1px_0_rgba(255,255,255,0.15)_inset,0_1px_2px_color-mix(in_oklab,var(--color-action-hover)_30%,transparent)] hover:bg-action-hover disabled:hover:bg-action',
     secondary: 'bg-surface text-ink border border-line hover:border-line-strong hover:bg-surface-hover',
     soft: 'bg-accent-soft text-accent-ink hover:bg-accent-soft-hover',
     ghost: 'text-ink-2 hover:bg-sunken hover:text-ink',
@@ -150,11 +150,10 @@ export function CheckDraw({ size = 28 }: { size?: number }) {
       <circle cx="14" cy="14" r="13" className="origin-center animate-pop fill-accent" style={{ transformBox: 'fill-box' }} />
       <path
         d="M8.5 14.5l3.6 3.6 7.4-7.6"
-        stroke="#fff"
+        className="animate-draw stroke-on-accent"
         strokeWidth="2.6"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="animate-draw"
         style={{ strokeDasharray: 18, ['--dash' as string]: '18' }}
       />
     </svg>

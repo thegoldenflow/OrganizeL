@@ -440,7 +440,7 @@ function StageItem({ stage, index, last }: { stage: Stage; index: number; last: 
         <span
           className={cx(
             'z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold',
-            stage.status === 'done' && 'bg-accent text-white',
+            stage.status === 'done' && 'bg-accent text-on-accent',
             stage.status === 'current' && 'bg-surface text-accent ring-2 ring-accent',
             stage.status === 'upcoming' && 'bg-sunken text-muted',
           )}

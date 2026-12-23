@@ -1340,7 +1340,7 @@ function ShrinkPanel({ task }: { task: Task }) {
                 <span
                   className={cx(
                     'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-[1.5px] transition-colors',
-                    checked ? 'border-accent bg-accent text-white' : 'border-control bg-surface',
+                    checked ? 'border-accent bg-accent text-on-accent' : 'border-control bg-surface',
                   )}
                 >
                   {checked && <Check size={13} strokeWidth={3} aria-hidden />}
@@ -1840,7 +1840,7 @@ function SelfDoView({ task }: { task: Task }) {
                   <span
                     className={cx(
                       'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] text-[11px] tabular-nums',
-                      isDone ? 'border-accent bg-accent text-white' : isNext ? 'border-accent text-accent' : 'border-control text-muted',
+                      isDone ? 'border-accent bg-accent text-on-accent' : isNext ? 'border-accent text-accent' : 'border-control text-muted',
                     )}
                   >
                     {isDone ? <Check size={12} strokeWidth={3} aria-hidden /> : i + 1}
