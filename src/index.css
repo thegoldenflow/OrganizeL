@@ -37,6 +37,10 @@
   --color-accent-ink: #1f4c42;
   /* 绿色底上的次要文字：用同色相，不用灰 */
   --color-accent-ink-2: #46665d;
+  /* 浅绿底按钮悬停时的颜色、白底按钮悬停时的颜色、深色提示条上的强调字（“撤销”） */
+  --color-accent-soft-hover: #d5e6de;
+  --color-surface-hover: #fbfaf7;
+  --color-on-ink-accent: #9fd3c2;
 
   --color-amber-soft: #f5ead8;
   --color-amber-ink: #85571c;
@@ -87,6 +91,45 @@
     from { stroke-dashoffset: var(--dash, 30); }
     to { stroke-dashoffset: 0; }
   }
+}
+
+/* ---------------- 第二套配色：蓝色 ---------------- */
+/*
+ * 和绿色那套一样的结构，只换颜色：<html data-theme="blue">（lib/theme.ts 切换，index.html 打开时先设好，不会闪一下绿色）。
+ * - 底色从暖米白换成冷一点的灰白，整体是蓝的，不只是按钮换色。
+ * - 行动（主按钮、链接、选中）用蓝；原来用蓝的“休息、平静”状态换成薄荷绿：一个颜色仍然只表示一个意思，
+ *   主按钮和休息提示不会是同一个颜色。
+ * - 文字三档灰、控件边缘、各种字和底的对比度和绿色那套用同样的标准：文字 ≥4.5:1，控件边缘 ≥3:1，
+ *   主按钮白字 5.4:1。土黄（期限、精力偏低）和紫（个人项目）两套共用。
+ */
+:root[data-theme="blue"] {
+  --color-canvas: #f3f6f9;
+  --color-sunken: #e8edf3;
+  --color-line: #dce3eb;
+  --color-line-strong: #c8d1dc;
+  --color-control: #838d99;
+
+  --color-ink: #1a2230;
+  --color-ink-2: #424b58;
+  --color-muted: #5a6371;
+  --color-faint: #616a78;
+  --color-ghost: #9ea6b1;
+
+  --color-accent: #2c5d8f;
+  --color-accent-hover: #244e78;
+  --color-action: #1f6cb8;
+  --color-action-hover: #1a5b9c;
+  --color-accent-soft: #dde9f6;
+  --color-accent-softer: #eef4fb;
+  --color-accent-ink: #1c4370;
+  --color-accent-ink-2: #465f7b;
+  --color-accent-soft-hover: #cfe0f2;
+  --color-surface-hover: #f8fafc;
+  --color-on-ink-accent: #a9cdf2;
+
+  /* 休息、平静：薄荷绿（变量名还叫 sky，组件不用改） */
+  --color-sky-soft: #cdeedd;
+  --color-sky-ink: #1d5940;
 }
 
 @layer base {
@@ -165,7 +208,7 @@
     font-weight: 500;
   }
   .skeleton-line {
-    background: linear-gradient(90deg, var(--color-sunken) 0%, #f7f5f0 50%, var(--color-sunken) 100%);
+    background: linear-gradient(90deg, var(--color-sunken) 0%, color-mix(in oklab, var(--color-sunken) 40%, var(--color-surface)) 50%, var(--color-sunken) 100%);
     background-size: 200% 100%;
     animation: shimmer 1.2s linear infinite;
     border-radius: 6px;
@@ -313,9 +356,9 @@
   top: -15px;
   width: 30px;
   height: 30px;
-  border: 2px solid rgba(47, 107, 94, 0.7);
+  border: 2px solid color-mix(in oklab, var(--color-accent) 70%, transparent);
   border-radius: 50%;
-  background: rgba(47, 107, 94, 0.14);
+  background: color-mix(in oklab, var(--color-accent) 14%, transparent);
   opacity: 0;
   animation: tour-ripple 1.6s ease-out infinite;
 }

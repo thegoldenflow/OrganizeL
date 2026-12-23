@@ -22,6 +22,7 @@ import type { Page, Scenario } from '../data/types'
 import { inboxItems, useApp } from '../state/store'
 import { todayLabel } from '../lib/dates'
 import { useMenu } from '../lib/hooks'
+import { THEMES, setTheme, useTheme } from '../lib/theme'
 import { cx, menuItem, menuPanel } from './ui'
 
 export const NAV: { id: Page; label: string; icon: ReactNode; iconSm: ReactNode }[] = [
@@ -36,10 +37,11 @@ export const PAGE_TITLE: Record<Page, string> = { now: '现在', plan: '规划',
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
+      {/* 标志跟着配色走：绿色那套是绿，蓝色那套是蓝 */}
       <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden className="shrink-0">
-        <rect width="32" height="32" rx="9" fill="#2F6B5E" />
-        <path d="M10 21.5 16 10.5l6 11" fill="none" stroke="#F6F4EF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="16" cy="22" r="2" fill="#F6F4EF" />
+        <rect width="32" height="32" rx="9" className="fill-accent" />
+        <path d="M10 21.5 16 10.5l6 11" fill="none" className="stroke-canvas" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="16" cy="22" r="2" className="fill-canvas" />
       </svg>
       <div className="leading-tight max-[359px]:sr-only">
         <div className="text-[15px] font-semibold tracking-tight text-ink">NextStep</div>
@@ -132,6 +134,37 @@ export function Sidebar() {
   )
 }
 
+/**
+ * 配色：绿色 / 蓝色，像白天 / 夜晚模式那样随时切换（lib/theme.ts）。
+ * 放在账号菜单和演示菜单里，不占首页的位置：换配色是偶尔才做的事。
+ * 点了菜单不关：整页马上换色，可以来回点着比一比
+ */
+function ThemeOptions() {
+  const theme = useTheme()
+  return (
+    <div role="group" aria-label="配色">
+      <div className="px-3 pb-1 pt-1.5 text-[12px] font-medium text-muted">配色</div>
+      {THEMES.map((t) => {
+        const active = theme === t.id
+        return (
+          <button key={t.id} role="menuitemradio" aria-checked={active} onClick={() => setTheme(t.id)} className={cx(menuItem, 'items-center')}>
+            <span className={cx('flex h-4 w-4 shrink-0 items-center justify-center', active ? 'text-accent' : 'text-transparent')}>
+              <Check size={15} strokeWidth={2.5} aria-hidden />
+            </span>
+            {/* 色块：主按钮的颜色 + 休息提示的颜色 */}
+            <span aria-hidden className="flex shrink-0 -space-x-1">
+              <span className="h-4 w-4 rounded-full ring-2 ring-surface" style={{ background: t.swatch[0] }} />
+              <span className="h-4 w-4 rounded-full ring-2 ring-surface" style={{ background: t.swatch[1] }} />
+            </span>
+            <span className="font-medium text-ink">{t.label}</span>
+            <span className="ml-auto text-[12px] text-muted">{t.hint}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 const SCENARIOS: { id: Scenario; label: string; hint: string }[] = [
   { id: 'normal', label: '普通启动', hint: '让 AI 先写草稿 → 编辑 → 采用' },
   { id: 'low', label: '低精力／卡住', hint: '精力偏低，卡住后把行动缩小' },
@@ -211,6 +244,8 @@ function DemoMenu() {
             新手引导
             <span className="ml-auto text-[12px] text-muted">带我走一遍</span>
           </button>
+          <div className="my-1.5 h-px bg-line" />
+          <ThemeOptions />
           {/* 演示账号不单独放账号菜单（手机顶栏放不下），退出放在这里 */}
           <div className="my-1.5 h-px bg-line" />
           <button
@@ -282,6 +317,9 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
             <CircleHelp size={15} className="text-muted" aria-hidden />
             新手引导
           </button>
+          <div className="my-1.5 h-px bg-line" />
+          <ThemeOptions />
+          <div className="my-1.5 h-px bg-line" />
           <button
             role="menuitem"
             disabled={leaving}
@@ -502,7 +540,7 @@ export function ToastHost() {
                 undo?.()
               }}
               data-no-press
-              className="hit shrink-0 rounded-md px-2.5 py-1.5 font-semibold text-[#9fd3c2] hover:bg-white/10 active:bg-white/20"
+              className="hit shrink-0 rounded-md px-2.5 py-1.5 font-semibold text-on-ink-accent hover:bg-white/10 active:bg-white/20"
             >
               撤销
             </button>
