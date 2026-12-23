@@ -396,7 +396,7 @@ function RestPrompt({ task, ruleTitle, clock }: { task: Task; ruleTitle: string;
         已经 {clock} 了
       </h2>
       <p className="mt-1.5 text-[14px] leading-relaxed text-ink-2">你定过：“{ruleTitle}”。</p>
-      <div className="mt-4 rounded-xl bg-sky-soft/70 px-4 py-3">
+      <div className="mt-4 rounded-xl bg-sky-soft px-4 py-3">
         <p className="text-[12px] font-medium text-sky-ink">当前这件，明天接着做，进度都记着</p>
         <p className="mt-0.5 text-[15px] font-medium leading-snug text-ink">{task.title}</p>
       </div>
