@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 import type { Bucket, Stage, Task } from '../data/types'
 import { MOVE_VERB, focusTask, needsBreakdown, planAddNote, stageTasks, uid, useApp } from '../state/store'
-import { dueLabel, relativeTime } from '../lib/dates'
+import { dueLabel, savedAtLabel } from '../lib/dates'
 import { Button, CategoryTag, Pill, SectionHeader, cx, menuItem, menuPanel } from '../components/ui'
 import { useMenu } from '../lib/hooks'
 import { routeCaption } from '../lib/progress'
@@ -65,10 +65,11 @@ export function PlanPage() {
 
 function DirectionCard() {
   const { state, dispatch, showToast, say } = useApp()
-  // 还没写方向（新账号）：直接打开输入框；先存了一个方向的，先给它看“拆解”
+  // 还没写方向（新账号）：先说清楚“还没写近期方向”，点“写下方向”再出输入框。
+  // 一进来就自动选中一个空输入框，手机上会直接弹出键盘，人还没看清这页是什么
   const empty = !hasDirection(state)
   const saved = state.savedDirection
-  const [editing, setEditing] = useState(empty && !saved)
+  const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(state.direction.title)
   // 换了方向时，系统拟一条新路线让用户确认（系统提议，用户决定）。fromSaved：拆的是先存着的那个方向
   const [proposal, setProposal] = useState<{ title: string; plan: PlanTemplate; changed: boolean; fromSaved?: boolean } | null>(null)
@@ -183,7 +184,9 @@ function DirectionCard() {
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
                 onKeyDown={(e) => e.key === 'Escape' && cancelEdit()}
-                className="h-10 min-w-0 flex-1 basis-full rounded-lg border border-accent/50 bg-surface px-3 text-[17px] font-semibold outline-none ring-4 ring-accent/10 sm:basis-0"
+                placeholder={empty ? '比如：找到一份合适的前端开发工作' : undefined}
+                maxLength={60}
+                className="h-10 min-w-0 flex-1 basis-full rounded-lg border border-accent/50 bg-surface px-3 text-[17px] font-semibold outline-none ring-4 ring-accent/10 placeholder:font-normal sm:basis-0 touch:h-11"
                 aria-label="近期方向"
               />
               <Button type="submit" variant="primary" size="sm">
@@ -212,7 +215,7 @@ function DirectionCard() {
               : proposal
                 ? '确认下面的路线后定下来'
                 : saved
-                  ? `先存着的方向 · ${relativeTime(saved.savedAt)}存下 · 还没拆成路线`
+                  ? `先存着的方向 · ${savedAtLabel(saved.savedAt)} · 还没拆成路线`
                   : '写下接下来几周最想推进的事，系统会拟一条路线给你确认'}
           </p>
           <RouteProgress />
@@ -245,7 +248,7 @@ function DirectionCard() {
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 text-[12px] text-muted">
               <Bookmark size={13} aria-hidden className="shrink-0 text-accent" />
-              先存着的方向 · {relativeTime(saved.savedAt)}存下 · 还没拆成路线
+              先存着的方向 · {savedAtLabel(saved.savedAt)} · 还没拆成路线
             </p>
             <p id="saved-direction-title" tabIndex={-1} className="mt-1 text-[16px] font-semibold leading-snug text-ink outline-none">
               {saved.title}

@@ -47,7 +47,7 @@ import {
 import { aiHelp, planDirection, stuckAdjust, THOUGHTS, type PlanTemplate } from '../lib/mockAI'
 import { hasDirection } from '../data/seed'
 import { RoutePreview } from './PlanPage'
-import { clockLabel, dueLabel, daysFromToday, greeting, minutesOf, relativeTime } from '../lib/dates'
+import { clockLabel, dueLabel, daysFromToday, greeting, minutesOf, relativeTime, savedAtLabel } from '../lib/dates'
 import { focusPrimary, reveal, useNow } from '../lib/hooks'
 import { calibrationFor } from '../lib/calibrate'
 import { afterDoneCaption, stageCaption, stepTag } from '../lib/progress'
@@ -153,7 +153,7 @@ function DirectionSetup() {
         <section aria-labelledby="saved-direction-title" className="card animate-rise p-5 sm:p-6">
           <p className="flex items-center gap-1.5 text-[12px] text-muted">
             <Bookmark size={13} aria-hidden className="text-accent" />
-            先存着的方向 · {relativeTime(saved.savedAt)}存下 · 还没拆成路线
+            先存着的方向 · {savedAtLabel(saved.savedAt)} · 还没拆成路线
           </p>
           <h2 id="saved-direction-title" tabIndex={-1} className="mt-1.5 text-[19px] font-semibold leading-snug tracking-tight text-ink outline-none">
             {saved.title}
@@ -196,7 +196,7 @@ function DirectionSetup() {
                 placeholder="比如：找到一份合适的前端开发工作"
                 maxLength={60}
                 autoComplete="off"
-                className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3.5 text-[16px] text-ink outline-none transition-[border-color,box-shadow] focus:border-accent/60 focus:ring-4 focus:ring-accent/10"
+                className="h-12 min-w-0 rounded-xl border border-line bg-surface px-3.5 text-[16px] sm:flex-1 text-ink outline-none transition-[border-color,box-shadow] focus:border-accent/60 focus:ring-4 focus:ring-accent/10"
               />
               <Button type="submit" variant="primary" size="lg" iconRight={<ArrowRight size={16} aria-hidden />}>
                 拟一条路线
@@ -287,7 +287,8 @@ function NowHome() {
   const planDue = !!planAt && !booked && !rest.active && rest.now.getTime() - planAt.getTime() < 6 * 3600_000
   const restPrompt = rest.active && restDecision === null && !booked
   // 第一次打开时自动出现的引导，只在普通状态下出现（从菜单里打开的是导览，见 lib/tour.ts）
-  const showGuide = onboarding === 'first' && !low && !resuming && !resting
+  const showGuide = onboarding === 'first' && !low && !resuming && !resting && !restPrompt
+  const showSaved = !!state.savedDirection && !low && !resting && !restPrompt
 
   // 页面开着时到了约好的时间，“约好了”卡片会换成行动卡：焦点如果因此丢了，交给新的主按钮
   const wasBooked = useRef(booked)
@@ -324,29 +325,30 @@ function NowHome() {
     <div className="mx-auto w-full max-w-[760px]">
       <header className="mb-5 sm:mb-6">
         <h1 className="text-[24px] font-semibold leading-tight tracking-tight text-ink sm:text-[28px]">{title}</h1>
+        {/*
+          近期方向和“还存着一个方向没拆”并成一行：两样都是去规划页看的，分两行时手机上会把“这一件”的主按钮往下挤。
+          存着的方向只用一个小标记提一句，不抢“这一件”的位置；精力低、到了休息时间、收工了就不提
+        */}
         <button
           onClick={() => go('plan')}
+          aria-label={showSaved ? `近期方向：${state.direction.title}。还存着一个方向没拆：${state.savedDirection!.title}。去规划页` : undefined}
           className="group mt-3 inline-flex min-h-8 max-w-full touch:min-h-11 items-center gap-2 rounded-lg text-left text-[14px] text-ink-2"
         >
           <span className="shrink-0 rounded-md bg-sunken px-1.5 py-0.5 text-[12px] text-ink-2">近期方向</span>
           <span className="truncate font-medium text-ink">{state.direction.title}</span>
+          {showSaved && (
+            <span
+              title={`还存着一个方向没拆：${state.savedDirection!.title}`}
+              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-dashed border-line-strong px-2 text-[12px] text-muted"
+            >
+              <Bookmark size={12} aria-hidden />
+              <span className="sm:hidden">还存着 1 个</span>
+              <span className="hidden sm:inline">还存着一个方向没拆</span>
+            </span>
+          )}
           <ArrowRight size={14} aria-hidden className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent" />
         </button>
-        {/* 存着还没拆的方向：只提一句，不抢“这一件”的位置；精力低、收工了就不提 */}
-        {state.savedDirection && !low && !resting && (
-          <button
-            onClick={() => go('plan')}
-            className="group mt-1 flex min-h-8 max-w-full items-center gap-1.5 rounded-lg text-left text-[13px] text-muted hover:text-ink-2 touch:min-h-11"
-          >
-            <Bookmark size={13} aria-hidden className="shrink-0" />
-            <span className="shrink-0">还存着一个方向没拆：</span>
-            <span className="truncate text-ink-2">{state.savedDirection.title}</span>
-            <ArrowRight size={13} aria-hidden className="shrink-0 transition-transform group-hover:translate-x-0.5" />
-          </button>
-        )}
       </header>
-
-      {restPrompt && rest.rule && <RestBanner ruleTitle={rest.rule.title} clock={clockLabel(rest.now)} />}
 
       {state.justCompleted && <CompletedBanner />}
 
@@ -359,6 +361,9 @@ function NowHome() {
           <RestingCard task={task} />
         ) : booked ? (
           <BookedCard key={task.id} task={task} at={planAt!} />
+        ) : restPrompt && rest.rule ? (
+          // 到了自己定的休息时间：这时只问一件事“今天到这里吗”，行动卡先收起来，不和它抢
+          <RestPrompt task={task} ruleTitle={rest.rule.title} clock={clockLabel(rest.now)} />
         ) : (
           <ActionCard key={task.id} task={task} planDue={planDue} />
         )
@@ -369,48 +374,56 @@ function NowHome() {
       {/* 放在行动卡下面：先看到“这一件事”，再看到怎么用；手机上主按钮不会被挤到屏幕外 */}
       {showGuide && <Onboarding />}
 
-      <SideInfo quiet={low || resting} />
+      <SideInfo quiet={low || resting || restPrompt} />
     </div>
   )
 }
 
 /* ---------------- 休息边界 ---------------- */
 
-function RestBanner({ ruleTitle, clock }: { ruleTitle: string; clock: string }) {
+/**
+ * 到了用户自己定的休息时间（例如“晚上 9 点半以后，不再处理求职的事”），首页只留一个决定：今天到这里吗？
+ * 原来行动卡还在下面，实心的“AI 先帮我做”比提醒里的“好，今天到这里”更显眼，两个方向打架，
+ * 手机上主按钮还会被挤到屏幕外。现在“好，今天到这里”是唯一的主按钮；这件事收成一行，告诉人进度都在。
+ * 选“我还想做一点”，行动卡照常回来（自主感：提醒，但不替人决定）。
+ */
+function RestPrompt({ task, ruleTitle, clock }: { task: Task; ruleTitle: string; clock: string }) {
   const { decideRest } = useApp()
   return (
-    <section aria-labelledby="rest-title" className="mb-4 animate-rise rounded-2xl bg-sky-soft/70 p-4 sm:p-5">
-      <div className="flex items-start gap-3">
-        <Moon size={20} aria-hidden className="mt-0.5 shrink-0 text-sky-ink" />
-        <div className="min-w-0 flex-1">
-          <h2 id="rest-title" className="text-[15px] font-semibold text-ink">
-            已经 {clock} 了
-          </h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-sky-ink">你定过：“{ruleTitle}”。当前这件事明天接着做，进度都记着。</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<Moon size={14} aria-hidden />}
-              onClick={() => {
-                decideRest('stop')
-                focusPrimary()
-              }}
-            >
-              好，今天到这里
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                decideRest('continue')
-                focusPrimary()
-              }}
-            >
-              我还想做一点
-            </Button>
-          </div>
-        </div>
+    <section aria-labelledby="rest-title" className="card animate-rise p-5 sm:p-7">
+      <h2 id="rest-title" className="flex items-center gap-2 text-[17px] font-semibold text-ink">
+        <Moon size={18} aria-hidden className="shrink-0 text-sky-ink" />
+        已经 {clock} 了
+      </h2>
+      <p className="mt-1.5 text-[14px] leading-relaxed text-ink-2">你定过：“{ruleTitle}”。</p>
+      <div className="mt-4 rounded-xl bg-sky-soft/70 px-4 py-3">
+        <p className="text-[12px] font-medium text-sky-ink">当前这件，明天接着做，进度都记着</p>
+        <p className="mt-0.5 text-[15px] font-medium leading-snug text-ink">{task.title}</p>
+      </div>
+      <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Button
+          data-primary-action
+          variant="primary"
+          size="lg"
+          className="w-full sm:w-auto"
+          icon={<Moon size={17} aria-hidden />}
+          onClick={() => {
+            decideRest('stop')
+            focusPrimary()
+          }}
+        >
+          好，今天到这里
+        </Button>
+        <Button
+          variant="ghost"
+          className="max-sm:bg-sunken/70"
+          onClick={() => {
+            decideRest('continue')
+            focusPrimary()
+          }}
+        >
+          我还想做一点
+        </Button>
       </div>
     </section>
   )
@@ -1706,7 +1719,7 @@ function SideInfo({ quiet }: { quiet: boolean }) {
                   >
                     {dueLabel(t.due!).replace(/（.*）/, '')}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{t.title}</span>
+                  <span className="line-clamp-2 min-w-0 flex-1 text-[14px] leading-snug text-ink">{t.title}</span>
                 </button>
               </li>
             )

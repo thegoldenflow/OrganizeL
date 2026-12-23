@@ -5,7 +5,7 @@ import { focusTask, uid, useApp, useBackHandler } from '../state/store'
 import { hasDirection } from '../data/seed'
 import { adoptLabel, aiHelp, matchIntent } from '../lib/mockAI'
 import { dueLabel, parseDue } from '../lib/dates'
-import { reducedMotion, useDialog } from '../lib/hooks'
+import { reducedMotion, useDialog, useExitGhost } from '../lib/hooks'
 import { useApplyStuck } from '../pages/NowPage'
 import { planAtFor, planLabel, planRulesFor, ruleConflict } from '../lib/plan'
 import { IconButton, cx } from './ui'
@@ -313,12 +313,14 @@ export function AssistantOverlay() {
   const close = () => setAssistantOpen(false)
   useDialog(ref, assistantOpen, close, () => ref.current?.querySelector<HTMLElement>('#assistant-title-overlay'))
   useBackHandler(assistantOpen, close)
+  const ghost = useExitGhost<HTMLDivElement>()
   if (!assistantOpen) return null
   return (
-    <div className="fixed inset-0 z-[55]">
-      <div className="absolute inset-0 animate-fade-in bg-ink/30" onClick={close} aria-hidden />
+    <div ref={ghost} className="fixed inset-0 z-[55]">
+      <div data-exit="fade" className="absolute inset-0 animate-fade-in bg-ink/30" onClick={close} aria-hidden />
       <div
         ref={ref}
+        data-exit="drawer"
         role="dialog"
         aria-modal="true"
         aria-labelledby="assistant-title-overlay"

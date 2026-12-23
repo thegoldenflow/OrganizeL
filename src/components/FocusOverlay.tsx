@@ -3,7 +3,7 @@ import { Check, CornerDownLeft, LifeBuoy, LogOut, Timer } from 'lucide-react'
 import { focusTask, uid, useApp, useBackHandler } from '../state/store'
 import { storageKey } from '../lib/account'
 import { track } from '../lib/activity'
-import { useDialog, useMedia, useNow } from '../lib/hooks'
+import { useDialog, useExitGhost, useMedia, useNow } from '../lib/hooks'
 import { Button, KeepPhrases, cx } from './ui'
 
 /**
@@ -173,6 +173,7 @@ export function FocusOverlay() {
 
   useDialog(ref, open, () => exit(), () => ref.current?.querySelector<HTMLElement>('#focus-title'))
   useBackHandler(open, () => exit())
+  const ghost = useExitGhost(ref)
 
   if (!open || !task) return null
 
@@ -199,7 +200,7 @@ export function FocusOverlay() {
   }
 
   return (
-    <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="focus-title" className="fixed inset-0 z-[80] flex animate-fade-in flex-col bg-canvas">
+    <div ref={ghost} data-exit="fade" role="dialog" aria-modal="true" aria-labelledby="focus-title" className="fixed inset-0 z-[80] flex animate-fade-in flex-col bg-canvas">
       <div className="flex items-center justify-between gap-3 px-4 py-2 sm:px-8 sm:py-4">
         <span className="pl-1 text-[13px] tabular-nums text-muted">
           {showTimer ? (

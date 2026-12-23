@@ -394,9 +394,24 @@ export function TopBar() {
 export function MobileTabBar() {
   const { page, go, state } = useApp()
   const inboxCount = inboxItems(state).length
+  const index = NAV.findIndex((n) => n.id === page)
   return (
     <nav aria-label="主导航" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur-md lg:hidden">
-      <div className="mx-auto grid h-16 max-w-[560px] grid-cols-4">
+      <div className="relative mx-auto grid h-16 max-w-[560px] grid-cols-4">
+        {/*
+          选中的那一格下面垫一块浅绿：切页时它从原来的格子滑过去，而不是这边消失、那边出现，
+          眼睛跟着它走就知道到了哪一页。“全部事项”“AI 模型”不在底栏里，这时它淡出
+        */}
+        <span
+          aria-hidden
+          className={cx(
+            'pointer-events-none absolute left-0 top-2 flex w-1/4 justify-center transition-[transform,opacity] duration-300 ease-[var(--ease-out-expo)]',
+            index < 0 && 'opacity-0',
+          )}
+          style={{ transform: `translateX(${Math.max(index, 0) * 100}%)` }}
+        >
+          <span className="h-7 w-12 rounded-full bg-accent-soft" />
+        </span>
         {NAV.map((n) => {
           const active = page === n.id
           return (
@@ -405,12 +420,14 @@ export function MobileTabBar() {
               onClick={() => go(n.id)}
               aria-current={active ? 'page' : undefined}
               aria-label={n.id === 'inbox' && inboxCount ? `${n.label}，${inboxCount} 件` : undefined}
+              // 按下的回应在图标上（缩一下），不给整格盖一块灰
+              data-no-press
               className={cx(
-                'relative flex flex-col items-center justify-center gap-0.5 text-[12px] transition-colors',
+                'group relative flex flex-col items-center justify-start gap-0.5 pt-2 text-[12px] leading-4 transition-colors',
                 active ? 'font-semibold text-accent' : 'text-muted active:text-ink',
               )}
             >
-              <span className={cx('flex h-7 w-12 items-center justify-center rounded-full transition-colors', active && 'bg-accent-soft')}>{n.iconSm}</span>
+              <span className="flex h-7 w-12 items-center justify-center rounded-full transition-transform duration-150 group-active:scale-90">{n.iconSm}</span>
               {n.label}
               {n.id === 'inbox' && inboxCount > 0 && (
                 <span
@@ -484,12 +501,13 @@ export function ToastHost() {
                 hideToast()
                 undo?.()
               }}
-              className="hit shrink-0 rounded-md px-2.5 py-1.5 font-semibold text-[#9fd3c2] hover:bg-white/10"
+              data-no-press
+              className="hit shrink-0 rounded-md px-2.5 py-1.5 font-semibold text-[#9fd3c2] hover:bg-white/10 active:bg-white/20"
             >
               撤销
             </button>
           )}
-          <button onClick={hideToast} aria-label="关闭提示" className="hit shrink-0 rounded-md p-1.5 text-white/70 hover:text-white">
+          <button onClick={hideToast} aria-label="关闭提示" data-no-press className="hit shrink-0 rounded-md p-1.5 text-white/70 hover:text-white active:bg-white/20">
             <X size={15} aria-hidden />
           </button>
         </div>

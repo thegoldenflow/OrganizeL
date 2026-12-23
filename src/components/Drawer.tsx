@@ -30,7 +30,7 @@ import { dueLabel, relativeTime } from '../lib/dates'
 import { planLabel } from '../lib/plan'
 import { track } from '../lib/activity'
 import { compareDraft } from '../lib/diff'
-import { useDialog, useMedia, useMenu, useSheetDrag } from '../lib/hooks'
+import { useDialog, useExitGhost, useMedia, useMenu, useSheetDrag } from '../lib/hooks'
 import { Button, CategoryTag, IconButton, Pill, cx, menuItem, menuPanel } from './ui'
 
 type Drag = ReturnType<typeof useSheetDrag>
@@ -48,6 +48,7 @@ export function Drawer() {
   )
   useBackHandler(open, closeDrawer)
   const drag = useSheetDrag(closeDrawer, mobile)
+  const ghost = useExitGhost<HTMLDivElement>()
 
   useEffect(() => {
     if (!open) return
@@ -60,10 +61,11 @@ export function Drawer() {
 
   if (!drawer) return null
   return (
-    <div className="fixed inset-0 z-[60]">
-      <div className="absolute inset-0 animate-fade-in bg-ink/30" onClick={closeDrawer} aria-hidden />
+    <div ref={ghost} className="fixed inset-0 z-[60]">
+      <div data-exit="fade" className="absolute inset-0 animate-fade-in bg-ink/30" onClick={closeDrawer} aria-hidden />
       <div
         ref={ref}
+        data-exit="sheet"
         role="dialog"
         aria-modal="true"
         aria-labelledby="drawer-title"

@@ -270,11 +270,14 @@ function InboxItem({ task, fresh }: { task: Task; fresh: boolean }) {
 /** 已放好的事：一次只看一组，计数随移动实时变化 */
 function Groups() {
   const { state, dispatch, openTask, go, showToast } = useApp()
+  // 和“全部事项”页同一个数法：没做完的事。原来“当前规划”只数从这里放过去的，
+  // 这里写 0、全部事项写 7，同一个名字两个数，让人怀疑东西丢了
+  const open = state.tasks.filter((t) => t.status !== 'done')
   const groups: { b: Dest; hint: string; items: Task[] }[] = [
-    { b: 'plan', hint: '归到当前阶段，会出现在规划页的行动列表里', items: state.tasks.filter((t) => t.bucket === 'plan' && t.captured) },
-    { b: 'maintain', hint: '生活事务和休息，照常进行', items: state.tasks.filter((t) => t.bucket === 'maintain') },
-    { b: 'later', hint: '现在不做，放着不会丢', items: state.tasks.filter((t) => t.bucket === 'later') },
-    { b: 'archived', hint: '随时可以恢复', items: state.tasks.filter((t) => t.bucket === 'archived') },
+    { b: 'plan', hint: '当前阶段要做的事，规划页里有完整的路线', items: open.filter((t) => t.bucket === 'plan') },
+    { b: 'maintain', hint: '生活事务和休息，照常进行', items: open.filter((t) => t.bucket === 'maintain') },
+    { b: 'later', hint: '现在不做，放着不会丢', items: open.filter((t) => t.bucket === 'later') },
+    { b: 'archived', hint: '随时可以恢复', items: open.filter((t) => t.bucket === 'archived') },
   ]
   const [tab, setTab] = useState<Dest>(() => (groups[0].items.length ? 'plan' : 'maintain'))
   const current = groups.find((g) => g.b === tab)!
@@ -288,6 +291,9 @@ function Groups() {
     setTab(groups[j].b)
     tabRefs.current[j]?.focus()
   }
+
+  // 新账号还什么都没放：四个“0”和一句“暂无”只是噪音，整块先不出现
+  if (groups.every((g) => g.items.length === 0)) return null
 
   return (
     <section className="mt-9" aria-labelledby="groups-title">
