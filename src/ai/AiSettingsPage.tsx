@@ -56,7 +56,8 @@ export function AiSettingsPage() {
           <h1 className="text-[26px] font-semibold tracking-tight">AI 模型</h1>
           <p className="mt-1 text-[14px] leading-relaxed text-muted">连接各家模型的 API Key。可以同时连好几家，每个连接单独启用、测试、选模型。</p>
         </div>
-        {providers && !adding && (
+        {/* 一个连接都没有时，下面的空状态里已经有“添加第一个连接”：这里不再放第二个 */}
+        {providers && conns && conns.length > 0 && !adding && (
           <Button size="sm" variant="soft" icon={<Plus size={15} aria-hidden />} onClick={() => setAdding(true)}>
             添加连接
           </Button>
@@ -137,7 +138,7 @@ export function AiSettingsPage() {
             <ShieldCheck size={15} aria-hidden className="mt-0.5 shrink-0" />
             <span>
               Key 只保存在服务器上，用主密钥加密（AES-256-GCM）；调用模型也在服务器上完成，浏览器里拿不到 Key，页面上只显示末尾 4 位。
-              现在所有能打开本站的人共用这些连接。
+              这些连接全站共用：登录的普通账号都能用、都能管理；演示账号用不了。
             </span>
           </p>
         </div>

@@ -26,6 +26,45 @@ export function useNow(intervalMs = 60_000) {
   return now
 }
 
+/**
+ * 浮层的退场：React 卸载一个节点时直接把它从页面上拿掉，关抽屉就是“啪”一下消失。
+ * 这里在卸载前复制一份画面（只是静态的 DOM，没有事件、不能聚焦、读屏读不到），放到 body 上播退场动画，播完删掉。
+ * 真正的界面马上就能操作，也不用让组件“晚一点再卸载”（那样要处理关掉之后数据已经变了、事项已经删了的情况）。
+ *
+ * 用法：把返回的 ref 放在浮层最外层；里面要动的部分标 data-exit="fade | drawer | sheet"（样式见 index.css）。
+ * 传入 inner 时，同一个节点也写进这个 RefObject（给 useDialog 这类钩子用）。
+ */
+export function useExitGhost<T extends HTMLElement>(inner?: RefObject<T | null>) {
+  return useCallback(
+    (el: T | null) => {
+      if (inner) inner.current = el
+      if (!el) return
+      return () => {
+        if (inner) inner.current = null
+        if (reducedMotion()) return
+        // 这时节点还在页面上（React 先解除 ref，再移除节点）：先复制下来
+        const ghost = el.cloneNode(true) as HTMLElement
+        // 去掉 id 和对话框身份：复制品里的东西不能被 getElementById 找到，读屏也不该再报一个“对话框”
+        for (const n of [ghost, ...ghost.querySelectorAll<HTMLElement>('[id], [role="dialog"], [aria-modal]')]) {
+          n.removeAttribute('id')
+          n.removeAttribute('aria-modal')
+          if (n.getAttribute('role') === 'dialog') n.removeAttribute('role')
+        }
+        ghost.setAttribute('aria-hidden', 'true')
+        ghost.inert = true
+        ghost.classList.add('exit-ghost')
+        // 开发模式下 StrictMode 会“假卸载”一次再装回去：那时节点还在，不放复制品
+        queueMicrotask(() => {
+          if (el.isConnected) return
+          document.body.appendChild(ghost)
+          window.setTimeout(() => ghost.remove(), 260)
+        })
+      }
+    },
+    [inner],
+  )
+}
+
 /** 把新出现的面板滚到可见处（尊重“减少动态效果”），可选地把焦点移过去 */
 export function reveal(el: HTMLElement | null | undefined, opts: { focus?: boolean } = {}) {
   if (!el) return

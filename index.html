@@ -6,9 +6,106 @@
     <meta name="theme-color" content="#F6F4EF" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>NextStep 下一步</title>
+    <!-- 配色（绿色 / 蓝色，见 src/lib/theme.ts）：在画出页面之前就设好，打开时不会先闪一下绿色 -->
+    <script>
+      try {
+        if (localStorage.getItem('nextstep-theme') === 'blue') {
+          document.documentElement.dataset.theme = 'blue'
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f3f6f9')
+        }
+      } catch (e) {}
+    </script>
+    <!--
+      打开时要先确认登录、取这个账号的数据，网慢时要等几秒。这几秒里先给一个画面，不让人对着一片空白以为坏了。
+      样式写在这里：这时页面的 CSS 还没加载。React 第一次渲染时整个替换掉 #root 里的内容。
+      先停 0.3 秒再淡入：网快的时候根本看不到它，不会一闪而过。
+    -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #f6f4ef;
+      }
+      html[data-theme="blue"],
+      html[data-theme="blue"] body {
+        background: #f3f6f9;
+      }
+      .boot-mark {
+        fill: #2f6b5e;
+      }
+      html[data-theme="blue"] .boot-mark {
+        fill: #2c5d8f;
+      }
+      html[data-theme="blue"] .boot {
+        color: #5a6371;
+      }
+      html[data-theme="blue"] .boot-bar {
+        background: #dce3eb;
+      }
+      html[data-theme="blue"] .boot-bar::after {
+        background: #1f6cb8;
+      }
+      .boot {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+        color: #62675f;
+        font-size: 14px;
+        animation: boot-in 240ms ease-out 300ms backwards;
+      }
+      /* 一根细条慢慢来回走：真的在加载才出现，比一闪一闪的小圆点安静 */
+      .boot-bar {
+        position: relative;
+        width: 72px;
+        height: 3px;
+        overflow: hidden;
+        border-radius: 2px;
+        background: #e5e0d6;
+      }
+      .boot-bar::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        width: 40%;
+        border-radius: 2px;
+        background: #2f6b5e;
+        animation: boot-bar 1.4s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+      }
+      @keyframes boot-in {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes boot-bar {
+        to {
+          transform: translateX(150%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot,
+        .boot-bar::after {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="status">
+        <svg width="40" height="40" viewBox="0 0 32 32" aria-hidden="true">
+          <rect class="boot-mark" width="32" height="32" rx="9" />
+          <path d="M10 21.5 16 10.5l6 11" fill="none" stroke="#F6F4EF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="16" cy="22" r="2" fill="#F6F4EF" />
+        </svg>
+        <span>正在打开…</span>
+        <div class="boot-bar" aria-hidden="true"></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

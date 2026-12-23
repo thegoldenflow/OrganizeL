@@ -25,16 +25,29 @@
 
   --color-accent: #2f6b5e;
   --color-accent-hover: #275a4f;
+  /*
+   * 主按钮（“下一步”）专用的绿：比强调色更亮、更饱和，让它在安静的米白和灰里一眼就能找到。
+   * 只用在实心的主按钮上；文字链接、图标、焦点框仍用上面的强调色（它在米白底上更稳地 ≥4.5:1）。
+   * 白字对比度：#1f7a62 是 5.2:1，悬停的 #1a6a55 是 6.5:1。
+   */
+  --color-action: #1f7a62;
+  --color-action-hover: #1a6a55;
   --color-accent-soft: #e2ede8;
   --color-accent-softer: #f0f6f3;
   --color-accent-ink: #1f4c42;
   /* 绿色底上的次要文字：用同色相，不用灰 */
   --color-accent-ink-2: #46665d;
+  /* 浅绿底按钮悬停时的颜色、白底按钮悬停时的颜色、深色提示条上的强调字（“撤销”） */
+  --color-accent-soft-hover: #d5e6de;
+  --color-surface-hover: #fbfaf7;
+  --color-on-ink-accent: #9fd3c2;
 
   --color-amber-soft: #f5ead8;
   --color-amber-ink: #85571c;
-  --color-sky-soft: #e6edf2;
-  --color-sky-ink: #36566d;
+  /* 蓝：休息、平静的状态（休息时间、草稿已准备、学习类）。baby blue：一眼是蓝、和绿色主按钮分得开，
+     比原来（#e6edf2 / #36566d）亮、鲜，在白卡片上看得出来。蓝字在蓝底上 6.9:1 */
+  --color-sky-soft: #c3e4f8;
+  --color-sky-ink: #224b67;
   --color-plum-soft: #efe8f0;
   --color-plum-ink: #6a4a6e;
 
@@ -78,6 +91,45 @@
     from { stroke-dashoffset: var(--dash, 30); }
     to { stroke-dashoffset: 0; }
   }
+}
+
+/* ---------------- 第二套配色：蓝色 ---------------- */
+/*
+ * 和绿色那套一样的结构，只换颜色：<html data-theme="blue">（lib/theme.ts 切换，index.html 打开时先设好，不会闪一下绿色）。
+ * - 底色从暖米白换成冷一点的灰白，整体是蓝的，不只是按钮换色。
+ * - 行动（主按钮、链接、选中）用蓝；原来用蓝的“休息、平静”状态换成薄荷绿：一个颜色仍然只表示一个意思，
+ *   主按钮和休息提示不会是同一个颜色。
+ * - 文字三档灰、控件边缘、各种字和底的对比度和绿色那套用同样的标准：文字 ≥4.5:1，控件边缘 ≥3:1，
+ *   主按钮白字 5.4:1。土黄（期限、精力偏低）和紫（个人项目）两套共用。
+ */
+:root[data-theme="blue"] {
+  --color-canvas: #f3f6f9;
+  --color-sunken: #e8edf3;
+  --color-line: #dce3eb;
+  --color-line-strong: #c8d1dc;
+  --color-control: #838d99;
+
+  --color-ink: #1a2230;
+  --color-ink-2: #424b58;
+  --color-muted: #5a6371;
+  --color-faint: #616a78;
+  --color-ghost: #9ea6b1;
+
+  --color-accent: #2c5d8f;
+  --color-accent-hover: #244e78;
+  --color-action: #1f6cb8;
+  --color-action-hover: #1a5b9c;
+  --color-accent-soft: #dde9f6;
+  --color-accent-softer: #eef4fb;
+  --color-accent-ink: #1c4370;
+  --color-accent-ink-2: #465f7b;
+  --color-accent-soft-hover: #cfe0f2;
+  --color-surface-hover: #f8fafc;
+  --color-on-ink-accent: #a9cdf2;
+
+  /* 休息、平静：薄荷绿（变量名还叫 sky，组件不用改） */
+  --color-sky-soft: #cdeedd;
+  --color-sky-ink: #1d5940;
 }
 
 @layer base {
@@ -156,7 +208,7 @@
     font-weight: 500;
   }
   .skeleton-line {
-    background: linear-gradient(90deg, var(--color-sunken) 0%, #f7f5f0 50%, var(--color-sunken) 100%);
+    background: linear-gradient(90deg, var(--color-sunken) 0%, color-mix(in oklab, var(--color-sunken) 40%, var(--color-surface)) 50%, var(--color-sunken) 100%);
     background-size: 200% 100%;
     animation: shimmer 1.2s linear infinite;
     border-radius: 6px;
@@ -251,12 +303,13 @@
   background: var(--color-sunken);
 }
 .nextstep-tour .driver-popover-footer-btn.driver-popover-next-btn {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
+  border-color: var(--color-action);
+  background: var(--color-action);
   color: #fff;
 }
 .nextstep-tour .driver-popover-footer-btn.driver-popover-next-btn:hover {
-  background: var(--color-accent-hover);
+  border-color: var(--color-action-hover);
+  background: var(--color-action-hover);
 }
 .nextstep-tour .driver-popover-footer-btn:focus-visible,
 .nextstep-tour .driver-popover-close-btn:focus-visible {
@@ -303,9 +356,9 @@
   top: -15px;
   width: 30px;
   height: 30px;
-  border: 2px solid rgba(47, 107, 94, 0.7);
+  border: 2px solid color-mix(in oklab, var(--color-accent) 70%, transparent);
   border-radius: 50%;
-  background: rgba(47, 107, 94, 0.14);
+  background: color-mix(in oklab, var(--color-accent) 14%, transparent);
   opacity: 0;
   animation: tour-ripple 1.6s ease-out infinite;
 }
@@ -328,6 +381,74 @@
   .tour-hand-ripple {
     opacity: 1;
   }
+}
+
+/* ---------------- 按下的回应 ---------------- */
+/*
+ * 触屏上关掉了系统自带的点按高亮（-webkit-tap-highlight-color），而 hover 样式只在有鼠标的设备上生效，
+ * 所以列表行、文字按钮按下去原本什么变化都没有，点了不知道点没点上。
+ * 按住时在元素上盖一层淡墨色（inset 阴影，跟着圆角走）：白底变浅灰、绿底变深绿、透明底显出浅灰。
+ * 按下立刻出现，抬手按各自的过渡淡出。写在层外面，盖得过组件自己的阴影（按下时阴影消失，也像“按下去了”）。
+ * 不需要的（底部导航有自己的回应、拖动把手）加 data-no-press。
+ */
+:where(button, a[href], summary, [role="button"], [role="tab"], [role="checkbox"], [role="menuitem"], [role="menuitemradio"]):not(:disabled, [aria-disabled="true"], [data-no-press]):active {
+  box-shadow: inset 0 0 0 100vmax rgb(29 35 33 / 0.07);
+  transition-duration: 0s;
+}
+
+/* ---------------- 切换页面 ---------------- */
+/*
+ * 新页面从它在导航里的方向滑进来一小段（往后的页从右边、往前的页从左边），告诉人“去了哪儿”；
+ * 只动整页一次，页面里各张卡片自己的入场在这时直接到位（见 App.tsx），不会一层叠一层地动。
+ * 时长 260ms，比内容本身快；结束后不留 transform（backwards），不影响里面的下拉菜单叠放。
+ */
+@keyframes page-in-next {
+  from { opacity: 0; transform: translateX(16px); }
+}
+@keyframes page-in-prev {
+  from { opacity: 0; transform: translateX(-16px); }
+}
+.page-in-next { animation: page-in-next 260ms var(--ease-out-expo) backwards; }
+.page-in-prev { animation: page-in-prev 260ms var(--ease-out-expo) backwards; }
+.page-in-none { animation: var(--animate-fade-in); }
+
+/* ---------------- 浮层退场 ---------------- */
+/*
+ * 抽屉、助手、简洁视图关掉时不是“啪”一下消失：React 卸载前复制一份画面（lib/hooks.ts 的 useExitGhost），
+ * 让这份复制品退场，真正的界面已经可以操作。退场比进场快（160–200ms），往进来的反方向走。
+ */
+.exit-ghost,
+.exit-ghost * {
+  animation: none !important;
+  transition: none !important;
+}
+.exit-ghost {
+  pointer-events: none;
+}
+.exit-ghost[data-exit="fade"],
+.exit-ghost [data-exit="fade"] {
+  animation: ghost-fade 160ms ease-in forwards !important;
+}
+.exit-ghost [data-exit="drawer"] {
+  animation: ghost-drawer 200ms cubic-bezier(0.4, 0, 1, 1) forwards !important;
+}
+.exit-ghost [data-exit="sheet"] {
+  animation: ghost-drawer 200ms cubic-bezier(0.4, 0, 1, 1) forwards !important;
+}
+@media (max-width: 639px) {
+  .exit-ghost [data-exit="sheet"] {
+    animation-name: ghost-sheet !important;
+  }
+}
+@keyframes ghost-fade {
+  to { opacity: 0; }
+}
+@keyframes ghost-drawer {
+  to { transform: translateX(48px); opacity: 0; }
+}
+/* 只写终点：下拉关掉的底部抽屉从手指松开的位置接着往下走 */
+@keyframes ghost-sheet {
+  to { transform: translateY(100%); }
 }
 
 /* iOS 上输入框字号小于 16px 会在聚焦时自动放大页面，触屏设备统一用 16px */

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import {
+  ArrowRight,
   CircleCheck,
   FileText,
   Footprints,
@@ -7,9 +8,11 @@ import {
   MailQuestion,
   Plus,
   SlidersHorizontal,
+  Sprout,
 } from 'lucide-react'
 import type { EventKind, Outcome, TimelineEvent } from '../data/types'
 import { useApp } from '../state/store'
+import { hasDirection } from '../data/seed'
 import { dayGroup, relativeTime } from '../lib/dates'
 import { Button, Empty, Pill, SectionHeader, cx } from '../components/ui'
 
@@ -29,7 +32,7 @@ const OUTCOME_LABEL: Record<Outcome['status'], { text: string; tone: 'amber' | '
 }
 
 export function ProgressPage() {
-  const { state } = useApp()
+  const { state, go } = useApp()
   const [filter, setFilter] = useState<EventKind | 'all'>('all')
   const weekAgo = Date.now() - 7 * 86400000
   const recent = state.events.filter((e) => new Date(e.at).getTime() > weekAgo)
@@ -42,6 +45,46 @@ export function ProgressPage() {
   const allActions = state.events.filter((e) => e.kind === 'action').length
   const allSteps = state.events.filter((e) => e.kind === 'progress').length
   const cumulative = [allActions ? `${allActions} 个行动` : '', allSteps ? `${allSteps} 个小步` : ''].filter(Boolean).join(' · ')
+  // 新账号：什么记录都还没有。原来一下出现四个空盒子（本周、成果、外部结果、时间线），
+  // 现在合成一句话，说清做完第一件事后这里会出现什么，再给一条回首页的路；外部结果照样能记
+  const blank = state.events.length === 0 && state.artifacts.length === 0 && state.outcomes.length === 0
+
+  if (blank) {
+    return (
+      <div className="mx-auto w-full max-w-[760px]">
+        <header className="mb-5">
+          <h1 className="text-[26px] font-semibold tracking-tight">进展</h1>
+          <p className="mt-1 text-[14px] leading-relaxed text-muted">看实际推进了什么。行动是你做完的事；结果是外部世界的回应，两者分开记。</p>
+        </header>
+        <section className="card p-5 sm:p-7" aria-labelledby="progress-blank-title">
+          <Sprout size={26} aria-hidden className="text-accent" />
+          <h2 id="progress-blank-title" className="mt-3 text-[18px] font-semibold leading-snug text-ink">
+            还没有记录，做完第一件事就会出现在这里
+          </h2>
+          <ul className="mt-3 space-y-1.5 text-[14px] leading-relaxed text-ink-2">
+            <li className="flex items-start gap-2">
+              <CircleCheck size={16} aria-hidden className="mt-[3px] shrink-0 text-accent" />
+              做完的行动、推进的一小步，自动记下，不用另外补记
+            </li>
+            <li className="flex items-start gap-2">
+              <FileText size={16} aria-hidden className="mt-[3px] shrink-0 text-sky-ink" />
+              采用过的草稿，随时能回来查看、复制
+            </li>
+            <li className="flex items-start gap-2">
+              <Footprints size={16} aria-hidden className="mt-[3px] shrink-0 text-accent" />
+              累计推进的次数只往上加，不会清零
+            </li>
+          </ul>
+          <Button variant="primary" className="mt-5 w-full sm:w-auto" iconRight={<ArrowRight size={16} aria-hidden />} onClick={() => go('now')}>
+            {hasDirection(state) ? '回首页，做第一件' : '回首页，先写近期方向'}
+          </Button>
+        </section>
+        <div className="mt-5">
+          <Outcomes />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="mx-auto w-full max-w-[1040px] @container">

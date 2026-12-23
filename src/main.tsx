@@ -6,6 +6,10 @@ import { LoginPage } from './pages/LoginPage'
 import { AuthLost, boot } from './lib/sync'
 import { fetchMe, setCurrentUser, type User } from './lib/account'
 
+// iOS Safari 默认不给触摸加 :active 状态，挂一个空的 touchstart 监听它才会加（按下的回应见 index.css）
+document.addEventListener('touchstart', () => {}, { passive: true })
+
+// index.html 里先放了一个“正在打开”的画面，React 第一次渲染时会把它换掉
 const root = createRoot(document.getElementById('root')!)
 
 /** 登录之后：先从数据库取这个账号的数据（连不上就用本机副本），取到再渲染，页面不会先闪一下旧数据 */

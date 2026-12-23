@@ -74,6 +74,12 @@ export function relativeTime(at: string) {
   return `${t.getMonth() + 1}月${t.getDate()}日`
 }
 
+/** “昨天 22:25 存下”“3 天前存下”：时间以数字结尾时空一格，不粘在一起 */
+export function savedAtLabel(at: string) {
+  const t = relativeTime(at)
+  return /\d$/.test(t) ? `${t} 存下` : `${t}存下`
+}
+
 export function dayGroup(at: string) {
   const t = new Date(at)
   const dayDiff = Math.round((startOfDay().getTime() - startOfDay(t).getTime()) / 86400000)
