@@ -40,9 +40,10 @@
 
   --color-amber-soft: #f5ead8;
   --color-amber-ink: #85571c;
-  /* 蓝：休息、平静的状态（休息时间、草稿已准备、学习类）。比原来（#e6edf2 / #36566d）深一点、蓝一点，在白卡片上看得出来 */
-  --color-sky-soft: #d4e7f7;
-  --color-sky-ink: #2a4a63;
+  /* 蓝：休息、平静的状态（休息时间、草稿已准备、学习类）。baby blue：一眼是蓝、和绿色主按钮分得开，
+     比原来（#e6edf2 / #36566d）亮、鲜，在白卡片上看得出来。蓝字在蓝底上 6.9:1 */
+  --color-sky-soft: #c3e4f8;
+  --color-sky-ink: #224b67;
   --color-plum-soft: #efe8f0;
   --color-plum-ink: #6a4a6e;
 
