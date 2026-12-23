@@ -41,6 +41,14 @@
   --color-accent-soft-hover: #d5e6de;
   --color-surface-hover: #fbfaf7;
   --color-on-ink-accent: #9fd3c2;
+  /* 实心强调色 / 主按钮上的字和图标：浅色配色里是白，深色配色里是深蓝 */
+  --color-on-accent: #ffffff;
+  --color-on-action: #ffffff;
+  /* 抽屉、助手后面压暗用的遮罩 */
+  --color-scrim: #1d2321;
+  /* 删除这类危险操作 */
+  --color-danger: #9a3b2e;
+  --color-danger-hover: #82301f;
 
   --color-amber-soft: #f5ead8;
   --color-amber-ink: #85571c;
@@ -93,6 +101,12 @@
   }
 }
 
+/* 浅色的两套用浅色的原生控件（滚动条、日期选择）；按下时盖一层淡墨色 */
+:root {
+  color-scheme: light;
+  --press-tint: rgb(29 35 33 / 0.07);
+}
+
 /* ---------------- 第二套配色：蓝色 ---------------- */
 /*
  * 和绿色那套一样的结构，只换颜色：<html data-theme="blue">（lib/theme.ts 切换，index.html 打开时先设好，不会闪一下绿色）。
@@ -130,6 +144,63 @@
   /* 休息、平静：薄荷绿（变量名还叫 sky，组件不用改） */
   --color-sky-soft: #cdeedd;
   --color-sky-ink: #1d5940;
+}
+
+/* ---------------- 第三套配色：深色（深底 + 蓝） ---------------- */
+/*
+ * 夜里用：屏幕不刺眼。<html data-theme="dark">。
+ * - 底不用纯黑，用很深的蓝灰：纯黑配纯白字对比太硬，字边会发虚（散光的人更明显）。字也是略灰的白。
+ * - 层次靠“越靠上越亮”：页面底最深，卡片亮一点，按钮底、标签再亮一点（深底上阴影几乎看不见）。
+ * - 强调色换成亮蓝；主按钮是亮蓝底 + 深色字（7:1），整个深色页面上最亮的一块就是它。
+ * - 休息、平静的状态用薄荷绿，土黄、紫都换成“深底 + 亮字”。
+ * - 对比度和浅色两套同一标准核过：文字 ≥4.5:1（实际 6–15:1），控件边缘 ≥3:1。
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --press-tint: rgb(255 255 255 / 0.08);
+
+  --color-canvas: #0f1620;
+  --color-surface: #17212c;
+  --color-sunken: #212c39;
+  --color-line: #283443;
+  --color-line-strong: #36455a;
+  --color-control: #7a8a9e;
+
+  --color-ink: #e7ecf3;
+  --color-ink-2: #c5ced9;
+  --color-muted: #9eabb9;
+  --color-faint: #93a0af;
+  --color-ghost: #5d6a7a;
+
+  --color-accent: #6fb1f2;
+  --color-accent-hover: #8fc3f6;
+  --color-action: #5aa5f0;
+  --color-action-hover: #7ab7f4;
+  --color-on-action: #0b1622;
+  --color-on-accent: #0b1622;
+  --color-accent-soft: #1b3350;
+  --color-accent-softer: #142638;
+  --color-accent-ink: #b8d9fa;
+  --color-accent-ink-2: #98bfe6;
+  --color-accent-soft-hover: #234065;
+  --color-surface-hover: #1c2734;
+  --color-on-ink-accent: #1f5fa8;
+
+  --color-scrim: #000000;
+  --color-danger: #c4503b;
+  --color-danger-hover: #d4624c;
+
+  --color-sky-soft: #143a2c;
+  --color-sky-ink: #9fe3c3;
+  --color-amber-soft: #3b2d14;
+  --color-amber-ink: #f1c27d;
+  --color-plum-soft: #33243b;
+  --color-plum-ink: #ddb8e6;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-raised: 0 12px 32px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-drawer: -20px 0 50px -20px rgba(0, 0, 0, 0.7);
+  --shadow-fab: 0 8px 24px -8px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
 @layer base {
@@ -392,7 +463,8 @@
  * 不需要的（底部导航有自己的回应、拖动把手）加 data-no-press。
  */
 :where(button, a[href], summary, [role="button"], [role="tab"], [role="checkbox"], [role="menuitem"], [role="menuitemradio"]):not(:disabled, [aria-disabled="true"], [data-no-press]):active {
-  box-shadow: inset 0 0 0 100vmax rgb(29 35 33 / 0.07);
+  /* 浅色配色里压暗一点，深色配色里提亮一点（--press-tint） */
+  box-shadow: inset 0 0 0 100vmax var(--press-tint);
   transition-duration: 0s;
 }
 

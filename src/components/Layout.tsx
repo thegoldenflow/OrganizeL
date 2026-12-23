@@ -11,6 +11,7 @@ import {
   ListTodo,
   LogOut,
   MessageCircle,
+  Palette,
   PanelRightClose,
   RotateCcw,
   Route,
@@ -43,7 +44,8 @@ export function Logo({ compact = false }: { compact?: boolean }) {
         <path d="M10 21.5 16 10.5l6 11" fill="none" className="stroke-canvas" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
         <circle cx="16" cy="22" r="2" className="fill-canvas" />
       </svg>
-      <div className="leading-tight max-[359px]:sr-only">
+      {/* 手机顶栏（compact）要放精力、菜单、配色三个按钮：窄屏上只留图标，字给读屏软件 */}
+      <div className={cx('leading-tight', compact ? 'max-[419px]:sr-only' : 'max-[359px]:sr-only')}>
         <div className="text-[15px] font-semibold tracking-tight text-ink">NextStep</div>
         {!compact && <div className="text-[12px] text-muted">下一步 · 生活整理助手</div>}
       </div>
@@ -57,7 +59,7 @@ export function SkipLink() {
     <button
       type="button"
       onClick={() => document.getElementById('main')?.focus()}
-      className="sr-only-focusable fixed left-3 top-3 z-[95] rounded-lg bg-ink px-3 py-2 text-[13px] font-medium text-white"
+      className="sr-only-focusable fixed left-3 top-3 z-[95] rounded-lg bg-ink px-3 py-2 text-[13px] font-medium text-canvas"
     >
       跳到主要内容
     </button>
@@ -134,11 +136,7 @@ export function Sidebar() {
   )
 }
 
-/**
- * 配色：绿色 / 蓝色，像白天 / 夜晚模式那样随时切换（lib/theme.ts）。
- * 放在账号菜单和演示菜单里，不占首页的位置：换配色是偶尔才做的事。
- * 点了菜单不关：整页马上换色，可以来回点着比一比
- */
+/** 配色的三个选项。点了菜单不关：整页马上换色，可以来回点着比一比 */
 function ThemeOptions() {
   const theme = useTheme()
   return (
@@ -151,16 +149,50 @@ function ThemeOptions() {
             <span className={cx('flex h-4 w-4 shrink-0 items-center justify-center', active ? 'text-accent' : 'text-transparent')}>
               <Check size={15} strokeWidth={2.5} aria-hidden />
             </span>
-            {/* 色块：主按钮的颜色 + 休息提示的颜色 */}
+            {/* 色块：主按钮的颜色 + 页面底色 */}
             <span aria-hidden className="flex shrink-0 -space-x-1">
-              <span className="h-4 w-4 rounded-full ring-2 ring-surface" style={{ background: t.swatch[0] }} />
-              <span className="h-4 w-4 rounded-full ring-2 ring-surface" style={{ background: t.swatch[1] }} />
+              <span className="h-4 w-4 rounded-full ring-1 ring-line-strong" style={{ background: t.swatch[1] }} />
+              <span className="h-4 w-4 rounded-full ring-1 ring-line-strong" style={{ background: t.swatch[0] }} />
             </span>
             <span className="font-medium text-ink">{t.label}</span>
             <span className="ml-auto text-[12px] text-muted">{t.hint}</span>
           </button>
         )
       })}
+    </div>
+  )
+}
+
+/**
+ * 右上角的配色按钮：绿色 / 蓝色 / 深色，像白天 / 夜晚模式那样随手就能换（lib/theme.ts）。
+ * 只是一个图标，不占首页的位置；点开是三个选项
+ */
+function ThemeMenu({ align = 'right' }: { align?: 'right' }) {
+  const theme = useTheme()
+  const m = useMenu()
+  const label = THEMES.find((t) => t.id === theme)!.label
+  return (
+    <div className={cx('relative', m.open && 'z-40')} ref={m.rootRef}>
+      <button
+        {...m.triggerProps}
+        aria-label={`配色：${label}，点开可以切换`}
+        title="配色"
+        className={cx(
+          'inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors touch:h-11 touch:w-11',
+          m.open ? 'bg-sunken text-ink' : 'text-ink-2 hover:bg-sunken hover:text-ink',
+        )}
+      >
+        <Palette size={18} aria-hidden />
+      </button>
+      {m.open && (
+        <div
+          {...m.listProps}
+          aria-label="配色"
+          className={cx(menuPanel, 'top-[calc(100%+6px)] w-[min(260px,calc(100vw-24px))]', align === 'right' && 'right-0 origin-top-right')}
+        >
+          <ThemeOptions />
+        </div>
+      )}
     </div>
   )
 }
@@ -183,7 +215,7 @@ function DemoMenu() {
         data-tour="demo-menu"
         title="界面中的岗位、事项和对话均为虚构示例。点开可切换演示场景"
         className={cx(
-          'inline-flex h-8 items-center gap-1 rounded-lg border border-dashed px-2.5 text-[12px] font-medium transition-colors touch:h-11',
+          'inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-dashed px-2.5 text-[12px] font-medium transition-colors touch:h-11',
           m.open ? 'border-ink-2/40 bg-sunken text-ink' : 'border-line-strong text-muted hover:border-ink-2/40 hover:text-ink',
         )}
       >
@@ -244,8 +276,6 @@ function DemoMenu() {
             新手引导
             <span className="ml-auto text-[12px] text-muted">带我走一遍</span>
           </button>
-          <div className="my-1.5 h-px bg-line" />
-          <ThemeOptions />
           {/* 演示账号不单独放账号菜单（手机顶栏放不下），退出放在这里 */}
           <div className="my-1.5 h-px bg-line" />
           <button
@@ -317,9 +347,6 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
             <CircleHelp size={15} className="text-muted" aria-hidden />
             新手引导
           </button>
-          <div className="my-1.5 h-px bg-line" />
-          <ThemeOptions />
-          <div className="my-1.5 h-px bg-line" />
           <button
             role="menuitem"
             disabled={leaving}
@@ -357,7 +384,7 @@ function EnergyToggle({ align = 'left' }: { align?: 'left' | 'right' }) {
         data-tour="energy"
         aria-label={`今天的精力：${low ? '偏低' : '正常'}，点开可以调整`}
         className={cx(
-          'inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-colors touch:h-11 touch:px-3',
+          'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[12px] font-medium transition-colors touch:h-11 touch:px-3',
           low ? 'border-amber-soft bg-amber-soft text-amber-ink' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
         )}
       >
@@ -403,6 +430,7 @@ export function TopBar() {
         <div className="ml-auto flex items-center gap-2">
           <EnergyToggle align="right" />
           {user.isDemo ? <DemoMenu /> : <AccountMenu compact />}
+          <ThemeMenu />
         </div>
       </div>
 
@@ -423,6 +451,7 @@ export function TopBar() {
             {assistantOpen ? <PanelRightClose size={16} aria-hidden /> : <MessageCircle size={16} aria-hidden />}
             <span>{assistantOpen ? '收起助手' : '助手'}</span>
           </button>
+          <ThemeMenu />
         </div>
       </div>
     </header>
@@ -529,7 +558,7 @@ export function ToastHost() {
           onPointerLeave={start}
           onFocus={pause}
           onBlur={start}
-          className="pointer-events-auto flex min-h-12 w-full max-w-[460px] animate-rise items-center gap-2 rounded-xl bg-ink py-1.5 pl-4 pr-1.5 text-[14px] text-white shadow-[var(--shadow-raised)] lg:w-auto lg:text-[13px]"
+          className="pointer-events-auto flex min-h-12 w-full max-w-[460px] animate-rise items-center gap-2 rounded-xl bg-ink py-1.5 pl-4 pr-1.5 text-[14px] text-canvas shadow-[var(--shadow-raised)] lg:w-auto lg:text-[13px]"
         >
           <span className="wrap-anywhere min-w-0 flex-1 py-1">{toast.text}</span>
           {toast.undo && (
@@ -540,12 +569,12 @@ export function ToastHost() {
                 undo?.()
               }}
               data-no-press
-              className="hit shrink-0 rounded-md px-2.5 py-1.5 font-semibold text-on-ink-accent hover:bg-white/10 active:bg-white/20"
+              className="hit shrink-0 rounded-md px-2.5 py-1.5 font-semibold text-on-ink-accent hover:bg-canvas/10 active:bg-canvas/20"
             >
               撤销
             </button>
           )}
-          <button onClick={hideToast} aria-label="关闭提示" data-no-press className="hit shrink-0 rounded-md p-1.5 text-white/70 hover:text-white active:bg-white/20">
+          <button onClick={hideToast} aria-label="关闭提示" data-no-press className="hit shrink-0 rounded-md p-1.5 text-canvas/70 hover:text-canvas active:bg-canvas/20">
             <X size={15} aria-hidden />
           </button>
         </div>

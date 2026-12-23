@@ -607,7 +607,7 @@ function DeletePanel({ conn, onDeleted, onCancel }: { conn: Connection; onDelete
           type="button"
           onClick={remove}
           disabled={busy}
-          className="inline-flex h-8 items-center gap-2 rounded-lg bg-[#9a3b2e] px-3 text-[13px] font-medium text-white hover:bg-[#82301f] disabled:opacity-45 touch:h-11 touch:px-4"
+          className="inline-flex h-8 items-center gap-2 rounded-lg bg-danger px-3 text-[13px] font-medium text-white hover:bg-danger-hover disabled:opacity-45 touch:h-11 touch:px-4"
         >
           {busy ? <Spinner /> : <Trash2 size={14} aria-hidden />}
           删除

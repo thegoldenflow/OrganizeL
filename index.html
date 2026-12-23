@@ -6,12 +6,14 @@
     <meta name="theme-color" content="#F6F4EF" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>NextStep 下一步</title>
-    <!-- 配色（绿色 / 蓝色，见 src/lib/theme.ts）：在画出页面之前就设好，打开时不会先闪一下绿色 -->
+    <!-- 配色（绿色 / 蓝色 / 深色，见 src/lib/theme.ts）：在画出页面之前就设好，打开时不会先闪一下别的颜色 -->
     <script>
       try {
-        if (localStorage.getItem('nextstep-theme') === 'blue') {
-          document.documentElement.dataset.theme = 'blue'
-          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f3f6f9')
+        var t = localStorage.getItem('nextstep-theme')
+        var bar = { blue: '#f3f6f9', dark: '#0f1620' }[t]
+        if (bar) {
+          document.documentElement.dataset.theme = t
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', bar)
         }
       } catch (e) {}
     </script>
@@ -44,6 +46,31 @@
       }
       html[data-theme="blue"] .boot-bar::after {
         background: #1f6cb8;
+      }
+      .boot-mark-fg {
+        fill: #f6f4ef;
+        stroke: #f6f4ef;
+      }
+      html[data-theme="dark"],
+      html[data-theme="dark"] body {
+        background: #0f1620;
+        color-scheme: dark;
+      }
+      html[data-theme="dark"] .boot {
+        color: #9eabb9;
+      }
+      html[data-theme="dark"] .boot-mark {
+        fill: #6fb1f2;
+      }
+      html[data-theme="dark"] .boot-mark-fg {
+        fill: #0f1620;
+        stroke: #0f1620;
+      }
+      html[data-theme="dark"] .boot-bar {
+        background: #283443;
+      }
+      html[data-theme="dark"] .boot-bar::after {
+        background: #5aa5f0;
       }
       .boot {
         min-height: 100vh;
@@ -99,8 +126,8 @@
       <div class="boot" role="status">
         <svg width="40" height="40" viewBox="0 0 32 32" aria-hidden="true">
           <rect class="boot-mark" width="32" height="32" rx="9" />
-          <path d="M10 21.5 16 10.5l6 11" fill="none" stroke="#F6F4EF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-          <circle cx="16" cy="22" r="2" fill="#F6F4EF" />
+          <path class="boot-mark-fg" d="M10 21.5 16 10.5l6 11" style="fill: none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          <circle class="boot-mark-fg" cx="16" cy="22" r="2" />
         </svg>
         <span>正在打开…</span>
         <div class="boot-bar" aria-hidden="true"></div>

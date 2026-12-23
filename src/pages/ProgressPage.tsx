@@ -17,7 +17,7 @@ import { dayGroup, relativeTime } from '../lib/dates'
 import { Button, Empty, Pill, SectionHeader, cx } from '../components/ui'
 
 const KIND: Record<EventKind, { label: string; icon: ReactNode; dot: string }> = {
-  action: { label: '完成行动', icon: <CircleCheck size={15} />, dot: 'bg-accent text-white' },
+  action: { label: '完成行动', icon: <CircleCheck size={15} />, dot: 'bg-accent text-on-accent' },
   progress: { label: '小步推进', icon: <Footprints size={14} />, dot: 'bg-accent-soft text-accent-ink' },
   artifact: { label: '成果', icon: <FileText size={14} />, dot: 'bg-sky-soft text-sky-ink' },
   outcome: { label: '外部结果', icon: <Mail size={14} />, dot: 'bg-amber-soft text-amber-ink' },

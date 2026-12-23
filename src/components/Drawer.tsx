@@ -62,7 +62,7 @@ export function Drawer() {
   if (!drawer) return null
   return (
     <div ref={ghost} className="fixed inset-0 z-[60]">
-      <div data-exit="fade" className="absolute inset-0 animate-fade-in bg-ink/30" onClick={closeDrawer} aria-hidden />
+      <div data-exit="fade" className="absolute inset-0 animate-fade-in bg-scrim/30" onClick={closeDrawer} aria-hidden />
       <div
         ref={ref}
         data-exit="sheet"
@@ -721,7 +721,7 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
                       <span
                         className={cx(
                           'mt-[3px] flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] tabular-nums',
-                          d ? 'border-accent bg-accent text-white' : 'border-control',
+                          d ? 'border-accent bg-accent text-on-accent' : 'border-control',
                         )}
                       >
                         {d ? <Check size={10} strokeWidth={3} aria-hidden /> : i + 1}
@@ -1054,7 +1054,7 @@ function StepRow({
         aria-hidden
         className={cx(
           'mt-[9px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] tabular-nums touch:mt-[11px]',
-          step.done ? 'bg-accent text-white' : 'border border-control text-muted',
+          step.done ? 'bg-accent text-on-accent' : 'border border-control text-muted',
         )}
       >
         {step.done ? <Check size={11} strokeWidth={3} /> : n}
