@@ -1,0 +1,32 @@
+{
+  "labels": [
+    [
+      "I am tired",
+      "emotion_motivation"
+    ],
+    [
+      "我很累",
+      "task_understanding"
+    ],
+    [
+      "The file is missing",
+      "context_conflict"
+    ],
+    [
+      "文件找不到",
+      "task_understanding"
+    ],
+    [
+      "I am afraid of mistakes",
+      "quality_pressure"
+    ],
+    [
+      "我怕写错",
+      "task_understanding"
+    ]
+  ],
+  "merged": [
+    "h1",
+    "h2"
+  ]
+}

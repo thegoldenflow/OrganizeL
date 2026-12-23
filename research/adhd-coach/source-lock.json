@@ -1,0 +1,47 @@
+[
+  {
+    "repo": "JunLang-7/focusloop",
+    "commit": "23b246590a3e86274ee9f9b8259b85726dc83082",
+    "sha256_lf": {
+      "packages/learning-state/src/config.ts": "82a817062718962e3ba078263bbff3fd62e8a505d6aff944cf0a50bc2a4ba280",
+      "packages/learning-state/src/state-machine.ts": "96b54fdcc2363a9d0d89f9c8a2684b5e80ee6907af74d738c9b8064a4099bc35",
+      "packages/intervention-policy/src/config.ts": "616f576e81de4a36bf6bcb3ae4338dec37c7d1a50e3b16e1036c5e0a4bb5c041",
+      "packages/intervention-policy/src/policy.ts": "7ce50a93009bb143f2c1f81070baa3967683dcec0c3da69bb86c9a612fbe0772",
+      "packages/shared-types/src/adaptive-task.ts": "69e4631be7c787b71d5e7046319ede65a3e5473cec9836785ecc87a095c951dd",
+      "packages/shared-types/src/stuck.ts": "6514fde180abdde925c591bdef6683f5b8d123a137f1d37dce00a395ccd62772",
+      "packages/shared-types/src/messages.ts": "1d5cf3702ba98a7b2a27d723556288aee57b9552c7742fb131a84613985463e3"
+    }
+  },
+  {
+    "repo": "MIACollaborative/pJITAI-toolbox",
+    "commit": "8dc5e763b43f2cf04af440d6da81dd2f1a79239d",
+    "sha256_lf": {
+      "apps/learning_methods/ThompsonSampling.py": "f2051eb4d16c783db0409a0a1d98170f7da2f7150fa40bd54894a63f406e4bf3",
+      "apps/learning_methods/LearningMethodBase.py": "2ae5e8d6540c087be1298820314ef53adf41631cc0533dcfbb03fd6e378dd3a0",
+      "tests/test_cases.py": "06d20749e682dc6d4ac9f47b7f1022f5d1e8fe8b19c92c177e0bee49457233b7",
+      "tests/test_thompson.py": "239c1a9ba8166a82eed71a6ab002906215aafe079e0cb1f6b675bffd38db1a19",
+      "apps/api/routes.py": "6833d193314b191a0927d5d207461b5612bb93e63e67b1497e4e1fd5403fc95a",
+      "apps/api/sql_helper.py": "d74b2c3f330ea55438ce5c4830378fb0c2f92ab1ced02bf17847313ecf1bc93b"
+    }
+  },
+  {
+    "repo": "tqian/MRTAnalysis_R-package",
+    "commit": "7eeda52101e75c3de11035dac9043e1e6d7adfff",
+    "sha256_lf": {
+      "DESCRIPTION": "381422cbdedae24f7142602f7bde33fa03e45a17d4d284d3fd1c0e29f2864a3b",
+      "R/emee.R": "df82e009b161a64de0705def7caf9981d66b8203eca92c95da42d47414c5df2d",
+      "R/preprocess_input.R": "335dcfb7639d3c2c83529b9f4df2b479b7a8567f1193fad213af08ae68409376",
+      "R/dcee.R": "b0ef8536b2822e131650bb1f8df90cd30274f239e659f599b1af3e51b0509cbd",
+      "R/wcls.R": "26700dba7ea6a8c863b437cd9b9fa86148af904b2ed2e806d0b7a989d710fed5"
+    }
+  },
+  {
+    "repo": "lumia-zhu/MetaPlan",
+    "commit": "56ef4161667853e5da44e381318320c19e53b300",
+    "sha256_lf": {
+      "src/renderer/src/services/ai.ts": "e91884afe79aa8c497e1ebf71fb0caee3940b5e55b95f74e76933efb13939f36",
+      "src/renderer/src/services/startup-memory.ts": "18f3ef389e4028a3563e275c71bff241ebb0de90d8170e6a7dd111afcc9248c3",
+      "src/shared/settings.ts": "23fea2196b59a80b24523930634cd5f01ea55fa431ea70731631020e6dc04955"
+    }
+  }
+]

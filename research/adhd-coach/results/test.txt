@@ -1,0 +1,15 @@
+test_assignment (test_core.Check.test_assignment) ... ok
+test_event_dedup (test_core.Check.test_event_dedup) ... ok
+test_help (test_core.Check.test_help) ... ok
+test_ineligible (test_core.Check.test_ineligible) ... ok
+test_missing (test_core.Check.test_missing) ... ok
+test_no_edit (test_core.Check.test_no_edit) ... ok
+test_normal (test_core.Check.test_normal) ... ok
+test_pair_fk (test_core.Check.test_pair_fk) ... ok
+test_policy (test_core.Check.test_policy) ... ok
+test_route (test_core.Check.test_route) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.006s
+
+OK

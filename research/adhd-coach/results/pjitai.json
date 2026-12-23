@@ -1,0 +1,24 @@
+{
+  "unmodified_fixture_missing": "'error_degree_of_freedom'",
+  "initial_df": 5.0,
+  "n_rows": 4,
+  "scalar_validation": {
+    "df": 5.0,
+    "max_abs_theta_change": 5.93275428784068e-16
+  },
+  "list_validation": {
+    "df": 9.0,
+    "max_abs_theta_change": 0.5129587782571452
+  },
+  "pi_mean_0.13": 0.2386883044226934,
+  "pi_mean_0.80": 0.2386883044226934,
+  "pi_invalid_input": 0.1,
+  "update_two_features": [
+    1.0,
+    5.6
+  ],
+  "per_feature_expected": [
+    1.0,
+    -0.08170310701956282
+  ]
+}

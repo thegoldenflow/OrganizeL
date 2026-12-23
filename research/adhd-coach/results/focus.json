@@ -1,0 +1,10 @@
+{
+  "before45": "READY",
+  "at45": "INITIATION_FRICTION",
+  "act45": "MICRO_START",
+  "ask11": "MICRO_START",
+  "ask12": "NO_ACTION",
+  "reason12": "reason.budget",
+  "startedNoEdits": "FOCUSED",
+  "duplicate": true
+}
