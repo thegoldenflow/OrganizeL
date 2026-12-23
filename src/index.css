@@ -25,6 +25,13 @@
 
   --color-accent: #2f6b5e;
   --color-accent-hover: #275a4f;
+  /*
+   * 主按钮（“下一步”）专用的绿：比强调色更亮、更饱和，让它在安静的米白和灰里一眼就能找到。
+   * 只用在实心的主按钮上；文字链接、图标、焦点框仍用上面的强调色（它在米白底上更稳地 ≥4.5:1）。
+   * 白字对比度：#1f7a62 是 5.2:1，悬停的 #1a6a55 是 6.5:1。
+   */
+  --color-action: #1f7a62;
+  --color-action-hover: #1a6a55;
   --color-accent-soft: #e2ede8;
   --color-accent-softer: #f0f6f3;
   --color-accent-ink: #1f4c42;
@@ -251,12 +258,13 @@
   background: var(--color-sunken);
 }
 .nextstep-tour .driver-popover-footer-btn.driver-popover-next-btn {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
+  border-color: var(--color-action);
+  background: var(--color-action);
   color: #fff;
 }
 .nextstep-tour .driver-popover-footer-btn.driver-popover-next-btn:hover {
-  background: var(--color-accent-hover);
+  border-color: var(--color-action-hover);
+  background: var(--color-action-hover);
 }
 .nextstep-tour .driver-popover-footer-btn:focus-visible,
 .nextstep-tour .driver-popover-close-btn:focus-visible {

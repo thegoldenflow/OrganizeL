@@ -27,8 +27,9 @@ export function Button({
     lg: 'h-12 px-5 text-[15px] rounded-xl',
   }
   const variants: Record<Variant, string> = {
+    // 主按钮用专门的“行动绿”（见 index.css 的 --color-action）：全屏只有它是这么亮的颜色
     primary:
-      'bg-accent text-white shadow-[0_1px_0_rgba(255,255,255,0.15)_inset,0_1px_2px_rgba(31,76,66,0.3)] hover:bg-accent-hover disabled:hover:bg-accent',
+      'bg-action text-white shadow-[0_1px_0_rgba(255,255,255,0.15)_inset,0_1px_2px_rgba(26,106,85,0.3)] hover:bg-action-hover disabled:hover:bg-action',
     secondary: 'bg-surface text-ink border border-line hover:border-line-strong hover:bg-[#fbfaf7]',
     soft: 'bg-accent-soft text-accent-ink hover:bg-[#d5e6de]',
     ghost: 'text-ink-2 hover:bg-sunken hover:text-ink',
