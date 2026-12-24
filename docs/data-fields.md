@@ -14,7 +14,7 @@
 | | 快照（AppState） | 行为记录（activity） |
 |---|---|---|
 | 是什么 | 现在是什么样 | 发生过什么 |
-| 存在哪 | `app_state`、`tasks` 等 7 张表，前端整份存（`src/lib/sync.ts`） | `activity` 表，前端一条条追加（`src/lib/activity.ts` → `POST /api/activity`） |
+| 存在哪 | `app_state`、`tasks` 等 8 张表，前端整份存（`src/lib/sync.ts`） | `activity` 表，前端一条条追加（`src/lib/activity.ts` → `POST /api/activity`） |
 | 撤销、换成别的窗口存的新版本 | 整份换掉，之后的改动没了 | 不动；撤销本身再追加一条 `undo` |
 | 能不能改、删 | 每次保存都会改、删 | 只增不减。唯一例外：演示账号换演示数据时整份换掉 |
 | 统计用它做什么 | 看“现在”（当前阶段、还没做完的事） | 算历史（每天做了多少、几点做的、卡在哪） |
@@ -47,6 +47,18 @@
 加进规划的事（在阶段里加一件、从待整理或稍后考虑移进来）不再马上拆步骤：**没有 `steps` 就是“还没拆”**，没有新字段。规划页上标“未拆”、行尾有“拆解”；成了当前行动时自动拆（和以前“用到时再拆”一样）。
 
 `STATE_VERSION` 从 6 升到 7：只改版本号，旧数据里没有存着的方向，已经拆好的步骤原样保留。
+
+### v0.6.0：“做到了”页，计划外做成的事也记一笔
+
+| 字段 | 存在哪 | 说明 |
+|---|---|---|
+| `AppState.wins` `[{ id, title, day, createdAt }]` | 新表 `wins`（只加了这张表） | 计划外做成的事：没写进规划、待整理，做完了才记一笔。`day` 是属于哪一天（本地日期，凌晨 5 点换天），默认今天，也能补记昨天；`createdAt` 是记下的时间。可以删（记错了），删了就不在快照里了，`activity` 里留着 `win_added` 和 `win_removed` |
+
+“做到了”页列的不只是 `wins`：做完的事项（按 `doneAt`）、维持安排里周期事项的“这次已做”、走完的阶段、收到积极回应的外部结果，都从快照现算（`src/state/done.ts`），没有另存一份。件数只数自己做成的（事项、周期事项、计划外的），阶段和好消息照样列出来，不算件数。
+
+部署时还开着的旧页面不知道 `wins`，存的快照里没有这个字段：服务器这时不动 `wins` 表（`server/stateRepo.ts` 的 `ADDED_LATER`），不会把新页面记下的删掉。
+
+`STATE_VERSION` 从 7 升到 8：旧数据补一个空的 `wins`。
 
 ## 行为记录（activity 表）
 
@@ -91,9 +103,10 @@
 | `artifact_drafted` / `artifact_adopted` | AI 写好草稿 / 采用 | `artifactId`、`reworking`、`use` | |
 | `task_done` | 做完一件 | `via`（`complete` / `adopt`）、`estimateMins`、`timerMins`（打开计时时的分钟数）、`createdAt`、`startedAt`、`leadMins` 从记下到做完、`workMins` 从开始到做完、`steps`、`stepsDone`；维持安排里的周期事项带 `recurring: true`（状态不变） | 完成节奏、预估 vs 实际 |
 | `feedback` | 做完后点“刚好 / 有点吃力 / 还有余力” | `level` | 预估 vs 实际 |
-| `undo` | 撤销：`what` 是 `complete` 完成 / `plan` 约时间 / `rework` AI 补完 / `break_down` 拆解 / `direction_saved` 先存着 / `direction_dropped` 不要了（后三个 v0.5.0） | | 统计完成数时要去掉被撤销的 |
+| `undo` | 撤销：`what` 是 `complete` 完成 / `plan` 约时间 / `rework` AI 补完 / `break_down` 拆解 / `direction_saved` 先存着 / `direction_dropped` 不要了（后三个 v0.5.0）/ `win_added` 记下计划外的事 / `win_removed` 删掉它（后两个 v0.6.0，带 `winId`） | | 统计完成数时要去掉被撤销的 |
 | `plan_set` / `plan_started` / `plan_cancelled` | 约时间 / 到点（或提前）开始了 / 撤回约定 | `planAt`；开始时 `lateMins` 比约定晚几分钟（负数是提前） | 时段规律（约了几点、实际几点开始） |
 | `outcome_added` / `outcome_updated` | 记下外部反馈 / 收到回复 | `status`；收到回复时 `waitedMins` | |
+| `win_added` / `win_removed` | 在“做到了”页记下一件计划外做成的事 / 删掉记错的（v0.6.0） | `winId`、`title`、`day` 算在哪天；记下时 `late` 是不是补记的（记的是昨天的事），删掉时 `keptMins` 记下多久后删的 | 完成节奏（计划外做了多少） |
 | `rest_decision` | 到了休息时间，选“今天到这里”或“还想做一点” | `decision` | 时段规律 |
 | `timeline` | 只在升级时由服务器导入：旧的进展记录原样搬过来 | `kind`、`title`、`detail` | 只做参考 |
 

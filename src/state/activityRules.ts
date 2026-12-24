@@ -1,5 +1,6 @@
 import type { AppState, Task } from '../data/types'
 import type { ActivityInput } from '../lib/activity'
+import { dayOf } from '../lib/dates'
 import { taskById, type Action } from './reducer'
 
 /*
@@ -294,6 +295,23 @@ export function activitiesFor(prev: AppState, a: Action, next: AppState): Activi
           type: 'outcome_updated',
           data: { outcomeId: o.id, title: o.title, from: o.status, to: a.status, waitedMins: minsBetween(o.createdAt ?? o.at, nowIso) },
         })
+      }
+      break
+    }
+
+    case 'add_win': {
+      const w = (next.wins ?? []).find((x) => x.id === a.id)
+      if (w && !(prev.wins ?? []).some((x) => x.id === a.id)) {
+        // late：补记的（记的是昨天做成的事）
+        out.push({ type: 'win_added', at: w.createdAt, data: { winId: w.id, title: w.title, day: w.day, late: w.day !== dayOf(new Date(w.createdAt)) } })
+      }
+      break
+    }
+
+    case 'remove_win': {
+      const w = (prev.wins ?? []).find((x) => x.id === a.id)
+      if (w && !(next.wins ?? []).some((x) => x.id === a.id)) {
+        out.push({ type: 'win_removed', data: { winId: w.id, title: w.title, day: w.day, keptMins: minsBetween(w.createdAt, nowIso) } })
       }
       break
     }

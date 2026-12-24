@@ -1681,8 +1681,8 @@ function AllDone() {
       <h2 className="mt-3 text-[18px] font-semibold">当前规划里的行动都完成了</h2>
       <p className="mt-1 text-[14px] text-muted">可以休息一下，或者看看这一路做了什么。</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <Button variant="secondary" onClick={() => go('progress')}>
-          看看做了什么
+        <Button variant="secondary" onClick={() => go('done')}>
+          看看做到了什么
         </Button>
         <Button variant="ghost" onClick={() => go('plan')}>
           查看规划

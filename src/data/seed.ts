@@ -1,5 +1,5 @@
 import type { AppState, Artifact, ChatMessage, Scenario, Task, TimelineEvent } from './types'
-import { addDays, estimateMinutes, isoDate, pastAt, startOfDay } from '../lib/dates'
+import { addDays, dayOf, estimateMinutes, isoDate, pastAt, startOfDay } from '../lib/dates'
 import { EXAMPLE_ROLE, PROJECT_BEFORE, PROJECT_PARTIAL, PROJECT_PARTIAL_HEAD } from '../lib/mockAI'
 import { storageKey } from '../lib/account'
 
@@ -9,8 +9,9 @@ import { storageKey } from '../lib/account'
  *         Outcome.createdAt、AppState.energyAt），都是可选的
  *   6 → 7（v0.5.0）：加了 AppState.savedDirection（先存着、还没拆成路线的方向），可选的；
  *         加进规划的事不再马上拆步骤（没有 steps 就是“还没拆”），数据结构不变
+ *   7 → 8（v0.6.0）：加了 AppState.wins（计划外做成的事，“做到了”页记的），旧数据补一个空列表
  */
-export const STATE_VERSION = 7
+export const STATE_VERSION = 8
 
 const inDays = (n: number) => isoDate(addDays(startOfDay(), n))
 
@@ -290,6 +291,11 @@ function baseState(): AppState {
       { id: 'o1', title: '向学长请教简历方向', status: 'positive', result: '建议突出项目落地的过程', at: pastAt(3, 19, 40), createdAt: pastAt(4, 12, 30) },
       { id: 'o2', title: '在技术社区提问：AI 应用岗更看重什么', status: 'waiting', at: pastAt(2, 18, 0), createdAt: pastAt(2, 18, 0) },
     ],
+    // 计划外做成的事：“做到了”页里和做完的事项排在一起
+    wins: [
+      { id: 'w1', title: '帮室友看了他的简历，提了两条建议', day: dayOf(new Date(pastAt(2, 20, 40))), createdAt: pastAt(2, 20, 40) },
+      { id: 'w2', title: '把积了一周的衣服洗完、晾好了', day: dayOf(new Date(pastAt(1, 19, 30))), createdAt: pastAt(1, 19, 30) },
+    ],
     messages: [
       msg('m1', 'assistant', '昨晚记下的 8 件事还在待整理，不着急。今天先推进一件就好。', pastAt(0, 8, 50)),
       msg('m2', 'user', '今天先做什么？', pastAt(0, 8, 51)),
@@ -373,6 +379,7 @@ export function emptyState(): AppState {
     artifacts: [],
     events: [],
     outcomes: [],
+    wins: [],
     messages: [],
     resume: null,
     justCompleted: null,
@@ -392,6 +399,7 @@ export const hasDirection = (s: AppState) => !!s.direction.title.trim()
  *   5 → 6：预计用时的文字里读得出确定分钟数的（“约 20 分钟”），补上 estimateMins；
  *          开始、移动、阶段起止这些以前没记的时间留空（从升级之后开始记）
  *   6 → 7：只改版本号。旧数据里没有存着的方向（savedDirection 留空）；已经拆好的步骤原样保留
+ *   7 → 8：补上空的 wins（计划外做成的事）；已经有的（新版本页面存过、旧版本页面读回来又存的）原样保留
  * 比现在还新的版本（用新版本存过、又退回了旧版本的页面）原样接着用，只改版本号。
  * 返回新对象，不改传进来的那份。
  */
@@ -405,7 +413,7 @@ export function upgradeState(s: AppState): AppState {
     const mins = estimateMinutes(t.estimate)
     return mins === undefined ? t : { ...t, estimateMins: mins }
   })
-  return { ...s, tasks, version: STATE_VERSION }
+  return { ...s, tasks, wins: s.wins ?? [], version: STATE_VERSION }
 }
 
 /** 当前账号在本机的数据副本；没有（或读不出来）返回 null。旧格式的副本先升级再用（里面可能有还没存进数据库的改动） */

@@ -145,6 +145,19 @@ export interface Outcome {
   createdAt?: string
 }
 
+/**
+ * 计划外做成的事（v0.6.0）：没写进规划、待整理，做完了才想起来记一笔，比如“帮朋友看了简历”“把积了一周的衣服洗完了”。
+ * 和做完的事项一起列在“做到了”页。只是一条记录，没有步骤、分组、状态
+ */
+export interface Win {
+  id: string
+  title: string
+  /** 属于哪一天（本地日期 yyyy-mm-dd，凌晨 5 点换天）：默认今天，也可以补记昨天的 */
+  day: string
+  /** 记下的时间（ISO） */
+  createdAt: string
+}
+
 export interface ChatAction {
   label: string
   kind: 'artifact' | 'page' | 'task'
@@ -191,13 +204,18 @@ export interface AppState {
   artifacts: Artifact[]
   events: TimelineEvent[]
   outcomes: Outcome[]
+  /** 计划外做成的事（v0.6.0） */
+  wins: Win[]
   messages: ChatMessage[]
   resume: ResumeInfo | null
   justCompleted: { taskId: string; artifactId?: string; feedback?: Feedback } | null
 }
 
-/** all 是“全部事项”：不在主导航里（侧栏下方、规划页和待整理页有入口），日常只看首页那一件 */
-export type Page = 'now' | 'plan' | 'inbox' | 'progress' | 'all' | 'ai'
+/**
+ * done 是“做到了”：做完的事都列在这里，计划外做成的也能记上。
+ * all 是“全部事项”：不在主导航里（侧栏下方、规划页和待整理页有入口），日常只看首页那一件
+ */
+export type Page = 'now' | 'plan' | 'inbox' | 'progress' | 'done' | 'all' | 'ai'
 
 /** 完成一件事后，用户对难度的反馈 */
 export type Feedback = 'ok' | 'hard' | 'more'
@@ -242,6 +260,10 @@ export type ActivityType =
   | 'outcome_added'
   | 'outcome_updated'
   | 'rest_decision'
+  /** 记下一件计划外做成的事 */
+  | 'win_added'
+  /** 删掉一件记错的 */
+  | 'win_removed'
   /** 升级时从旧的进展记录导入的（只在服务器端生成） */
   | 'timeline'
 

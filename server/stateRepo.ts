@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg'
-import type { AppState, Artifact, ChatMessage, Outcome, Stage, Task, TimelineEvent } from '../src/data/types.ts'
+import type { AppState, Artifact, ChatMessage, Outcome, Stage, Task, TimelineEvent, Win } from '../src/data/types.ts'
 import { pool } from './db.ts'
 
 /*
@@ -105,6 +105,13 @@ const OUTCOME_COLS: Columns<Outcome> = {
   createdAt: 'ts',
 }
 
+const WIN_COLS: Columns<Win> = {
+  id: 'text',
+  title: 'text',
+  day: 'date',
+  createdAt: 'ts',
+}
+
 const MESSAGE_COLS: Columns<ChatMessage> = {
   id: 'text',
   role: 'text',
@@ -140,9 +147,16 @@ const LISTS = [
   ['events', table('events', EVENT_COLS)],
   ['outcomes', table('outcomes', OUTCOME_COLS)],
   ['messages', table('messages', MESSAGE_COLS)],
+  ['wins', table('wins', WIN_COLS)],
 ] as const satisfies readonly (readonly [keyof AppState, Table])[]
 
 type ListKey = (typeof LISTS)[number][0]
+
+/**
+ * 后来才加的列表（wins 是 v0.6.0 加的）。部署新版本时，还开着的旧页面不知道有这个字段，存的快照里就没有它：
+ * 这时不动这张表，而不是当成空列表、把新页面记下的都删掉。新页面存的快照里总有它，照常同步
+ */
+const ADDED_LATER = new Set<ListKey>(['wins'])
 
 /** app_state 那一行管的字段：AppState 去掉列表字段后剩下的。加了新字段没处理，这里也会编译报错 */
 type SingleFields = Omit<AppState, ListKey>
@@ -258,7 +272,7 @@ async function readWith(db: PoolClient, userId: number): Promise<Snapshot | null
 
 /**
  * 读出一个账号的整份状态。
- * 7 张表分 7 条 SQL 读，放进一个 repeatable read 的只读事务里：
+ * 8 张表分 8 条 SQL 读，放进一个 repeatable read 的只读事务里：
  * 这样读到的是同一时刻的快照，不会读到一半时别人刚好存了新版本、拼出一份前后不一致的数据。
  */
 export async function readState(userId: number): Promise<Snapshot | null> {
@@ -328,7 +342,11 @@ export async function writeState(userId: number, state: AppState, baseRevision: 
         state.savedDirection?.savedAt ?? null,
       ],
     )
-    for (const [key, t] of LISTS) await syncTable(db, userId, t, state[key])
+    for (const [key, t] of LISTS) {
+      const rows = state[key] as readonly object[] | undefined
+      if (rows === undefined && ADDED_LATER.has(key)) continue
+      await syncTable(db, userId, t, rows!)
+    }
     await db.query('commit')
     return { ok: true, revision: res.rows[0].revision }
   } catch (e) {
@@ -351,6 +369,7 @@ export function checkState(s: unknown): string | null {
     return 'state.savedDirection 格式不对'
   for (const [key] of LISTS) {
     const list = st[key]
+    if (list === undefined && ADDED_LATER.has(key)) continue
     if (!Array.isArray(list)) return `state.${key} 必须是数组`
     const seen = new Set<string>()
     for (const item of list) {

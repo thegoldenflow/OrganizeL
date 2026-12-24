@@ -1,5 +1,6 @@
 /*
- * v0.4.0 服务器端的测试：从 v0.3.1 的库升级（只加列和表、旧历史导入一次）、新字段存取、行为记录接口。
+ * 服务器端的测试（v0.4.0 起）：从 v0.3.1 的库升级（只加列和表、旧历史导入一次）、新字段存取、行为记录接口；
+ * v0.5.0 存着的方向、v0.6.0 计划外做成的事（wins 表）也在这里。
  *
  *   npm run test:db
  *
@@ -222,6 +223,42 @@ describe('从 v0.3.1 的库升级', () => {
     assert.equal(checkState({ ...cleared, savedDirection: { title: ' ', savedAt: '2026-12-21T14:25:00.000Z' } }), 'state.savedDirection 格式不对')
     assert.equal(checkState({ ...cleared, savedDirection: { title: '学法语', savedAt: '不是时间' } }), 'state.savedDirection 格式不对')
     assert.equal(checkState({ ...cleared, savedDirection: null }), null)
+  })
+
+  test('v0.6.0：计划外的事只加一张表，存进去原样读回；旧页面存的快照里没有 wins，不删已经记下的', async () => {
+    const [{ n }] = await q<{ n: number }>(`select count(*)::int as n from information_schema.tables where table_schema = current_schema() and table_name = 'wins'`)
+    assert.equal(n, 1)
+    const snap = (await readState(1))!
+    assert.deepEqual(snap.state.wins, [])
+
+    const s = structuredClone(snap.state)
+    s.version = 8
+    s.wins = [
+      // 北京时间 12-24 08:10 补记的昨天的事
+      { id: 'w1', title: '帮朋友看了简历', day: '2026-12-23', createdAt: '2026-12-24T00:10:00.000Z' },
+      { id: 'w2', title: '把衣服洗完了', day: '2026-12-24', createdAt: '2026-12-24T02:00:00.000Z' },
+    ]
+    assert.ok((await writeState(1, s, snap.revision)).ok)
+    const back = (await readState(1))!
+    assert.deepEqual(back.state, s)
+
+    // 部署后还开着的旧页面：快照是版本 7、没有 wins。照常存，表里记下的不动
+    const old: Partial<typeof s> = structuredClone(back.state)
+    delete old.wins
+    old.version = 7
+    assert.equal(checkState(old), null)
+    assert.ok((await writeState(1, old as typeof s, back.revision)).ok)
+    const kept = (await readState(1))!
+    assert.equal(kept.state.version, 7)
+    assert.deepEqual(kept.state.wins, s.wins)
+
+    // 新页面删掉一条：照常同步
+    const fewer = { ...kept.state, version: 8, wins: [s.wins[1]] }
+    assert.ok((await writeState(1, fewer, kept.revision)).ok)
+    assert.deepEqual((await readState(1))!.state.wins, [s.wins[1]])
+
+    assert.equal(checkState({ ...fewer, wins: 'x' }), 'state.wins 必须是数组')
+    assert.equal(checkState({ ...fewer, wins: [s.wins[1], s.wins[1]] }), 'state.wins 里的 id 重复：w2')
   })
 
   test('存快照时少了进展记录（比如撤销）：activity 不受影响', async () => {
