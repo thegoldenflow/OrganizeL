@@ -21,6 +21,9 @@ export const BUCKET_LABEL: Record<Bucket, string> = {
   archived: '已归档',
 }
 
+/** 维持安排里的周期事项做了一次：进展里记成“标题（这次已做）”，“做到了”页按这个认出来 */
+export const RECURRING_DONE = '（这次已做）'
+
 /** 把事项放进某个分组时的动作说法 */
 export const MOVE_VERB: Record<Exclude<Bucket, 'inbox'>, string> = {
   plan: '加入当前规划',
@@ -121,6 +124,10 @@ export type Action =
   | { type: 'replan'; title: string; plan: PlanTemplate; fromSaved?: boolean }
   /** 撤销刚才的约定：恢复原来的时间，并删掉那条记录 */
   | { type: 'undo_plan'; taskId: string; prevAt?: string; eventId: string }
+  /** 记下一件计划外做成的事（“做到了”页）。day：属于哪一天（今天，或补记昨天的） */
+  | { type: 'add_win'; id: string; title: string; day: string }
+  /** 删掉一件记错的计划外的事 */
+  | { type: 'remove_win'; id: string }
 
 /** 从哪里开始做的 */
 export type WorkVia = 'ai' | 'self' | 'focus' | 'stuck'
@@ -314,7 +321,7 @@ function baseReducer(s: AppState, a: Action): AppState {
       if (!task) return s
       // 维持安排里的周期事项：只记一次，不标记结束
       if (task.bucket === 'maintain' && task.schedule) {
-        return { ...s, events: [...s.events, ev('progress', `${task.title}（这次已做）`, { taskId: task.id })] }
+        return { ...s, events: [...s.events, ev('progress', `${task.title}${RECURRING_DONE}`, { taskId: task.id })] }
       }
       let out = s
       let artifactId: string | undefined
@@ -590,6 +597,18 @@ function baseReducer(s: AppState, a: Action): AppState {
         outcomes: s.outcomes.map((x) => (x.id === a.id ? { ...x, status: a.status, result: a.result, at: now() } : x)),
         events: [...s.events, ev('outcome', `${o.title}：收到回复`, { outcomeId: o.id, detail: a.result })],
       }
+    }
+
+    case 'add_win': {
+      const title = a.title.trim()
+      const wins = s.wins ?? []
+      if (!title || wins.some((w) => w.id === a.id)) return s
+      return { ...s, wins: [...wins, { id: a.id, title, day: a.day, createdAt: now() }] }
+    }
+
+    case 'remove_win': {
+      const wins = s.wins ?? []
+      return wins.some((w) => w.id === a.id) ? { ...s, wins: wins.filter((w) => w.id !== a.id) } : s
     }
 
     case 'chat':

@@ -140,7 +140,7 @@ const Ctx = createContext<AppContextValue | null>(null)
 
 const pageFromHash = (): Page => {
   const h = location.hash.replace('#', '')
-  return (['now', 'plan', 'inbox', 'progress', 'all', 'ai'] as Page[]).includes(h as Page) ? (h as Page) : 'now'
+  return (['now', 'plan', 'inbox', 'progress', 'done', 'all', 'ai'] as Page[]).includes(h as Page) ? (h as Page) : 'now'
 }
 
 // 本机存储的键都带账号（lib/account.ts）：登录之后才知道，所以写成函数，用到时再取

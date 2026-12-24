@@ -12,13 +12,14 @@ import { NowPage } from './pages/NowPage'
 import { PlanPage } from './pages/PlanPage'
 import { InboxPage } from './pages/InboxPage'
 import { ProgressPage } from './pages/ProgressPage'
+import { DonePage } from './pages/DonePage'
 import { AllTasksPage } from './pages/AllTasksPage'
 
 // AI 模型设置不常用，单独打包，打开这一页时才加载
 const AiSettingsPage = lazy(() => import('./ai/AiSettingsPage').then((m) => ({ default: m.AiSettingsPage })))
 
 /** 页面在导航里的先后：往后的页从右边滑进来，往前的页从左边 */
-const PAGE_ORDER: Record<Page, number> = { now: 0, plan: 1, inbox: 2, progress: 3, all: 4, ai: 5 }
+const PAGE_ORDER: Record<Page, number> = { now: 0, plan: 1, inbox: 2, progress: 3, done: 4, all: 5, ai: 6 }
 
 function Shell() {
   const { page, assistantOpen, wide, drawer, focusMode } = useApp()
@@ -77,6 +78,7 @@ function Shell() {
               {page === 'plan' && <PlanPage />}
               {page === 'inbox' && <InboxPage />}
               {page === 'progress' && <ProgressPage />}
+              {page === 'done' && <DonePage />}
               {page === 'all' && <AllTasksPage />}
               {page === 'ai' && (
                 <Suspense fallback={<p className="text-[14px] text-muted">正在打开…</p>}>

@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Route,
   Sprout,
+  Trophy,
   UserRound,
   X,
 } from 'lucide-react'
@@ -31,9 +32,10 @@ export const NAV: { id: Page; label: string; icon: ReactNode; iconSm: ReactNode 
   { id: 'plan', label: '规划', icon: <Route size={18} aria-hidden />, iconSm: <Route size={22} aria-hidden /> },
   { id: 'inbox', label: '待整理', icon: <Inbox size={18} aria-hidden />, iconSm: <Inbox size={22} aria-hidden /> },
   { id: 'progress', label: '进展', icon: <Sprout size={18} aria-hidden />, iconSm: <Sprout size={22} aria-hidden /> },
+  { id: 'done', label: '做到了', icon: <Trophy size={18} aria-hidden />, iconSm: <Trophy size={22} aria-hidden /> },
 ]
 
-export const PAGE_TITLE: Record<Page, string> = { now: '现在', plan: '规划', inbox: '待整理', progress: '进展', all: '全部事项', ai: 'AI 模型' }
+export const PAGE_TITLE: Record<Page, string> = { now: '现在', plan: '规划', inbox: '待整理', progress: '进展', done: '做到了', all: '全部事项', ai: 'AI 模型' }
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
@@ -97,7 +99,7 @@ export function Sidebar() {
             </button>
           )
         })}
-        {/* 次要入口：想找一件事、看看一共有哪些时才用，不和上面四页抢注意力 */}
+        {/* 次要入口：想找一件事、看看一共有哪些时才用，不和上面五页抢注意力 */}
         <div aria-hidden className="mx-3 my-2 h-px bg-line" />
         <button
           onClick={() => go('all')}
@@ -464,7 +466,7 @@ export function MobileTabBar() {
   const index = NAV.findIndex((n) => n.id === page)
   return (
     <nav aria-label="主导航" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur-md lg:hidden">
-      <div className="relative mx-auto grid h-16 max-w-[560px] grid-cols-4">
+      <div className="relative mx-auto grid h-16 max-w-[560px] grid-cols-5">
         {/*
           选中的那一格下面垫一块浅绿：切页时它从原来的格子滑过去，而不是这边消失、那边出现，
           眼睛跟着它走就知道到了哪一页。“全部事项”“AI 模型”不在底栏里，这时它淡出
@@ -472,7 +474,7 @@ export function MobileTabBar() {
         <span
           aria-hidden
           className={cx(
-            'pointer-events-none absolute left-0 top-2 flex w-1/4 justify-center transition-[transform,opacity] duration-300 ease-[var(--ease-out-expo)]',
+            'pointer-events-none absolute left-0 top-2 flex w-1/5 justify-center transition-[transform,opacity] duration-300 ease-[var(--ease-out-expo)]',
             index < 0 && 'opacity-0',
           )}
           style={{ transform: `translateX(${Math.max(index, 0) * 100}%)` }}

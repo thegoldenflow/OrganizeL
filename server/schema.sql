@@ -4,11 +4,12 @@
 --   users     账号            sessions  登录状态（浏览器里的 cookie 对应这里的一行）
 --   invites   注册用的邀请码
 --
--- 每个账号的数据是一整份 AppState（见 src/data/types.ts），拆成 7 张表：
+-- 每个账号的数据是一整份 AppState（见 src/data/types.ts），拆成 8 张表：
 --   app_state  整份状态里的单值字段（方向、精力、当前行动……），每个账号一行
 --   stages     阶段          tasks      事项
 --   artifacts  草稿和成果    events     进展记录
 --   outcomes   外部反馈      messages   和助手的对话
+--   wins       计划外做成的事（v0.6.0，建表语句在文件末尾）
 --
 -- 这 7 张表都带 user_id，主键是 (user_id, id)：id 是前端生成的（例如演示数据里的 't-project'），
 -- 不同账号里可以重复，所以只在同一个账号里唯一。删掉账号时，它的数据一起删掉（on delete cascade）。
@@ -226,6 +227,21 @@ create index if not exists activity_user_type_idx on activity (user_id, type, at
 
 alter table app_state add column if not exists saved_direction_title text;
 alter table app_state add column if not exists saved_direction_at    timestamptz;
+
+-- ---------------------------------------------------------------------------
+-- v0.6.0：“做到了”页，计划外做成的事也记一笔
+-- ---------------------------------------------------------------------------
+
+-- 和上面几张列表表一样跟着快照存。只加了这张表，别的表不变
+create table if not exists wins (
+  user_id     bigint not null references users (id) on delete cascade,
+  id          text not null,
+  position    integer not null,
+  title       text not null,
+  day         date not null,          -- 属于哪一天：本地日期，凌晨 5 点前算前一天；可以补记昨天的
+  created_at  timestamptz not null,   -- 记下的时间
+  primary key (user_id, id)
+);
 
 -- 一次性的数据迁移做过没有（比如把旧的进展记录导入 activity）。表结构的变化不用记在这里：都写成了可以反复执行的语句
 create table if not exists schema_migrations (

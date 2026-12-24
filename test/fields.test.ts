@@ -472,12 +472,13 @@ describe('旧快照升级', () => {
     assert.equal(taskById(after, 't-project')!.status, 'done')
   })
 
-  test('6 → 7：只改版本号；没有存着的方向，已经拆好的步骤原样保留，没拆的事照常能拆', () => {
+  test('6 → 7：没有存着的方向，已经拆好的步骤原样保留，没拆的事照常能拆', () => {
     const old = structuredClone(buildScenario('normal'))
     old.version = 6
     delete old.savedDirection
     const up = upgradeState(old)
-    assert.equal(up.version, 7)
+    // 一路升到现在的版本（7 → 8 见 test/done.test.ts）
+    assert.equal(up.version, STATE_VERSION)
     assert.equal(up.savedDirection, undefined)
     assert.deepEqual(up.tasks, old.tasks)
     const b = reducer(up, { type: 'break_down', taskId: 't-github' })

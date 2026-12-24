@@ -154,6 +154,22 @@ docker exec nextstep_db psql -U nextstep -d nextstep -c "select column_name from
 
 **回滚**：`IMAGE_TAG` 改回 `v0.4.1`。旧版本读写时不看这两列（在本机用 v0.4.1 的代码连升级后的库试过：读、存都正常，两列的值不动），所以回滚期间存着的方向看不到，也不会丢，再升级回来还在。
 
+## 升级到 v0.6.0（“做到了”页）
+
+- 主导航多了一页“做到了”（手机底栏从 4 格变 5 格）：做完的事项、周期事项的“这次已做”、走完的阶段、好消息从快照现算；计划外做成的事可以自己记一笔。
+- 计划外的事存在新表 `wins`（只加了这张表，启动时自动建）。
+- 前端数据格式从 7 升到 8：旧数据补一个空的 `wins`。演示账号第一次打开时换成新的演示数据（多了两件计划外的事）。
+- 部署时还开着的旧页面存的快照里没有 `wins`：服务器这时不动 `wins` 表，不会把记下的删掉（`server/stateRepo.ts` 的 `ADDED_LATER`，`npm run test:db` 里有这一条）。
+- 行为记录多了 `win_added`、`win_removed`，见 `docs/data-fields.md`。
+
+步骤和 v0.5.0 一样（先 `pg_dump`，镜像带 revision 标签，`.env` 只改 `IMAGE_TAG`），上线后查一下表建好了：
+
+```bash
+docker exec nextstep_db psql -U nextstep -d nextstep -c "select count(*) from wins"
+```
+
+**回滚**：`IMAGE_TAG` 改回上一个版本。旧版本的代码不读也不写 `wins` 表（它的列表里没有这张表），回滚期间计划外的事看不到，但表里的行不动，再升级回来还在。这一点是看代码得出的，没有在本机用旧版本实际试过。
+
 ## 账号和邀请码
 
 在服务器上用应用容器里的命令行管理（读容器里的 `DATABASE_URL`，不用另外配置）：
