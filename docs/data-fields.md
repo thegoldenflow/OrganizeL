@@ -122,6 +122,16 @@
 - 两个窗口同时改、一个被换成另一个的版本：快照里这一边的改动没了，但这一边已经发出去的行为记录都在。
 - 断网：记录先存在本机的待发队列（`localStorage`，键里带账号），连上后补发；服务器按 id 去重。
 
+## 陪跑事件（coach_events 表，整合 P1）
+
+行动教练的每一轮单独记，和快照、行为记录都分开（类型见 `src/coach/types.ts`，推算见 `src/coach/rounds.ts`）：
+
+- **默认只在浏览器里**：每个页面写自己的一段（`<本机键>-coach-seg-<页面编号>`），读时合并、按操作编号去重。账号本人在“档案与数据”打开同步后，才存进 `coach_events`；同步设置在 `coach_prefs`。演示账号和本机档案不上传。
+- **一条事件**：操作编号 `id`、所属轮次 `round_id`、轮内先后 `seq`、类型 `type`、钟表时间 `at` 和 `utc_offset_min`、页面编号 `page` 和页面内的单调时钟 `mono_ms`、更正目标 `corrects`、`data`（只有短的枚举值和数字，不存标题、正文）。
+- **类型**：`round_start`（带任务编号、入口、规划分类快照、训练分类及来源）、`help_request`、`help_reason`、`hint_shown`、`edit`（第一次有效编辑）、`paste`、`self_report`（明确说动手了）、`ai_draft`、`task_complete`、`complete_undo`、`round_end`（`completed` / `left` / `interrupted`，`why` 写原因）、`category_fix`。
+- **和行为记录的关系**：原来的 `work_started` 仍然记在 activity 里，含义是“接触”；陪跑事件不从 activity 推出来，旧的接触记录不会变成训练样本。
+- **只增不减**：没有更新接口；唯一的删除是本人在“清空当前档案”里选了“账号里的”。
+
 ## 旧数据和演示数据
 
 - **旧数据不编造。** 升级时（`server/migrate.ts` 的 `importHistory`，只做一次，记在 `schema_migrations`）：每条旧的进展记录导入为 `timeline`；每件事的创建时间导入为 `task_created`，做完的事的完成时间导入为 `task_done`；都标 `source = import`。前端读到版本 5 的快照时，只把读得出确定分钟数的预计文字补成 `estimateMins`，开始时间、移动时间、阶段起止都留空，从升级之后开始记。
