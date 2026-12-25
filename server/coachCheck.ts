@@ -1,0 +1,95 @@
+/*
+ * 检查前端发来的一条陪跑事件（src/coach/types.ts 的 CoachEvent）。不合格返回原因，合格返回要存的一行。
+ *
+ * data 里只允许列出来的键，值只能是短的枚举值、数字或真假：不收任务标题、草稿正文这类自由文字
+ * （正文不进行为记录，L05）。
+ */
+
+export interface CoachRow {
+  id: string
+  round: string
+  seq: number
+  type: string
+  at: string
+  offsetMin: number
+  tz: string | null
+  page: string
+  mono: number
+  source: 'app'
+  corrects: string | null
+  data: Record<string, string | number | boolean | null> | null
+}
+
+export const MAX_COACH_ITEMS = 500
+
+const ID_RE = /^[A-Za-z0-9:_-]{1,120}$/
+const PAGE_RE = /^[A-Za-z0-9_-]{1,40}$/
+const ENUM_RE = /^[\p{L}\p{N}._-]{1,24}$/u
+
+/** 每种事件允许的 data 键 */
+const DATA_KEYS: Record<string, string[]> = {
+  round_start: ['task', 'entry', 'planning', 'family', 'catSource', 'catVersion', 'sync', 'parent'],
+  help_request: ['via'],
+  help_reason: ['reason'],
+  hint_shown: ['kind'],
+  edit: ['target', 'input'],
+  paste: ['target'],
+  self_report: ['via'],
+  ai_draft: [],
+  task_complete: [],
+  complete_undo: [],
+  round_end: ['status', 'why'],
+  category_fix: ['task', 'family', 'scope'],
+}
+/** 这些键的值是前端生成的编号（任务、轮次），不是枚举 */
+const ID_KEYS = new Set(['task', 'parent'])
+
+export function checkCoachEvent(x: unknown, now = Date.now()): CoachRow | string {
+  if (!x || typeof x !== 'object') return '不是对象'
+  const e = x as Record<string, unknown>
+  if (typeof e.id !== 'string' || !ID_RE.test(e.id)) return 'id 格式不对'
+  if (typeof e.round !== 'string' || !ID_RE.test(e.round)) return 'round 格式不对'
+  if (typeof e.type !== 'string' || !(e.type in DATA_KEYS)) return `不认识的事件类型：${String(e.type)}`
+  if (!Number.isInteger(e.seq) || (e.seq as number) < 0 || (e.seq as number) > 10_000_000) return 'seq 必须是非负整数'
+  const t = typeof e.at === 'string' ? Date.parse(e.at) : NaN
+  if (Number.isNaN(t) || t < Date.UTC(2020, 0, 1) || t > now + 86_400_000) return 'at 不是合理的时间'
+  if (!Number.isInteger(e.offsetMin) || Math.abs(e.offsetMin as number) > 14 * 60) return 'offsetMin 不对'
+  if (e.tz !== undefined && (typeof e.tz !== 'string' || e.tz.length > 64)) return 'tz 不对'
+  if (typeof e.page !== 'string' || !PAGE_RE.test(e.page)) return 'page 格式不对'
+  if (typeof e.mono !== 'number' || !Number.isFinite(e.mono) || e.mono < 0) return 'mono 不对'
+  if (e.source !== 'app') return '只收应用里记下的事件'
+  if (e.corrects !== undefined && (typeof e.corrects !== 'string' || !ID_RE.test(e.corrects))) return 'corrects 格式不对'
+  let data: CoachRow['data'] = null
+  if (e.data !== undefined) {
+    if (!e.data || typeof e.data !== 'object' || Array.isArray(e.data)) return 'data 必须是对象'
+    const allowed = DATA_KEYS[e.type]
+    data = {}
+    for (const [k, v] of Object.entries(e.data as Record<string, unknown>)) {
+      if (!allowed.includes(k)) return `data 里不能有 ${k}`
+      if (v === null || typeof v === 'boolean') data[k] = v
+      else if (typeof v === 'number' && Number.isFinite(v)) data[k] = v
+      else if (typeof v === 'string' && (ID_KEYS.has(k) ? ID_RE.test(v) : ENUM_RE.test(v))) data[k] = v
+      else return `data.${k} 的值不对`
+    }
+  }
+  return {
+    id: e.id,
+    round: e.round,
+    seq: e.seq as number,
+    type: e.type,
+    at: new Date(t).toISOString(),
+    offsetMin: e.offsetMin as number,
+    tz: (e.tz as string | undefined) ?? null,
+    page: e.page,
+    mono: e.mono,
+    source: 'app',
+    corrects: (e.corrects as string | undefined) ?? null,
+    data,
+  }
+}
+
+/** 同一个编号的两份内容是否一样（不比较哪个页面写的、单调时钟：同一件事可能由两个窗口各补写一次） */
+export function sameCoachContent(a: Pick<CoachRow, 'round' | 'type' | 'corrects' | 'data'>, b: Pick<CoachRow, 'round' | 'type' | 'corrects' | 'data'>) {
+  const norm = (d: CoachRow['data']) => JSON.stringify(Object.fromEntries(Object.entries(d ?? {}).sort(([x], [y]) => x.localeCompare(y))))
+  return a.round === b.round && a.type === b.type && (a.corrects ?? null) === (b.corrects ?? null) && norm(a.data) === norm(b.data)
+}

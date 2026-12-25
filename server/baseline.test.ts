@@ -62,6 +62,7 @@ const { readState, writeState } = await import('./stateRepo.ts')
 const { appendActivity } = await import('./activity.ts')
 const { checkActivity } = await import('./activityCheck.ts')
 const { createSession, sha256 } = await import('./accounts.ts')
+const { appendCoachEvents } = await import('./coach.ts')
 
 /* ---------------- 样例 ---------------- */
 
@@ -168,6 +169,14 @@ before(async () => {
   // 登录状态和一张没用过的邀请码，恢复演练时一起核对
   await createSession(ids['sample-existing'])
   await pool.query(`insert into invites (code_hash, note) values ($1, '样例邀请码（虚构）')`, [sha256('SAMPLE-INVITE')])
+  // P1 起：同步到账号的陪跑事件和同步设置也在备份里，恢复后要一模一样（虚构的一轮）
+  const base = { seq: 0, offsetMin: 480, tz: 'Asia/Shanghai', page: 'p-sample', mono: 0, source: 'app' as const, corrects: null }
+  await pool.query('insert into coach_prefs (user_id, sync) values ($1, true)', [ids['sample-existing']])
+  await appendCoachEvents(ids['sample-existing'], [
+    { ...base, id: 'r-sample:start', round: 'r-sample', type: 'round_start', at: '2026-12-10T12:00:00.000Z', data: { task: 't-project', entry: 'stuck', planning: '求职', family: 'job', catSource: 'rule', catVersion: 'family.1', sync: true } },
+    { ...base, id: 'r-sample:1', round: 'r-sample', seq: 1, type: 'help_request', at: '2026-12-10T12:00:01.000Z', mono: 1000, data: { via: 'stuck' } },
+    { ...base, id: 'r-sample:end', round: 'r-sample', seq: 2, type: 'round_end', at: '2026-12-10T12:06:00.000Z', mono: 360000, data: { status: 'left', why: 'switch' } },
+  ])
 })
 
 after(async () => {
@@ -275,6 +284,7 @@ describe('P0 恢复演练：pg_dump 纯 SQL → psql 导入新库', () => {
       const a = await dumpTables(src)
       const b = await dumpTables(dst)
       assert.ok(a.tasks.count > 0 && a.activity.count > 0 && a.sessions.count > 0 && a.invites.count > 0)
+      assert.ok(a.coach_events.count === 3 && a.coach_prefs.count === 1)
       assert.deepEqual(b, a)
       // identity 序列也恢复了：新账号不会撞上已有的 id
       const max = (await dst.query<{ m: string }>('select max(id)::text as m from users')).rows[0].m

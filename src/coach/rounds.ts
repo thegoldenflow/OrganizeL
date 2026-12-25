@@ -1,0 +1,227 @@
+import type { Category } from '../data/types'
+import { FAMILIES } from './category'
+import type { CategorySnap, CoachEvent, CoachEventType, Exclusion, FamilyOrUnknown, Identity, Round, RoundEndStatus, RoundEntry } from './types'
+
+/*
+ * 从陪跑事件推出轮次（纯函数，可以反复算）：
+ *   - 按操作编号去重：同一条写了两遍、发了两遍，只算一次；同一个编号两份内容不一样，留最早的一份并标出冲突。
+ *   - 动手证据只来自这一轮里的有效编辑和明确的自报。只点“卡住了”、生成草稿、程序填入，都只有接触，动手是“未知”。
+ *   - 训练只用能核实的轮次（eligibility）。V1 原有的行为记录（activity）不是这里的输入，旧的“开始接触”不会变成训练样本。
+ */
+
+const TYPES = new Set<CoachEventType>([
+  'round_start',
+  'help_request',
+  'help_reason',
+  'hint_shown',
+  'edit',
+  'paste',
+  'self_report',
+  'ai_draft',
+  'task_complete',
+  'complete_undo',
+  'round_end',
+  'category_fix',
+])
+const ENTRIES = new Set<RoundEntry>(['self', 'stuck', 'ai', 'focus'])
+const END = new Set<RoundEndStatus>(['completed', 'left', 'interrupted'])
+const FAMILY_SET = new Set<string>([...FAMILIES, 'unknown'])
+
+/** 形状对不上的（例如把 V1 的 activity 记录塞进来）直接丢掉 */
+export function isCoachEvent(x: unknown): x is CoachEvent {
+  if (!x || typeof x !== 'object') return false
+  const e = x as Partial<CoachEvent>
+  return (
+    typeof e.id === 'string' &&
+    typeof e.round === 'string' &&
+    typeof e.seq === 'number' &&
+    typeof e.type === 'string' &&
+    TYPES.has(e.type as CoachEventType) &&
+    typeof e.at === 'string' &&
+    !Number.isNaN(Date.parse(e.at)) &&
+    typeof e.page === 'string' &&
+    typeof e.mono === 'number' &&
+    (e.source === 'app' || e.source === 'demo')
+  )
+}
+
+/** 两条事件内容是否一样（不比较写入它的页面和单调时钟：两个窗口补写同一条“中断”是同一件事） */
+export function sameContent(a: CoachEvent, b: CoachEvent) {
+  // 键的先后不算（数据库 jsonb 读回来会重新排序）
+  const norm = (d: CoachEvent['data']) => JSON.stringify(Object.entries(d ?? {}).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)))
+  return a.round === b.round && a.type === b.type && (a.corrects ?? null) === (b.corrects ?? null) && norm(a.data) === norm(b.data)
+}
+
+/** 去重：同一编号留最早的一条；内容不一样的编号另外列出来 */
+export function dedupe(events: unknown[]): { events: CoachEvent[]; conflicts: string[] } {
+  const byId = new Map<string, CoachEvent>()
+  const conflicts = new Set<string>()
+  for (const x of events) {
+    if (!isCoachEvent(x)) continue
+    const had = byId.get(x.id)
+    if (!had) {
+      byId.set(x.id, x)
+      continue
+    }
+    if (!sameContent(had, x)) conflicts.add(x.id)
+    if (x.at < had.at || (x.at === had.at && x.page < had.page)) byId.set(x.id, x)
+  }
+  return { events: [...byId.values()], conflicts: [...conflicts] }
+}
+
+const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
+
+/** 本人对某件事选的分类（最近的一次），影响之后开始的轮次 */
+export function taskOverride(events: CoachEvent[], taskId: string): FamilyOrUnknown | null {
+  let best: CoachEvent | null = null
+  for (const e of events) {
+    if (e.type !== 'category_fix' || e.data?.task !== taskId) continue
+    if (!best || e.at > best.at || (e.at === best.at && e.id > best.id)) best = e
+  }
+  const f = str(best?.data?.family)
+  return f && FAMILY_SET.has(f) ? (f as FamilyOrUnknown) : null
+}
+
+export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: string[] } {
+  const { events, conflicts } = dedupe(input)
+  const conflictSet = new Set(conflicts)
+  const byRound = new Map<string, CoachEvent[]>()
+  for (const e of events) {
+    if (e.type === 'category_fix') continue
+    const list = byRound.get(e.round)
+    if (list) list.push(e)
+    else byRound.set(e.round, [e])
+  }
+  // 明确更正历史的分类：scope = history 时改掉指定轮次（current 只改当前和以后）
+  const historyFix = new Map<string, CoachEvent>()
+  for (const e of events) {
+    if (e.type !== 'category_fix' || e.data?.scope !== 'history') continue
+    const had = historyFix.get(e.round)
+    if (!had || e.at > had.at) historyFix.set(e.round, e)
+  }
+
+  const rounds: Round[] = []
+  for (const [id, list] of byRound) {
+    list.sort((a, b) => a.seq - b.seq || a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
+    const start = list.find((e) => e.type === 'round_start')
+    if (!start) continue // 只有零散事件、没有开始的，不算一轮
+    const d = start.data ?? {}
+    const entry = str(d.entry)
+    const family = str(d.family)
+    let category: CategorySnap = {
+      family: family && FAMILY_SET.has(family) ? (family as FamilyOrUnknown) : 'unknown',
+      source: (['rule', 'planning', 'manual', 'none'] as const).find((s) => s === d.catSource) ?? 'none',
+      version: str(d.catVersion) ?? '',
+    }
+    const fix = historyFix.get(id)
+    if (fix) {
+      const f = str(fix.data?.family)
+      if (f && FAMILY_SET.has(f)) category = { family: f as FamilyOrUnknown, source: 'manual', version: category.version }
+    }
+    const round: Round = {
+      id,
+      task: str(d.task) ?? '',
+      entry: entry && ENTRIES.has(entry as RoundEntry) ? (entry as RoundEntry) : 'self',
+      parent: str(d.parent),
+      page: start.page,
+      source: start.source,
+      planning: str(d.planning) as Category | undefined,
+      category,
+      startedAt: start.at,
+      status: 'open',
+      completedTask: false,
+      evidence: { contact: true, started: 'unknown', helpCount: 0, helpReasons: [], pasted: false, aiDraft: false, hintShown: 0 },
+      anomalies: [],
+      sync: d.sync === true,
+      events: list.length,
+    }
+    const undone = new Set(list.filter((e) => e.type === 'complete_undo' && e.corrects).map((e) => e.corrects!))
+    let lastAt = ''
+    const action = (e: CoachEvent, source: 'edit' | 'self_report') => {
+      if (round.evidence.started === 'yes') return
+      round.evidence.started = 'yes'
+      round.evidence.startSource = source
+      round.evidence.firstActionAt = e.at
+    }
+    for (const e of list) {
+      if (lastAt && e.at < lastAt && round.status === 'open') round.anomalies.push('clock_back')
+      if (e.at > lastAt) lastAt = e.at
+      if (conflictSet.has(e.id)) round.anomalies.push('conflict')
+      if (round.status !== 'open' && e.type !== 'complete_undo') continue // 结束之后的事件不再计入这一轮
+      switch (e.type) {
+        case 'help_request':
+          round.evidence.helpCount++
+          round.evidence.firstHelpAt ??= e.at
+          break
+        case 'help_reason': {
+          const r = str(e.data?.reason)
+          if (r && !round.evidence.helpReasons.includes(r)) round.evidence.helpReasons.push(r)
+          break
+        }
+        case 'hint_shown':
+          round.evidence.hintShown++
+          break
+        case 'edit':
+          action(e, 'edit')
+          break
+        case 'self_report':
+          action(e, 'self_report')
+          break
+        case 'paste':
+          round.evidence.pasted = true
+          break
+        case 'ai_draft':
+          round.evidence.aiDraft = true
+          break
+        case 'task_complete':
+          if (!undone.has(e.id)) round.completedTask = true
+          break
+        case 'round_end': {
+          const s = str(e.data?.status)
+          round.status = s && END.has(s as RoundEndStatus) ? (s as RoundEndStatus) : 'left'
+          round.endedAt = e.at
+          break
+        }
+      }
+    }
+    round.anomalies = [...new Set(round.anomalies)]
+    rounds.push(round)
+  }
+  rounds.sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id))
+  return { rounds, conflicts }
+}
+
+/**
+ * 这一轮能不能用来训练个人模型，不能的话为什么（L02、L07）。
+ * 只看陪跑事件推出的轮次：演示账号、模拟历史、没结束的、中途看不到的、分类未知的、钟表倒退的都不用。
+ */
+export function eligibility(round: Round, identity: Pick<Identity, 'scope'>): { trainable: boolean; reasons: Exclusion[] } {
+  const reasons: Exclusion[] = []
+  if (identity.scope === 'demo' || round.source === 'demo') reasons.push('demo')
+  if (round.status === 'open') reasons.push('open')
+  if (round.status === 'interrupted') reasons.push('interrupted')
+  if (round.category.family === 'unknown') reasons.push('unknown_category')
+  if (round.anomalies.includes('clock_back')) reasons.push('clock_back')
+  if (round.anomalies.includes('conflict')) reasons.push('conflict')
+  return { trainable: reasons.length === 0, reasons }
+}
+
+export const EXCLUSION_LABEL: Record<Exclusion, string> = {
+  demo: '演示数据',
+  open: '还没结束',
+  interrupted: '中途看不到（页面关了或刷新了）',
+  unknown_category: '分类未知',
+  clock_back: '钟表倒退过',
+  conflict: '两个窗口写了不同的内容',
+}
+
+/** 按训练分类分组：同一件任务的不同轮可以落在不同分类里 */
+export function byFamily(rounds: Round[]) {
+  const out = new Map<FamilyOrUnknown, Round[]>()
+  for (const r of rounds) {
+    const list = out.get(r.category.family)
+    if (list) list.push(r)
+    else out.set(r.category.family, [r])
+  }
+  return out
+}

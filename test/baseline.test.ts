@@ -83,7 +83,9 @@ describe('P0 样例：断网未提交', () => {
     assert.equal(JSON.parse(storage.getItem(storageKey('activity-outbox'))!).length, s.outbox.length)
   })
 
-  test('原版行为：断网期间别的窗口先存了新版本，打开时直接换成数据库的版本，本机多记的那件没有留副本（L05、C16 要处理）', async () => {
+  // P0 时这里固定的原版事实是“直接换成数据库的版本，本机多记的那件没有留副本”。
+  // P1（L05）有意改成：仍然换成数据库的版本，但先把本机那份另存为冲突副本
+  test('断网期间别的窗口先存了新版本：打开时换成数据库的版本，本机多记的那件另存为冲突副本（P1 L05，原版不留副本）', async () => {
     storage.clear()
     setCurrentUser(user)
     storage.setItem(storageKey(), JSON.stringify(s.local))
@@ -94,6 +96,10 @@ describe('P0 样例：断网未提交', () => {
     assert.equal(puts.length, 0)
     assert.deepEqual(b.state.tasks.map((t: { id: string }) => t.id), ['t-off-1'])
     assert.deepEqual(JSON.parse(storage.getItem(storageKey())!).tasks.map((t: { id: string }) => t.id), ['t-off-1'])
+    assert.equal(b.conflictCopied, true)
+    const copy = JSON.parse(storage.getItem(storageKey('conflict'))!)
+    assert.equal(copy.reason, 'boot')
+    assert.deepEqual(copy.state.tasks.map((t: { id: string }) => t.id), ['t-off-1', 't-off-2'])
   })
 
   test('本机副本按账号分开：换一个账号读不到上一个账号的副本', () => {

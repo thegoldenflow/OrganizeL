@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { activityRouter } from './activity.ts'
+import { coachRouter } from './coach.ts'
 import { mountAi, prepareAi } from './ai/index.ts'
 import { auth, requireUser } from './auth.ts'
 import { pool } from './db.ts'
@@ -57,6 +58,9 @@ app.put('/api/state', requireUser, async (req, res) => {
 
 /** 行为记录（统计用）：只增不减，和整份状态分开存（server/activity.ts） */
 app.use('/api/activity', requireUser, activityRouter)
+
+/** 陪跑事件：默认只在浏览器里，本人打开同步后才存到账号（server/coach.ts） */
+app.use('/api/coach', requireUser, coachRouter)
 
 /**
  * AI 模型连接：API Key 管理和统一的对话入口（server/ai/）。连接全站共用。

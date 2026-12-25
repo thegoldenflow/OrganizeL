@@ -15,6 +15,7 @@ import {
   FileText,
   Focus,
   Footprints,
+  Hand,
   History,
   Hourglass,
   LifeBuoy,
@@ -53,6 +54,7 @@ import { calibrationFor } from '../lib/calibrate'
 import { afterDoneCaption, stageCaption, stepTag } from '../lib/progress'
 import { downloadFile, firstStepOf, planIcs, planLabel, planOptions, planRulesFor, ruleConflict, toLocalInput } from '../lib/plan'
 import { Button, CheckDraw, IconButton, Pill, Spinner, cx } from '../components/ui'
+import { useEditEvidence } from '../coach/useEvidence'
 
 export function NowPage() {
   const { state, nowView } = useApp()
@@ -1263,6 +1265,7 @@ function ShrinkPanel({ task }: { task: Task }) {
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [showSource, setShowSource] = useState(false)
+  const evidence = useEditEvidence(task.id, 'check')
   if (!adj) return null
   const total = adj.checks.length
   const all = ok.size === total
@@ -1313,6 +1316,7 @@ function ShrinkPanel({ task }: { task: Task }) {
                     autoFocus
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
+                    {...evidence}
                     onKeyDown={(e) => {
                       if (e.key !== 'Escape') return
                       e.stopPropagation()
@@ -1404,6 +1408,8 @@ function ExamplePanel({ task }: { task: Task }) {
   const { dispatch, showToast, say } = useApp()
   const adj = task.adjust?.reason === 'unknown' ? task.adjust : null
   const [text, setText] = useState(adj?.example ?? '')
+  // 示例是程序写好的：改它时自己敲的字才算有效编辑
+  const evidence = useEditEvidence(task.id, 'example')
   if (!adj) return null
   return (
     <div className="animate-rise">
@@ -1414,6 +1420,7 @@ function ExamplePanel({ task }: { task: Task }) {
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
+        {...evidence}
         rows={3}
         className="mt-3 w-full resize-y rounded-xl border border-line-strong bg-surface px-4 py-3 text-[15px] leading-relaxed text-ink outline-none transition-[border-color,box-shadow] focus:border-accent/60 focus:ring-4 focus:ring-accent/10"
         aria-label="可直接修改的示例"
@@ -1779,9 +1786,12 @@ function SideInfo({ quiet }: { quiet: boolean }) {
 /* ---------------- 我来做 ---------------- */
 
 function SelfDoView({ task }: { task: Task }) {
-  const { state, dispatch, setNowView, setStuckFor, say, completeWithUndo, openTask } = useApp()
+  const { state, dispatch, setNowView, setStuckFor, say, completeWithUndo, openTask, coach, reportStarted, showToast } = useApp()
   const [note, setNote] = useState('')
   const [showNote, setShowNote] = useState(false)
+  const evidence = useEditEvidence(task.id, 'note')
+  // 这一轮有没有动手证据（自己敲过字或说过已经动手）：有了就不再显示“我已经动手了”
+  const started = coach.version >= 0 && coach.recorder.started(task.id)
   useBackHandler(true, () => setNowView('home'))
   const stage = state.stages.find((s) => s.id === task.stageId)
   const steps = task.steps ?? ['想清楚这件事要得到什么', '做第一步', '检查一下结果']
@@ -1875,6 +1885,7 @@ function SelfDoView({ task }: { task: Task }) {
               autoFocus
               value={note}
               onChange={(e) => setNote(e.target.value)}
+              {...evidence}
               rows={4}
               placeholder="粘贴你改好的段落"
               className="mt-2 w-full resize-y rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-[15px] outline-none focus:border-accent/60 focus:ring-4 focus:ring-accent/10"
@@ -1901,7 +1912,25 @@ function SelfDoView({ task }: { task: Task }) {
         >
           卡住了
         </Button>
+        {coach.settings.record && coach.recorder.isOpen(task.id) && (
+          <Button
+            variant="ghost"
+            icon={<Hand size={15} aria-hidden />}
+            disabled={started}
+            aria-describedby="self-report-note"
+            onClick={() => {
+              if (reportStarted(task.id)) showToast('记下了：这一轮你已经动手了')
+            }}
+          >
+            {started ? '已记下：动手了' : '我已经动手了'}
+          </Button>
+        )}
       </div>
+      {coach.settings.record && coach.recorder.isOpen(task.id) && (
+        <p id="self-report-note" className="mt-2 text-[12px] text-muted">
+          做的是线下的事（打电话、收拾、出门）？开始做了就点“我已经动手了”，只记在陪跑记录里。
+        </p>
+      )}
       <p className="mt-6 text-[12px] text-muted">不计时，按你的节奏来。离开后再回来，勾选的步骤都会保留。</p>
     </div>
   )

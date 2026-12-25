@@ -2,13 +2,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { AppState, ChatAction, Page, Scenario, Task } from '../data/types'
 import { buildScenario } from '../data/seed'
 import { demoHistory } from '../data/demoHistory'
-import { createSync, dropLocalCopy, type Boot, type Storage } from '../lib/sync'
-import { currentUser, logout, storageKey, type User } from '../lib/account'
+import { createSync, dropConflictCopy, dropLocalCopy, readConflictCopy, type Boot, type ConflictCopy, type Storage } from '../lib/sync'
+import { currentIdentity, currentUser, forgetLocalProfile, isLocalProfile, logout, storageKey, type User } from '../lib/account'
+import { initialState } from '../data/seed'
+import { useCoach, type CoachApi } from '../coach/useCoach'
+import { wipePrefix } from '../coach/profiles'
+import type { Identity } from '../coach/types'
 import { aiHelp, draftFor, organize, type OrganizeResult } from '../lib/mockAI'
 import { dayOf, daysFromToday, fromIso, todayKey } from '../lib/dates'
 import { firstStepOf, planLabel } from '../lib/plan'
 import { focusPrimary } from '../lib/hooks'
-import { bindActivityPageHide, flushActivityNow, record, replaceDemoHistory, resumeOutbox, stamp, track } from '../lib/activity'
+import { bindActivityPageHide, flushActivityNow, forgetActivityQueue, record, replaceDemoHistory, resumeOutbox, stamp, track } from '../lib/activity'
 import { activitiesFor } from './activityRules'
 import { artifactById, inboxItems, reducer, taskById, uid, withFocusSteps, type Action, type WorkVia } from './reducer'
 
@@ -128,19 +132,35 @@ interface AppContextValue {
   restDecision: RestDecision
   decideRest: (d: RestDecision) => void
   registerBack: (fn: () => void) => () => void
-  /** 数据存在哪：db 是 PostgreSQL；local 是这次没连上数据库，只存在本机 */
+  /** 数据存在哪：db 是 PostgreSQL；local 是这次没连上数据库，只存在本机；device 是本机档案（不登录） */
   storage: Storage
-  /** 现在登录的账号 */
+  /** 现在登录的账号（本机档案时是一个 local: true 的占位，名字是档案名） */
   user: User
-  /** 先把没存的改动存进去，再退出登录，回到登录页 */
+  /** 现在的身份：账号、演示账号或本机档案 */
+  identity: Identity
+  /** 先把没存的改动存进去，再退出登录（本机档案是离开档案），回到登录页 */
   signOut: () => Promise<void>
+  /** 陪跑记录（每一轮的事件、分类、同步设置） */
+  coach: CoachApi
+  /** 冲突时另存下来的那份数据（没有就是 null） */
+  conflictCopy: ConflictCopy | null
+  /** 用冲突副本换掉现在的数据（会照常存进去） */
+  restoreConflictCopy: () => void
+  discardConflictCopy: () => void
+  /**
+   * 清空当前档案（L13）。local：这台设备上的；account：账号里的任务和同步过的陪跑记录（只有账号）。
+   * 本机档案只有 local。完成后页面重新加载
+   */
+  clearProfile: (scope: { local: boolean; account: boolean }) => Promise<void>
+  /** “我已经动手了”：给这件事正在进行的这一轮记一条自报 */
+  reportStarted: (taskId: string) => boolean
 }
 
 const Ctx = createContext<AppContextValue | null>(null)
 
 const pageFromHash = (): Page => {
   const h = location.hash.replace('#', '')
-  return (['now', 'plan', 'inbox', 'progress', 'done', 'all', 'ai'] as Page[]).includes(h as Page) ? (h as Page) : 'now'
+  return (['now', 'plan', 'inbox', 'progress', 'done', 'all', 'ai', 'data'] as Page[]).includes(h as Page) ? (h as Page) : 'now'
 }
 
 // 本机存储的键都带账号（lib/account.ts）：登录之后才知道，所以写成函数，用到时再取
@@ -179,6 +199,15 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
   const stateRef = useRef(state)
   const undoRef = useRef<{ snap: AppState; taskId: string } | null>(null)
 
+  /* -------- 陪跑记录（coach/）：每一轮单独记，默认只在这台设备上 -------- */
+  const coach = useCoach({
+    onWriteFail: () => setToast({ id: Date.now(), text: '这台设备的存储空间不够，刚才的陪跑记录没存上。清理一下浏览器空间后会自动补存' }),
+  })
+  const coachRef = useRef(coach)
+  coachRef.current = coach
+  /** 已经提示过“另一个窗口正在陪跑”的事：同一件事只提示一次 */
+  const blockedShown = useRef(new Set<string>())
+
   /**
    * 执行一个操作：算出新状态，同时按“操作前 → 操作后”记下行为记录（state/activityRules.ts）。
    * 自己算新状态、而不是交给 useReducer：这样 reducer 只跑一次（StrictMode 下 useReducer 会跑两遍，
@@ -191,6 +220,11 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     if (next !== prev) setState(next)
     const list = activitiesFor(prev, a, next)
     if (list.length) record(list.map((x) => stamp(x)))
+    const blocked = coachRef.current.onAction(prev, a, next)
+    if (blocked && !blockedShown.current.has(blocked)) {
+      blockedShown.current.add(blocked)
+      setToast({ id: Date.now(), text: '这件事正在另一个窗口里进行，这里的操作照常保存，但不另算一轮陪跑' })
+    }
   }, [])
 
   useEffect(() => {
@@ -339,12 +373,16 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
   /** 最近一份已经和数据库一致的状态：是它就不用再存 */
   const syncedRef = useRef<AppState>(boot.state)
   const syncRef = useRef<ReturnType<typeof createSync> | null>(null)
+  const [conflictCopy, setConflictCopy] = useState<ConflictCopy | null>(() => readConflictCopy())
   syncRef.current ??= createSync(boot, {
-    onConflict: (latest) => {
+    onConflict: (latest, copied) => {
       syncedRef.current = latest
       dispatch({ type: 'load', state: latest })
-      showToast('这份数据在别的窗口里改过，已换成数据库里的最新版本')
+      setConflictCopy(readConflictCopy())
+      const where = boot.storage === 'device' ? '这个档案在别的窗口里改过，已换成那边的最新版本' : '这份数据在别的窗口里改过，已换成数据库里的最新版本'
+      showToast(copied ? `${where}。这里没存上的改动另存了一份，可以在“档案与数据”里找回` : where)
     },
+    onDeviceFail: () => showToast('这台设备的存储空间不够，刚才的改动没存上。清理一下浏览器空间再试'),
     onFail: () => showToast('暂时没存进数据库，改动先留在本机，会自动重试'),
     onRecover: () => showToast('数据库连上了，改动都已存好'),
     onAuthLost: () => {
@@ -371,7 +409,29 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
 
   useEffect(() => {
     if (boot.storage === 'local') showToast('没连上数据库，这次的改动先存在本机')
-  }, [boot.storage, showToast])
+    else if (boot.conflictCopied) showToast('上次在这台设备上没存进去的改动和数据库里的版本冲突了，已用数据库的版本，本机那份另存在“档案与数据”里')
+  }, [boot.storage, boot.conflictCopied, showToast])
+
+  // 本机档案：别的窗口存了新版本就换成它（各窗口不互相覆盖）；别的窗口清空了这个档案就重新加载
+  useEffect(() => {
+    if (boot.storage !== 'device') return
+    const stateKey = storageKey()
+    const epochKey = storageKey('coach-epoch')
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === epochKey || (e.key === stateKey && e.newValue === null)) {
+        location.reload()
+        return
+      }
+      if (e.key !== stateKey) return
+      const latest = syncRef.current!.adoptExternal()
+      if (!latest) return
+      syncedRef.current = latest
+      rawDispatch({ type: 'load', state: latest })
+      showToast('这个档案在别的窗口里改过，已换成最新的')
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [boot.storage, rawDispatch, showToast])
 
   /* -------- 行为记录（lib/activity.ts）：上次没发出去的先补发；记一次“打开了” -------- */
   useEffect(() => {
@@ -410,8 +470,9 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     undoRef.current = null
     setDrawer(null)
     rawDispatch({ type: 'load', state: { ...u.snap, justCompleted: null } })
-    // 状态回到完成之前，但“完成过、又撤销了”这件事留在行为记录里
+    // 状态回到完成之前，但“完成过、又撤销了”这件事留在行为记录里；陪跑记录里也追加一条更正
     track({ type: 'undo', taskId: u.taskId, data: { what: 'complete' } })
+    coachRef.current.recorder.undoComplete(u.taskId)
     showToast('已撤销，回到完成之前的状态')
   }, [showToast, rawDispatch])
 
@@ -570,8 +631,11 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     (s: Scenario) => {
       clearTransient()
       rawDispatch({ type: 'load', state: buildScenario(s) })
-      // 演示账号的统计历史跟着演示数据一起换
-      if (user.isDemo) void replaceDemoHistory(demoHistory(s))
+      // 演示账号的统计历史跟着演示数据一起换；演示的陪跑记录也清掉（反正不参与训练）
+      if (user.isDemo) {
+        void replaceDemoHistory(demoHistory(s))
+        coachRef.current.clearLocal()
+      }
       go('now')
       const label = { normal: '普通启动', low: '低精力', resume: '中断后回来' }[s]
       showToast(`已切换到演示场景：${label}`)
@@ -585,7 +649,10 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     // 恢复成第一次打开的样子，引导也回来
     setOnboarding('first')
     rawDispatch({ type: 'load', state: buildScenario('normal') })
-    if (user.isDemo) void replaceDemoHistory(demoHistory('normal'))
+    if (user.isDemo) {
+      void replaceDemoHistory(demoHistory('normal'))
+      coachRef.current.clearLocal()
+    }
     go('now')
     showToast('演示已重置为初始示例')
   }, [clearTransient, go, showToast, setOnboarding, rawDispatch, user.isDemo])
@@ -605,12 +672,77 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
   }, [setStuckFor, setNowView, wide, setAssistantOpen, setOnboarding, go])
 
   const signOut = useCallback(async () => {
-    await Promise.all([syncRef.current!.flushNow(), flushActivityNow()])
+    // 先结束这个页面里的陪跑轮次（按中断记），再离开：之后整页重新加载，还在路上的请求也一起丢掉
+    coachRef.current.closePage()
+    if (isLocalProfile()) {
+      // 本机档案没有登录状态：只是不再默认打开它，数据留在这台设备上
+      forgetLocalProfile()
+      location.replace(location.pathname)
+      return
+    }
+    await Promise.all([syncRef.current!.flushNow(), flushActivityNow(), coachRef.current.flushUpload()])
     dropLocalCopy()
+    coachRef.current.dropIfSynced()
     await logout()
     // 整页重新加载：内存里这个账号的状态全部丢掉，回到登录页
     location.replace(location.pathname)
   }, [])
+
+  const restoreConflictCopy = useCallback(() => {
+    const c = readConflictCopy()
+    if (!c) return
+    clearTransient()
+    // 当作一次普通的修改：照常存进去（基于数据库现在的版本），之前的版本不受影响地留在历史里
+    rawDispatch({ type: 'load', state: c.state })
+    dropConflictCopy()
+    setConflictCopy(null)
+    showToast('已换成冲突时另存的那份')
+  }, [clearTransient, rawDispatch, showToast])
+
+  const discardConflictCopy = useCallback(() => {
+    dropConflictCopy()
+    setConflictCopy(null)
+    showToast('另存的那份已丢掉')
+  }, [showToast])
+
+  const clearProfile = useCallback(
+    async (scope: { local: boolean; account: boolean }) => {
+      const id = currentIdentity()
+      const c = coachRef.current
+      if (id.scope === 'demo') {
+        resetDemo()
+        return
+      }
+      if (scope.account && id.scope === 'account') {
+        // 先删账号里的陪跑记录，再把任务换成空白（照常带版本号存进去）。行为记录（activity）只增不减，留作核对
+        await c.clearRemote()
+        clearTransient()
+        const blank = initialState(false)
+        rawDispatch({ type: 'load', state: blank })
+        // 直接交给同步存进去，不等页面重新渲染（之后马上要重新加载页面）
+        syncedRef.current = blank
+        syncRef.current!.save(blank)
+        await syncRef.current!.flushNow()
+      }
+      if (scope.local) {
+        c.closePage()
+        if (id.scope === 'local') {
+          // 本机档案：这个档案的全部本机存储（任务、草稿、陪跑记录、设置、行为记录），名字留着
+          wipePrefix(localStorage, storageKey())
+        } else {
+          // 账号：这台设备上这个账号的陪跑记录和冲突副本（任务数据在服务器上，不在这里删）
+          dropConflictCopy()
+          localStorage.removeItem(storageKey('coach-settings'))
+        }
+        c.clearLocal()
+        forgetActivityQueue()
+      }
+      location.replace(location.pathname)
+    },
+    [clearTransient, rawDispatch, resetDemo],
+  )
+
+  const reportStarted = useCallback((taskId: string) => coachRef.current.report(taskId), [])
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -658,9 +790,16 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
       registerBack,
       storage: boot.storage,
       user,
+      identity: coach.identity,
       signOut,
+      coach,
+      conflictCopy,
+      restoreConflictCopy,
+      discardConflictCopy,
+      clearProfile,
+      reportStarted,
     }),
-    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, onboarding, setOnboarding, startTour, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage, user, signOut],
+    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, onboarding, setOnboarding, startTour, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage, user, signOut, coach, conflictCopy, restoreConflictCopy, discardConflictCopy, clearProfile, reportStarted],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

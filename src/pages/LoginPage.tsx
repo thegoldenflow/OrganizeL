@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Eye, EyeOff, Sparkles } from 'lucide-react'
+import { Eye, EyeOff, HardDrive, Sparkles } from 'lucide-react'
 import { ApiError, enterDemo, login, register, type User } from '../lib/account'
+import { createProfile, nameProblem, readDirectory, type LocalProfile } from '../coach/profiles'
 import { Logo } from '../components/Layout'
 import { Button, Spinner, cx } from '../components/ui'
 
@@ -9,11 +10,12 @@ import { Button, Spinner, cx } from '../components/ui'
  *   - 登录：用户名 + 密码
  *   - 注册：凭邀请码（服务器上 node server/admin.ts invite 生成），注册完直接进入，新账号是空白的
  *   - 看看演示：免密进入演示账号（也可以用用户名 guest、密码 guest 登录），里面是虚构的示例数据，大家共用一份
+ *   - 只在这台设备上用：不注册，建一个本机档案（L04）。数据只存在这个浏览器里，没有密码，不连服务器
  */
 
 type Mode = 'login' | 'register'
 
-export function LoginPage({ notice, onSignedIn }: { notice?: string; onSignedIn: (u: User) => void }) {
+export function LoginPage({ notice, onSignedIn, onLocal }: { notice?: string; onSignedIn: (u: User) => void; onLocal: (p: LocalProfile) => void }) {
   const [mode, setMode] = useState<Mode>(() => (location.hash === '#register' ? 'register' : 'login'))
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -171,8 +173,85 @@ export function LoginPage({ notice, onSignedIn }: { notice?: string; onSignedIn:
             看看演示
           </Button>
         </section>
+        <LocalEntry onLocal={onLocal} disabled={!!busy} />
       </div>
     </main>
+  )
+}
+
+/** 不注册、只在这台设备上用：选一个已有的本机档案，或者新建一个 */
+function LocalEntry({ onLocal, disabled }: { onLocal: (p: LocalProfile) => void; disabled: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const people = readDirectory(localStorage).people
+  const create = (e: FormEvent) => {
+    e.preventDefault()
+    const n = name.trim() || (people.length ? '' : '我的档案')
+    const problem = nameProblem(n, people)
+    if (problem) return setError(problem)
+    try {
+      onLocal(createProfile(localStorage, n))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '没建成，请再试一次')
+    }
+  }
+  return (
+    <section aria-labelledby="local-title" className="mt-4 rounded-2xl border border-dashed border-line-strong p-5 text-center">
+      <h2 id="local-title" className="text-[14px] font-semibold text-ink">
+        不想注册？
+      </h2>
+      <p className="mt-1 text-[13px] text-muted">
+        可以只在这台设备上用：数据存在这个浏览器里，不上传，不需要密码。同一台设备上的人都能打开，换设备或清除浏览器数据就没有了。
+      </p>
+      {!open ? (
+        <Button variant="soft" className="mt-3" icon={<HardDrive size={16} aria-hidden />} disabled={disabled} onClick={() => setOpen(true)}>
+          只在这台设备上用
+        </Button>
+      ) : (
+        <div className="mt-4 space-y-3 text-left">
+          {people.length > 0 && (
+            <div role="group" aria-label="这台设备上的本机档案" className="space-y-2">
+              {people.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onLocal(p)}
+                  className="flex h-11 w-full items-center justify-between rounded-xl border border-line bg-surface px-3 text-[14px] text-ink transition-colors hover:border-line-strong"
+                >
+                  <span className="truncate font-medium">{p.name}</span>
+                  <span className="text-[12px] text-muted">打开</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <form onSubmit={create} noValidate className="space-y-2">
+            <Field id="local-name" label={people.length ? '新建一个档案' : '给档案起个名字'} hint="1–16 个字，只用来区分">
+              <input
+                id="local-name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value)
+                  setError(null)
+                }}
+                maxLength={16}
+                placeholder={people.length ? '例如：阿青' : '我的档案'}
+                autoComplete="off"
+                className={inputCls}
+              />
+            </Field>
+            {error && (
+              <p role="alert" className="rounded-lg bg-amber-soft px-3 py-2 text-[13px] text-amber-ink">
+                {error}
+              </p>
+            )}
+            <Button type="submit" variant="primary" className="w-full" disabled={disabled}>
+              新建并打开
+            </Button>
+          </form>
+        </div>
+      )}
+    </section>
   )
 }
 

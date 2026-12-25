@@ -23,6 +23,7 @@
 -- 从单用户版本（app_state 只有 id = 1 一行、表里没有 user_id）升级的迁移在 server/migrate.ts。
 --
 -- 另外有一张 activity 表：行为记录（统计用），和上面 7 张表不同，它不随快照同步，只增不减，见文件末尾。
+-- 还有 coach_events / coach_prefs：陪跑事件和同步设置（整合 P1），也不随快照同步，见文件末尾。
 --
 -- 升级规则：已经上线的表只加列、不改不删。新加的列在 create table 里写一遍（新库直接建好），
 -- 文件末尾再用 add column if not exists 补一遍（老库启动时补上）。
@@ -247,4 +248,38 @@ create table if not exists wins (
 create table if not exists schema_migrations (
   name        text primary key,
   applied_at  timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------------
+-- 整合 P1：陪跑事件（行动教练的每一轮），和任务快照分开存（说明见 src/coach/types.ts）
+-- ---------------------------------------------------------------------------
+
+-- 陪跑事件默认只存在用户自己的浏览器里；本人打开同步（coach_prefs.sync）之后才存到这里。
+-- 只增不减：服务端只有插入（重复的 id 忽略，内容不一样的报告给前端），没有更新的接口；
+-- 唯一的删除是本人在“清空当前档案”里选了删除账号里的陪跑记录。
+-- 旧版本页面整份存快照（/api/state）碰不到这张表。轮次不单独存，由事件推出来。
+create table if not exists coach_events (
+  user_id         bigint not null references users (id) on delete cascade,
+  id              text not null,                     -- 操作编号：前端生成，同一个账号里唯一
+  round_id        text not null,                     -- 属于哪一轮
+  seq             integer not null,                  -- 这一轮里的先后
+  type            text not null,                     -- round_start、edit、self_report、round_end……
+  at              timestamptz not null,              -- 发生的时间（钟表时间）
+  utc_offset_min  smallint not null,                 -- 当时和 UTC 差几分钟
+  tz              text,                              -- 当时浏览器的时区
+  page            text not null,                     -- 哪个页面写的
+  mono_ms         double precision not null,         -- 页面打开后经过的毫秒（单调时钟）
+  source          text not null default 'app' check (source in ('app')),
+  corrects        text,                              -- 更正的是哪一条
+  data            jsonb,                             -- 只有短的枚举值和数字，没有标题、正文
+  received_at     timestamptz not null default now(),
+  primary key (user_id, id)
+);
+create index if not exists coach_events_round_idx on coach_events (user_id, round_id, seq);
+
+-- 每个账号的陪跑设置。sync：是否接收陪跑事件（默认不收）
+create table if not exists coach_prefs (
+  user_id     bigint primary key references users (id) on delete cascade,
+  sync        boolean not null default false,
+  updated_at  timestamptz not null default now()
 );

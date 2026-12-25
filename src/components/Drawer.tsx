@@ -31,6 +31,8 @@ import { planLabel } from '../lib/plan'
 import { track } from '../lib/activity'
 import { compareDraft } from '../lib/diff'
 import { useDialog, useExitGhost, useMedia, useMenu, useSheetDrag } from '../lib/hooks'
+import { useEditEvidence } from '../coach/useEvidence'
+import { CoachCategoryRow } from '../coach/CategoryRow'
 import { Button, CategoryTag, IconButton, Pill, cx, menuItem, menuPanel } from './ui'
 
 type Drag = ReturnType<typeof useSheetDrag>
@@ -134,6 +136,8 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
   const { state, dispatch, closeDrawer, showToast, say, go, completeWithUndo } = useApp()
   const art = artifactById(state, id)
   const ta = useRef<HTMLTextAreaElement>(null)
+  // 在草稿里自己敲的字算一次有效编辑（陪跑记录的动手证据）；AI 写好的、粘贴进来的不算
+  const evidence = useEditEvidence(art?.taskId, 'artifact')
   const [copied, setCopied] = useState(false)
   const [showBefore, setShowBefore] = useState(() => !window.matchMedia('(max-width: 639px)').matches)
   // 有原文的改写类成果，可以切到“看改动”，逐处看 AI 改了什么
@@ -334,6 +338,7 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
             onSelect={(e) => {
               caret.current = e.currentTarget.selectionStart
             }}
+            {...evidence}
             spellCheck={false}
             className="block min-h-[160px] w-full resize-none rounded-xl border border-line-strong bg-surface px-4 py-3 text-[15px] leading-[1.75] text-ink outline-none transition-[border-color,box-shadow] focus:border-accent/60 focus:ring-4 focus:ring-accent/10"
           />
@@ -655,6 +660,7 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
               {task.estimate}
             </Row>
           )}
+          {!task.rest && <CoachCategoryRow task={task} />}
           {task.criteria && (
             <Row icon={<Target size={15} aria-hidden />} label="完成标准">
               {task.criteria}
