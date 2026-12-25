@@ -1,0 +1,141 @@
+{
+  "v1-existing": {
+    "saved": true,
+    "revision": 1,
+    "version": 8,
+    "counts": {
+      "stages": 3,
+      "tasks": 25,
+      "steps": 18,
+      "stepsDone": 1,
+      "done": 3,
+      "planned": 1,
+      "artifacts": 3,
+      "drafts": 1,
+      "events": 19,
+      "outcomes": 3,
+      "messages": 3,
+      "wins": 3
+    },
+    "stateSha": "a50fd68a923ae49396bce3103f103a4b3f8fc57c14327c218469df7aaa466bc1",
+    "activity": {
+      "count": 20,
+      "bySource": {
+        "app": 20
+      },
+      "sha": "ec026a5178ee21e5ebbb5288df281b9f96a6359c765e4c73ed473ef6b350fdf2"
+    }
+  },
+  "blank-unsaved": {
+    "saved": false,
+    "activity": {
+      "count": 0,
+      "bySource": {},
+      "sha": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  },
+  "v1-blank-saved": {
+    "saved": true,
+    "revision": 1,
+    "version": 8,
+    "counts": {
+      "stages": 0,
+      "tasks": 0,
+      "steps": 0,
+      "stepsDone": 0,
+      "done": 0,
+      "planned": 0,
+      "artifacts": 0,
+      "drafts": 0,
+      "events": 0,
+      "outcomes": 0,
+      "messages": 0,
+      "wins": 0
+    },
+    "stateSha": "8f1ff339053ce53098198edbe07ea11909a7285fdbc0d36fe8aa16c4762d1740",
+    "activity": {
+      "count": 1,
+      "bySource": {
+        "app": 1
+      },
+      "sha": "3177af97246c3ccbfe0a8b3884571f1a22724efc37c138101ed8ff3af2f40009"
+    }
+  },
+  "v1-old-v5": {
+    "saved": true,
+    "revision": 1,
+    "version": 5,
+    "counts": {
+      "stages": 3,
+      "tasks": 23,
+      "steps": 18,
+      "stepsDone": 0,
+      "done": 2,
+      "planned": 0,
+      "artifacts": 1,
+      "drafts": 0,
+      "events": 9,
+      "outcomes": 2,
+      "messages": 3,
+      "wins": 0
+    },
+    "stateSha": "9d88121193f65a907bf4b5c0536d0c19a94dca795dcabd6394120912e9249783",
+    "activity": {
+      "count": 0,
+      "bySource": {},
+      "sha": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  },
+  "v1-old-v7": {
+    "saved": true,
+    "revision": 1,
+    "version": 7,
+    "counts": {
+      "stages": 3,
+      "tasks": 23,
+      "steps": 18,
+      "stepsDone": 0,
+      "done": 2,
+      "planned": 0,
+      "artifacts": 1,
+      "drafts": 0,
+      "events": 9,
+      "outcomes": 2,
+      "messages": 3,
+      "wins": 0
+    },
+    "stateSha": "2fe6af6ec12db53c003f06b000aa81aa3264f94d371c3c236f843ac728aaf246",
+    "activity": {
+      "count": 0,
+      "bySource": {},
+      "sha": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  },
+  "v1-demo": {
+    "saved": true,
+    "revision": 1,
+    "version": 8,
+    "counts": {
+      "stages": 3,
+      "tasks": 23,
+      "steps": 18,
+      "stepsDone": 0,
+      "done": 2,
+      "planned": 0,
+      "artifacts": 1,
+      "drafts": 0,
+      "events": 9,
+      "outcomes": 2,
+      "messages": 3,
+      "wins": 2
+    },
+    "stateSha": "1a718ea61e0d8b6acccd05a8b1420d6d8fde249d7b1ef570cab2433f24be0130",
+    "activity": {
+      "count": 256,
+      "bySource": {
+        "demo": 256
+      },
+      "sha": "1e4220aa469815ce7c7cdca7e31d8748e083b1828656166197e7df358f6f408f"
+    }
+  }
+}

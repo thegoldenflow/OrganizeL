@@ -4,3 +4,6 @@ dist
 *.zip
 *.local
 .env
+
+# V2 是私有仓库，本仓库是公开的：V2 格式的样例、调用 V2 代码的脚本只放这里，不提交（见 docs/integration/baseline/README.md）
+.private/
