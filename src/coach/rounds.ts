@@ -37,6 +37,7 @@ const TYPES = new Set<CoachEventType>([
   'hint_planned',
   'decision',
   'plan_cancel',
+  'ai_suggest',
 ])
 /** 回顾里的更正：这一轮结束之后才写，照样算进这一轮 */
 const REVIEW = new Set<CoachEventType>(['outcome_fix', 'fix_undo', 'burden_fix', 'learn_set'])
@@ -277,6 +278,10 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
           break
         case 'plan_cancel':
           round.planCancelled = true
+          break
+        case 'ai_suggest':
+          // P5：AI 建议只记“拿到过几次”，不是动手证据，也不算提示曝光（F04、F10）
+          if (e.data?.result === 'ok') round.aiSuggest = (round.aiSuggest ?? 0) + 1
           break
         case 'self_step':
           round.selfStep = true

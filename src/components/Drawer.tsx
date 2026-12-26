@@ -25,7 +25,9 @@ import {
 } from 'lucide-react'
 import type { Bucket, Task } from '../data/types'
 import { BUCKET_LABEL, MOVE_VERB, artifactById, focusTask, needsBreakdown, parseSteps, planAddNote, stageTasks, taskById, uid, useApp, useBackHandler } from '../state/store'
-import { adoptLabel, breakdownFor, withStarter } from '../lib/mockAI'
+import { needsReplaceConfirm } from '../state/reducer'
+import { adoptUndo } from '../lib/adopt'
+import { adoptLabel, breakdownFor, SOURCE_NOTE, withStarter } from '../lib/mockAI'
 import { dueLabel, relativeTime } from '../lib/dates'
 import { downloadFile, planIcs, planLabel } from '../lib/plan'
 import { calNote, envNow, movePlanNote } from '../lib/remind'
@@ -144,6 +146,7 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
   const [showBefore, setShowBefore] = useState(() => !window.matchMedia('(max-width: 639px)').matches)
   // 有原文的改写类成果，可以切到“看改动”，逐处看 AI 改了什么
   const [view, setView] = useState<'edit' | 'diff'>('edit')
+  const [confirmReplace, setConfirmReplace] = useState(false)
   const caret = useRef<number | null>(cursor ?? null)
   const dirty = useRef(false)
   const adopted = useRef(false)
@@ -197,14 +200,22 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
   // 采用之后算什么：成果 = 完成；拆解 = 写进步骤；消息 = 完成“写消息”这一步
   const use = art.use ?? (art.title.startsWith('拆解：') ? 'steps' : 'result')
 
-  const adoptPart = async () => {
+  const adoptPart = async (replaceSteps = false) => {
     if (adopted.current) return
+    // F04：拆解建议要替换本人改过的步骤，先问一句
+    if (use === 'steps' && task && !replaceSteps && needsReplaceConfirm(task, parseSteps(art.after))) {
+      setConfirmReplace(true)
+      return
+    }
     adopted.current = true
     window.clearTimeout(saveTimer.current)
     const snap = state
+    // 撤销：步骤、任务和成果回到采用前；撤销这件事本身留在行为记录里；已经发出去的消息撤不回，照实说
     const undo = () => {
+      const u = adoptUndo(art)
       dispatch({ type: 'load', state: snap })
-      showToast('已撤销')
+      track(u.activity)
+      showToast(u.toast)
     }
     if (use === 'step') {
       // 消息还要用户自己发：顺手复制好，少一步操作
@@ -217,7 +228,7 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
       return
     }
     const steps = parseSteps(art.after)
-    dispatch({ type: 'adopt', artifactId: art.id })
+    dispatch({ type: 'adopt', artifactId: art.id, replaceSteps })
     closeDrawer()
     go('now')
     showToast(`已写进步骤：一共 ${steps.length} 步`, undo)
@@ -251,7 +262,7 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
 
   return (
     <>
-      <DrawerHeader icon={<FileText size={16} aria-hidden />} label={draft ? 'AI 草稿' : '成果'} onClose={closeDrawer} drag={drag} />
+      <DrawerHeader icon={<FileText size={16} aria-hidden />} label={draft ? '草稿' : '成果'} onClose={closeDrawer} drag={drag} />
       <div className="scroll-thin flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-5 sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
           {draft ? (
@@ -268,6 +279,8 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
           {art.title}
         </h2>
         {art.context && <p className="mt-1 text-[13px] text-muted">{art.context}</p>}
+        {/* F02：标出生成来源：草稿都来自内置模板，不是模型写的 */}
+        <p className="mt-1 text-[12px] text-muted">{SOURCE_NOTE.draft}</p>
 
         {art.before && (
           <section className="mt-5">
@@ -358,6 +371,19 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
         </section>
       </div>
 
+      {confirmReplace && draft && (
+        <div role="alert" className="border-t border-line bg-amber-soft/70 px-5 py-3 text-[13px] leading-relaxed text-amber-ink sm:px-6">
+          你改过这件事的步骤（现在 {task?.steps?.length ?? 0} 步）。用这份拆解替换掉吗？已经勾掉的也会清掉。
+          <div className="mt-1.5 flex gap-2">
+            <Button size="sm" variant="secondary" onClick={() => void adoptPart(true)}>
+              替换
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmReplace(false)}>
+              保留我的步骤
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="pb-safe flex items-center gap-2 border-t border-line bg-surface px-5 py-3 sm:px-6">
         <Button
           variant="secondary"
@@ -473,7 +499,7 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
   const breakDown = () => {
     const snap = state
     dispatch({ type: 'break_down', taskId: task.id })
-    showToast(`拆成了 ${breakdownFor(task).steps.length} 步，AI 拆的，可以改`, () => {
+    showToast(`拆成了 ${breakdownFor(task).steps.length} 步，${SOURCE_NOTE.steps}`, () => {
       dispatch({ type: 'load', state: snap })
       track({ type: 'undo', taskId: task.id, data: { what: 'break_down' } })
       showToast('已撤销')
@@ -682,7 +708,7 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
             <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <h3 id="task-steps" tabIndex={-1} className="text-[13px] font-medium text-ink-2 outline-none">
                 具体步骤
-                {task.stepsBy === 'ai' && !editing && <span className="ml-1.5 font-normal text-muted">· AI 拆的，可以改</span>}
+                {task.stepsBy === 'ai' && !editing && <span className="ml-1.5 font-normal text-muted">· {SOURCE_NOTE.steps}</span>}
                 {unbroken && !editing && <span className="ml-1.5 font-normal text-muted">· 还没拆</span>}
               </h3>
               {!done && !editing && (

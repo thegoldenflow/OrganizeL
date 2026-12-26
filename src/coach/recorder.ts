@@ -34,6 +34,8 @@ export interface CoachSettings {
   cap?: Cap
   /** 随机探索（H10），默认关 */
   explore?: boolean
+  /** P5：关掉陪跑里的 AI 建议（F09 的回退：只用内置建议，正在等的请求取消）。不影响发送许可本身 */
+  aiOff?: boolean
 }
 
 export const DEFAULT_SETTINGS: CoachSettings = { record: true, classifier: true, mode: 'direct', quickStart: true }

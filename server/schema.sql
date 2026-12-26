@@ -283,3 +283,21 @@ create table if not exists coach_prefs (
   sync        boolean not null default false,
   updated_at  timestamptz not null default now()
 );
+
+-- ---------------------------------------------------------------------------
+-- 整合 P5：陪跑里的 AI 建议，每个账号对“把哪些内容发到哪个模型服务”的持续许可（server/coachAi.ts）
+-- ---------------------------------------------------------------------------
+
+-- 模型连接是全站共用的（ai_connections），连接能用不等于本人同意发送。默认每次都问；
+-- 本人选了“以后都直接发送”才在这里记一行，绑定当时的连接、实际地址（协议 + 主机 + 端口）、允许的字段和说明版本。
+-- 连接换了、地址改了、版本升了就对不上，要重新问。撤回就删掉这一行。不随任务快照、不进备份。
+create table if not exists coach_ai_consent (
+  user_id     bigint not null references users (id) on delete cascade,
+  purpose     text not null,                         -- coach：陪跑里的“给一步”“想三小步”“换个办法”
+  conn_id     text not null,                         -- 当时的模型连接编号
+  dest        text not null,                         -- 当时连接的实际地址
+  fields      text not null,                         -- 允许发送的字段，逗号分隔：title,reason,current
+  version     integer not null,                      -- 许可说明的版本
+  granted_at  timestamptz not null default now(),
+  primary key (user_id, purpose)
+);

@@ -16,6 +16,7 @@ import { AutoWhy } from './AutoPanels'
 import type { StartMode } from './types'
 import { EndRoundPanel } from './EndRoundPanel'
 import { whereLabel } from './LaterQueue'
+import { autoAsk, FAIL_TEXT, leadOf, tipOf, type AiKind, type AiStatus } from './ai'
 
 /*
  * 本轮面板（P2）：五种固定起步方式、五分钟启动观察、可以暂停和继续、随手写（只在本机）、七种卡点的即时帮助、
@@ -59,7 +60,7 @@ function TrialClock({ s, onEnd }: { s: Session; onEnd: () => void }) {
 }
 
 export function RoundView() {
-  const { state, round, coach, setNowView, completeWithUndo, undoComplete, say, showToast, reportStarted } = useApp()
+  const { state, round, coach, coachAi, dispatch, setNowView, completeWithUndo, undoComplete, say, showToast, reportStarted } = useApp()
   const s = round.session!
   const task = taskById(state, s.task)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -91,6 +92,47 @@ export function RoundView() {
   const showing = !!auto?.shown && !s.quiet && s.help === 0
   const mode: StartMode = auto ? (showing ? autoArm!.mode : 'quiet') : s.mode === 'auto' ? 'quiet' : s.mode
   const prompt = task && !s.quiet ? promptFor(mode, task, family, s.guide) : { text: '', from: 'none' as const }
+  // P5：本人选的固定方式“给我一步”“逐步引导”可以请 AI 按这件事来想；自适应的提示只用固定文案（F10）
+  const ownLead = !auto && s.mode !== 'auto' && (s.mode === 'direct' || s.mode === 'guide') && !s.quiet
+  const lead = ownLead && prompt.text ? leadOf(mode, s, prompt.text) : { text: prompt.text, by: 'local' as const, from: undefined }
+  const [aiNote, setAiNote] = useState('')
+  const [consent, setConsent] = useState<null | { kind: AiKind; reason?: HelpReason; current?: string }>(null)
+  const [writeBack, setWriteBack] = useState(false)
+  const runAi = async (kind: AiKind, reason: HelpReason | undefined, current: string | undefined, once: boolean) => {
+    if (!task) return
+    setAiNote('')
+    const r = await coachAi.ask(kind, { task: task.id, title: task.title, reason, current }, once)
+    round.aiResult(task.id, kind, r, reason)
+    if (r.ok) return
+    if (r.why === 'stale' || r.why === 'required') setConsent({ kind, reason, current })
+    else if (r.why !== 'cancelled' && r.why !== 'off') setAiNote(FAIL_TEXT[r.why])
+  }
+  /** 本人点了“让 AI 想”：已经允许直接发送就发；否则先说清楚发什么、发到哪里 */
+  const requestAi = (kind: AiKind, reason?: HelpReason, current?: string) => {
+    if (coachAi.trusted) void runAi(kind, reason, current, false)
+    else setConsent({ kind, reason, current })
+  }
+  // 进入本轮面板时重新问一次模型服务的状态（刚加的连接、刚换的地址都能看到）
+  useEffect(() => {
+    void coachAi.refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.task])
+  // 已经允许直接发送：用“给我一步”“逐步引导”开始时自动请一次（每轮一次；续做、本轮安静、自适应都不请）
+  const autoAsked = useRef('')
+  useEffect(() => {
+    if (!task || readOnly || autoAsked.current === s.round) return
+    const k = autoAsk(s.mode, { usable: coachAi.usable, trusted: coachAi.trusted, resumed: s.resumed, quiet: s.quiet })
+    if (!k) return
+    autoAsked.current = s.round ?? ''
+    if (k === 'steps' ? !s.ai?.steps : !s.ai?.step) void runAi(k, undefined, prompt.text || undefined, false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.round, coachAi.usable, coachAi.trusted])
+  // 卡住时：先给内置的办法（立刻），已经允许直接发送的再请 AI 换一个更贴合的（F08）
+  useEffect(() => {
+    if (!s.reason || readOnly || !coachAi.usable || !coachAi.trusted || s.ai?.tipFor === s.reason) return
+    void runAi('stuck', s.reason, HELP[s.reason].tip, false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.reason])
   const decision = s.auto ? coach.rounds.find((r) => s.rounds.includes(r.id) && r.decision)?.decision : undefined
   const thisRound = coach.rounds.find((r) => r.id === s.round)
   const interrupted = !!thisRound?.firstAnyBreakAt && Date.parse(thisRound.firstAnyBreakAt) < Date.parse(thisRound.startedAt) + HORIZON_MS
@@ -251,16 +293,65 @@ export function RoundView() {
             </p>
           )}
           {prompt.text && !s.reason && (
-            <div className="mt-4 rounded-xl border border-accent/25 bg-accent-softer px-4 py-3">
-              <p className="flex items-center gap-1.5 text-[12px] font-medium text-accent-ink-2">
+            <div id="round-lead" className="mt-4 rounded-xl border border-accent/25 bg-accent-softer px-4 py-3">
+              <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-medium text-accent-ink-2">
                 <Sparkles size={13} aria-hidden />
-                {mode === 'guide' ? `第 ${s.guide + 1} / 3 步` : prompt.from === 'steps' ? '你步骤清单里的下一步' : '给自己一个起点'}
+                {mode === 'guide' ? `第 ${s.guide + 1} / 3 步` : lead.by === 'ai' ? '给自己一个起点' : prompt.from === 'steps' ? '你步骤清单里的下一步' : '给自己一个起点'}
+                {/* F01、F02：标出来源，内置规则和模型分开 */}
+                <span className="font-normal">· {lead.by === 'ai' ? `AI 建议 · ${lead.from}` : '内置建议'}</span>
               </p>
-              <p className="mt-1 text-[16px] font-medium leading-relaxed text-ink">{prompt.text}</p>
-              {mode === 'guide' && s.guide < 2 && (
-                <button onClick={round.nextGuide} className="hit mt-1 inline-flex items-center gap-1 rounded-md text-[13px] font-medium text-accent hover:underline">
-                  下一步 <ArrowRight size={14} aria-hidden />
-                </button>
+              <p className="mt-1 text-[16px] font-medium leading-relaxed text-ink">{lead.text}</p>
+              {coachAi.pending === `${s.task}:${mode === 'guide' ? 'steps' : 'step'}` && (
+                <p className="mt-1 text-[12px] text-accent-ink-2" role="status">
+                  正在为这件事想{mode === 'guide' ? '三小步' : '一步'}…上面的建议照样可以先做。
+                </p>
+              )}
+              {aiNote && !consent && (
+                <p className="mt-1 text-[12px] text-accent-ink-2" role="status">
+                  {aiNote}
+                </p>
+              )}
+              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                {mode === 'guide' && s.guide < 2 && (
+                  <button onClick={round.nextGuide} className="hit inline-flex items-center gap-1 rounded-md text-[13px] font-medium text-accent hover:underline">
+                    下一步 <ArrowRight size={14} aria-hidden />
+                  </button>
+                )}
+                {ownLead && coachAi.usable && !coachAi.pending && (
+                  <button
+                    onClick={() => requestAi(mode === 'guide' ? 'steps' : 'step', undefined, lead.text)}
+                    className="hit inline-flex items-center gap-1 rounded-md text-[13px] font-medium text-accent hover:underline"
+                  >
+                    {lead.by === 'ai' ? (mode === 'guide' ? '换一组' : '换一个') : mode === 'guide' ? '让 AI 按这件事想三小步' : '让 AI 按这件事想一步'}
+                  </button>
+                )}
+                {/* F07：AI 的三小步是这一轮的临时建议，本人确认才写进正式的步骤清单 */}
+                {mode === 'guide' && lead.by === 'ai' && task && task.status !== 'done' && !writeBack && JSON.stringify(task.steps ?? []) !== JSON.stringify(s.ai?.steps ?? []) && (
+                  <button onClick={() => setWriteBack(true)} className="hit inline-flex items-center gap-1 rounded-md text-[13px] text-accent-ink-2 hover:underline">
+                    写进步骤清单…
+                  </button>
+                )}
+              </div>
+              {writeBack && task && s.ai?.steps && (
+                <div className="mt-2 rounded-lg bg-surface px-3 py-2 text-[13px] leading-relaxed text-ink-2">
+                  <p>{task.steps?.length ? `会替换这件事现在的 ${task.steps.length} 步（已经勾掉的也会清掉）。确定写进去吗？` : '把这三步写进这件事的步骤清单？'}</p>
+                  <div className="mt-1.5 flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        dispatch({ type: 'set_steps', taskId: task.id, steps: s.ai!.steps!.map((text) => ({ text, done: false })), by: 'user' })
+                        setWriteBack(false)
+                        showToast('已写进步骤清单，可以在事情详情里再改')
+                      }}
+                    >
+                      写进去
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setWriteBack(false)}>
+                      先不
+                    </Button>
+                  </div>
+                </div>
               )}
               {/* A07：为什么这样提示（和“为什么做这件事”分开） */}
               <p className="mt-1.5 text-[12px] text-accent-ink-2">为什么这样提示：{auto ? reasonText(auto.reason) : MODE_NOTE[s.mode]}</p>
@@ -283,9 +374,37 @@ export function RoundView() {
             </div>
           )}
 
+          {consent && task && coachAi.status && (
+            <AiConsent
+              status={coachAi.status}
+              title={task.title}
+              reason={consent.reason}
+              hasCurrent={!!consent.current}
+              onOnce={() => {
+                const c = consent
+                setConsent(null)
+                void runAi(c.kind, c.reason, c.current, true)
+              }}
+              onAlways={async () => {
+                const c = consent
+                setConsent(null)
+                if (await coachAi.grant()) void runAi(c.kind, c.reason, c.current, false)
+                else setAiNote('没能保存许可，这次没有发送')
+              }}
+              onCancel={() => setConsent(null)}
+            />
+          )}
+
           <TrialClock s={s} onEnd={round.endTrial} />
 
-          {(helpOpen || s.reason) && task && <HelpPanel task={task} s={s} onClose={() => setHelpOpen(false)} />}
+          {(helpOpen || s.reason) && task && (
+            <HelpPanel
+              task={task}
+              s={s}
+              onClose={() => setHelpOpen(false)}
+              ai={coachAi.usable ? { pending: coachAi.pending === `${s.task}:stuck`, note: aiNote, ask: (reason, current) => requestAi('stuck', reason, current) } : undefined}
+            />
+          )}
 
           <Pad
             s={s}
@@ -454,11 +573,74 @@ function AltDraft({ taskId, text }: { taskId: string; text: string }) {
   )
 }
 
+/* ---------------- 让 AI 来想：先说清楚发什么、发到哪里（F09） ---------------- */
+
+function AiConsent({
+  status,
+  title,
+  reason,
+  hasCurrent,
+  onOnce,
+  onAlways,
+  onCancel,
+}: {
+  status: AiStatus
+  title: string
+  reason?: HelpReason
+  hasCurrent: boolean
+  onOnce: () => void
+  onAlways: () => void
+  onCancel: () => void
+}) {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => ref.current?.focus({ preventScroll: false }), [])
+  return (
+    <section ref={ref} tabIndex={-1} aria-labelledby="ai-consent-title" className="mt-4 animate-rise rounded-xl border border-line bg-surface p-4 outline-none">
+      <h2 id="ai-consent-title" className="text-[15px] font-semibold text-ink">
+        {status.stale ? '模型服务换过了，再确认一次？' : '让 AI 来想？'}
+      </h2>
+      <p className="mt-1 text-[14px] leading-relaxed text-ink-2">
+        会发送到 <span className="font-medium text-ink">{status.conn?.dest}</span>（{status.conn?.name}）：任务标题“{title}”
+        {reason ? `、卡住的原因“${HELP[reason].label}”` : ''}
+        {hasCurrent ? '，以及页面上已经给出的建议（用来避免重复）' : ''}。
+      </p>
+      <p className="mt-1 text-[12px] leading-relaxed text-muted">
+        随手写、自己写的第一步、给下次的留话和草稿都不会发送。请确认标题里没有不想发出去的内容，模型服务可能收费。选“以后都直接发送”后，用“给我一步”“逐步引导”开始和点“我卡住了”时会自动请 AI 想；在“档案与数据”里可以改回每次询问。换了模型服务或地址会重新问。
+      </p>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        {/* 一屏只有一个主按钮（“结束本轮”），这里都用次要按钮 */}
+        <Button variant="secondary" onClick={onOnce}>
+          这次发送
+        </Button>
+        <Button variant="ghost" className="max-sm:bg-sunken/70" onClick={onAlways}>
+          以后都直接发送
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
+          取消
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 /* ---------------- 我卡住了：七种原因（D01–D07） ---------------- */
 
-function HelpPanel({ task, s, onClose }: { task: Task; s: Session; onClose: () => void }) {
+function HelpPanel({
+  task,
+  s,
+  onClose,
+  ai,
+}: {
+  task: Task
+  s: Session
+  onClose: () => void
+  /** P5：可以请 AI 针对这个卡点换个办法（F08）；本机档案、演示账号、没连模型时没有 */
+  ai?: { pending: boolean; note: string; ask: (reason: HelpReason, current: string) => void }
+}) {
   const { round, dispatch, showToast } = useApp()
   const reason = s.reason
+  // 先给内置的办法，立刻显示，不等任何计时（F08）；AI 换过的办法对得上这个原因才用
+  const tip = tipOf(s)
   const close = () => {
     round.clearHelp()
     onClose()
@@ -496,7 +678,19 @@ function HelpPanel({ task, s, onClose }: { task: Task; s: Session; onClose: () =
           <h2 id="round-help-title" className="text-[15px] font-semibold text-ink">
             {HELP[reason].label}
           </h2>
-          <p className="mt-1 text-[14px] leading-relaxed text-ink-2">{HELP[reason].tip}</p>
+          <p className="mt-1 text-[14px] leading-relaxed text-ink-2">{tip!.text}</p>
+          <p className="mt-0.5 text-[12px] text-muted">{tip!.by === 'ai' ? `AI 建议 · ${tip!.from}` : '内置建议'}</p>
+          {ai?.pending && (
+            <p className="mt-0.5 text-[12px] text-muted" role="status">
+              正在想一个更贴合的办法…上面这个可以先试。
+            </p>
+          )}
+          {ai && !ai.pending && ai.note && <p className="mt-0.5 text-[12px] text-muted">{ai.note}</p>}
+          {ai && !ai.pending && (
+            <button onClick={() => ai.ask(reason, tip!.text)} className="hit mt-1 inline-flex items-center gap-1 rounded-md text-[13px] font-medium text-accent hover:underline">
+              <Sparkles size={13} aria-hidden /> {tip!.by === 'ai' ? '换一个' : '问 AI 换个办法'}
+            </button>
+          )}
         </div>
         <IconButton label="收起" onClick={close}>
           <X size={17} aria-hidden />

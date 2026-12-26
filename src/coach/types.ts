@@ -139,6 +139,11 @@ export type CoachEventType =
   | 'decision'
   /** P4：这一轮的自动提示计划作废（关掉自适应、换成固定方式），之后不再补发 */
   | 'plan_cancel'
+  /**
+   * P5：请过一次 AI 建议（ask：step 一步 / steps 三小步 / stuck 针对卡点；result：ok 或失败原因）。不记文字。
+   * 和有效编辑、粘贴、自拟第一步分开记账（F04）：AI 填进来的建议不是用户动笔，也不算一次新的提示曝光
+   */
+  | 'ai_suggest'
 
 export type EventValue = string | number | boolean | null
 
@@ -244,6 +249,8 @@ export interface Round {
   firstAnyBreakAt?: string
   /** P4：自动提示计划作废了 */
   planCancelled: boolean
+  /** P5：这一轮拿到过几次 AI 建议（只计数，不是动手证据，F04） */
+  aiSuggest?: number
 }
 
 /** 为什么这一轮不能用来训练 */

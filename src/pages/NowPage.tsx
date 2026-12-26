@@ -46,7 +46,7 @@ import {
   useBackHandler,
   visitGapDays,
 } from '../state/store'
-import { aiHelp, planDirection, stuckAdjust, type PlanTemplate } from '../lib/mockAI'
+import { aiHelp, planDirection, SOURCE_NOTE, stuckAdjust, type PlanTemplate } from '../lib/mockAI'
 import { hasDirection } from '../data/seed'
 import { RoutePreview } from './PlanPage'
 import { clockLabel, dueLabel, daysFromToday, greeting, minutesOf, relativeTime, savedAtLabel } from '../lib/dates'
@@ -835,7 +835,7 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
           <p className="mt-3 flex items-start gap-2 text-[15px] leading-relaxed text-ink-2">
             <ListChecks size={16} aria-hidden className="mt-[3px] shrink-0 text-muted" />
             <span>
-              {task.stepsBy === 'ai' ? `AI 拆成了 ${steps.length} 步` : `一共 ${steps.length} 步`} · 第一步：
+              {task.stepsBy === 'ai' ? `按内置规则拆成了 ${steps.length} 步` : `一共 ${steps.length} 步`} · 第一步：
               <span className="font-medium text-ink">{steps[0]}</span>
             </span>
           </p>
@@ -1112,7 +1112,7 @@ function ProcessingSteps({ task, step }: { task: Task; step: number }) {
   return (
     <div className="rounded-xl bg-canvas p-4" role="status" aria-live="polite">
       <p className="mb-3 flex items-center gap-2 text-[13px] font-medium text-accent-ink">
-        <Sparkles size={15} aria-hidden className="text-accent" /> AI 正在准备草稿…
+        <Sparkles size={15} aria-hidden className="text-accent" /> 正在按内置模板准备草稿…
       </p>
       <ol className="space-y-2.5">
         {labels.map((l, i) => {
@@ -1614,7 +1614,7 @@ function SelfDoView({ task }: { task: Task }) {
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <h2 id="steps-title" className="text-[13px] font-medium text-ink-2">
             一步一步来，做完一步点一下
-            {task.stepsBy === 'ai' && <span className="ml-1.5 font-normal text-muted">· AI 拆的，可以改</span>}
+            {task.stepsBy === 'ai' && <span className="ml-1.5 font-normal text-muted">· {SOURCE_NOTE.steps}</span>}
           </h2>
           <button onClick={() => openTask(task.id, { editSteps: true })} className="hit inline-flex items-center gap-1 rounded-md py-0.5 text-[13px] font-medium text-accent hover:underline">
             <PenLine size={13} aria-hidden /> 改步骤

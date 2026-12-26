@@ -28,6 +28,7 @@ import {
   type Session,
 } from './session'
 import type { Burden, StartMode } from './types'
+import { applyAi, type AiKind, type AiResult } from './ai'
 
 /*
  * 把“本轮”面板接进页面（store.tsx 里调用一次）：开始、暂停、续做、结束、稍后做队列，
@@ -74,6 +75,13 @@ export interface RoundApi {
   clearHelp: () => void
   setMissing: (text: string) => void
   setQuiet: (on: boolean) => void
+  /**
+   * P5：记一次 AI 建议的结果（只记种类和结果），拿到了就存进这一轮的临时建议（只换提示那一块，不动随手写）。
+   * task 是请求发出时的那件事：这一轮已经换了一件事、结束了，迟到的结果直接丢掉
+   */
+  aiResult: (task: string, ask: AiKind, result: AiResult, reason?: HelpReason) => boolean
+  /** P5：丢掉这一轮里 AI 给的临时建议，回到内置建议 */
+  clearAi: () => void
   startTrial: (minutes: number, reason: string) => void
   endTrial: () => void
   /** 结束本轮（ended）或稍后继续（parked）。没有会话（原版的“我来做”）时只结束陪跑轮次、留话存进草稿 */
@@ -463,6 +471,22 @@ export function useRound(o: Opts): RoundApi {
         x.quiet = on
       })
     },
+    aiResult: (task, ask, result, reason) => {
+      const s = current()
+      if (!s || s.task !== task) return false
+      ev('ai_suggest', { ask, result: result.ok ? 'ok' : result.why })
+      if (!result.ok) return false
+      let used = false
+      patch((x) => {
+        used = applyAi(x, task, ask, result, reason)
+        return used ? undefined : false
+      })
+      return used
+    },
+    clearAi: () =>
+      patch((x) => {
+        delete x.ai
+      }),
     startTrial: (minutes, reason) => {
       ev('try_start', { minutes, reason })
       patch((x) => {

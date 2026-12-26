@@ -58,6 +58,8 @@ const DATA_KEYS: Record<string, string[]> = {
   // P4 自适应陪跑的决策快照：只有数字、枚举和真假，理由是代码不是文字
   decision: ['arm', 'best', 'cap', 'n', 'nNext', 'nBurden', 'reason', 'period', 'effort', 'pStart', 'pNext', 'pBurden', 'unc', 'eps', 'draw', 'explored', 'policy', 'model', 'version'],
   plan_cancel: [],
+  // P5：请过一次 AI 建议。只有种类和结果，不收标题、建议原文
+  ai_suggest: ['ask', 'result'],
 }
 /** 这些键的值是前端生成的编号（任务、轮次），不是枚举 */
 const ID_KEYS = new Set(['task', 'parent'])
@@ -81,6 +83,8 @@ const ENUM_VALUES: Record<string, ReadonlySet<string>> = {
   status: new Set(['completed', 'ended', 'parked', 'left', 'interrupted']),
   entry: new Set(['self', 'stuck', 'ai', 'focus', 'round', 'quick']),
   scope: new Set(['current', 'history']),
+  ask: new Set(['step', 'steps', 'stuck']),
+  result: new Set(['ok', 'offline', 'timeout', 'down', 'stale', 'required', 'bad', 'not_ready', 'off', 'cancelled']),
 }
 
 export function checkCoachEvent(x: unknown, now = Date.now()): CoachRow | string {

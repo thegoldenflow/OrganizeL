@@ -17,6 +17,7 @@ import { bindActivityPageHide, flushActivityNow, forgetActivityQueue, record, re
 import { activitiesFor } from './activityRules'
 import { artifactById, inboxItems, reducer, taskById, uid, withFocusSteps, type Action, type WorkVia } from './reducer'
 import { askNotifyPermission, systemNotify, useReminders, type RemindersApi } from './useReminders'
+import { useCoachAi, type CoachAiApi } from '../coach/useCoachAi'
 
 // 选择器、reducer 都在 reducer.ts（纯函数，可以在 Node 里测），这里接着导出，页面照旧从 store 引
 export * from './reducer'
@@ -116,6 +117,8 @@ interface AppContextValue {
   cancelPlan: (taskId: string, reason: 'start' | 'cancel') => void
   /** 到点提醒（P5，E01、E04、E05）：每件事的约定各自提醒，同一版约定最多一次 */
   reminders: RemindersApi
+  /** 陪跑里的 AI 建议（P5，F06–F10）：模型服务状态、本人的发送许可、正在等的请求 */
+  coachAi: CoachAiApi
   /** 新手引导卡片：first 是第一次打开时自动出现在首页 */
   onboarding: false | 'first'
   setOnboarding: (v: false | 'first') => void
@@ -218,6 +221,11 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
   })
   const coachRef = useRef(coach)
   coachRef.current = coach
+  const coachAi = useCoachAi({
+    scope: coach.identity.scope,
+    off: !!coach.settings.aiOff,
+    setOff: (off) => coachRef.current.setSettings({ aiOff: off }),
+  })
   /** 已经提示过“另一个窗口正在陪跑”的事：同一件事只提示一次 */
   const blockedShown = useRef(new Set<string>())
   const roundRef = useRef<RoundApi | null>(null)
@@ -609,7 +617,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
         setProcessing(null)
         setDrawer({ type: 'artifact', id: artifactId })
         if (reworking) {
-          showToast('AI 补完了草稿，你改过的部分都保留了', () => {
+          showToast('按内置模板补完了草稿，你改过的部分都保留了', () => {
             rawDispatch({ type: 'load', state: cur })
             track({ type: 'undo', taskId, data: { what: 'rework', artifactId } })
             showToast('已撤销，草稿回到补完之前')
@@ -826,6 +834,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
       bookPlan,
       cancelPlan,
       reminders,
+      coachAi,
       onboarding,
       setOnboarding,
       startTour,
@@ -855,7 +864,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
       reportStarted,
       round,
     }),
-    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, reminders, onboarding, setOnboarding, startTour, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage, user, signOut, coach, conflictCopy, restoreConflictCopy, discardConflictCopy, clearProfile, reportStarted, round],
+    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, reminders, coachAi, onboarding, setOnboarding, startTour, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage, user, signOut, coach, conflictCopy, restoreConflictCopy, discardConflictCopy, clearProfile, reportStarted, round],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

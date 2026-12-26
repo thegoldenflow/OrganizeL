@@ -79,7 +79,10 @@ export type Action =
   | { type: 'set_energy'; energy: AppState['energy']; via?: 'menu' | 'assistant' | 'stuck'; taskId?: string }
   | { type: 'draft_ready'; taskId: string; artifactId: string; draft: ReturnType<typeof draftFor> }
   | { type: 'update_artifact'; id: string; after: string }
-  | { type: 'adopt'; artifactId: string }
+  /**
+   * 采用草稿。replaceSteps：拆解建议要替换本人改过的步骤时，本人已经确认过（F04：步骤建议不能覆盖没确认的手改）
+   */
+  | { type: 'adopt'; artifactId: string; replaceSteps?: boolean }
   | { type: 'complete_task'; taskId: string; note?: string }
   | { type: 'set_adjust'; taskId: string; adjust?: Adjust }
   | { type: 'update_check'; taskId: string; checkId: string; value: string }
@@ -197,6 +200,10 @@ function aiStepsPatch(t: Task): Partial<Task> {
 export const planAddNote = (t: Task) => (t.steps?.length ? '' : '，先存着没拆，要拆时在规划页点“拆解”')
 
 /** 规划里还没拆成步骤的事：没做完、没有步骤。用到时（成了当前行动）会自动拆 */
+/** 采用拆解建议会不会覆盖本人改过的步骤（F04）：有本人定过的步骤、而且和建议不一样 */
+export const needsReplaceConfirm = (t: Task, steps: string[]) =>
+  t.stepsBy === 'user' && !!t.steps?.length && (t.steps.length !== steps.length || t.steps.some((x, i) => x !== steps[i]))
+
 export const needsBreakdown = (t: Task) => t.bucket === 'plan' && t.status !== 'done' && !t.steps?.length
 
 /** 拆一个之前存着的方向时，replan 要不要清掉它：明说是从存着的拆的，或者就是同一句话 */
@@ -287,6 +294,8 @@ function baseReducer(s: AppState, a: Action): AppState {
         // 采用拆解 = 把这几步写进这件事；事情本身还没做，不算完成
         const steps = parseSteps(art.after)
         if (!steps.length) return s
+        // 整合 P5（F04）：本人改过的步骤，没确认就不替换（界面上先问一句）
+        if (needsReplaceConfirm(task, steps) && !a.replaceSteps) return s
         const out = patchTask({ ...s, artifacts }, task.id, { steps, stepsDone: [], stepsBy: 'user', status: task.status === 'draft' ? 'todo' : task.status })
         return {
           ...out,

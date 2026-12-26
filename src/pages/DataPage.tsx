@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { CloudUpload, Copy, HardDrive, Sparkles, Trash2, UserRound } from 'lucide-react'
 import { Button, SectionHeader, cx } from '../components/ui'
 import { useApp } from '../state/store'
@@ -65,6 +65,7 @@ export function DataPage() {
         <StartPrefs />
         <AutoSection />
         <RemindSection />
+        <AiSection />
         <CoachRecords />
         <SyncSection />
         <ConflictSection />
@@ -193,6 +194,102 @@ function Toggle({ id, label, hint, checked, onChange, disabled }: { id: string; 
         <span className="block text-[13px] leading-relaxed text-muted">{hint}</span>
       </span>
     </label>
+  )
+}
+
+/**
+ * 陪跑里的 AI 建议（P5，F05、F09）：模型连接是全站共用的（侧栏“AI 模型”里管理），
+ * 这里只管本人的发送许可：默认每次问；可以“以后都直接发送”，随时改回；也可以整个关掉，只用内置建议
+ */
+function AiSection() {
+  const { identity, coachAi, showToast } = useApp()
+  const [busy, setBusy] = useState(false)
+  const s = coachAi.status
+  // 打开设置时重新问一次：连接可能刚在“AI 模型”里换过
+  useEffect(() => {
+    void coachAi.refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const why: Record<string, string> = {
+    no_connection: '还没有添加模型连接，在侧栏“AI 模型”里添加。',
+    disabled: '默认的模型连接停用了。',
+    no_model: '默认的模型连接还没选模型。',
+    no_key: '默认的模型连接还没填 Key。',
+    master_key: '服务器的主密钥有问题，Key 解不开。',
+  }
+  return (
+    <section aria-labelledby="ai-title" className={card}>
+      <SectionHeader
+        title={<span id="ai-title">陪跑里的 AI 建议</span>}
+        hint="“给我一步”“逐步引导”和“我卡住了”可以请 AI 按这件事来想。先给内置建议，AI 的建议回来了再替换；失败、超时、离线都退回内置建议，写的内容不动。自适应陪跑的自动提示始终用固定文案。"
+      />
+      {identity.scope !== 'account' ? (
+        <p className="text-[13px] leading-relaxed text-muted">{identity.scope === 'demo' ? '演示账号' : '本机档案'}不连模型，只用内置建议，不会发送任何内容。</p>
+      ) : (
+        <>
+          <Toggle
+            id="ai-on"
+            label="在陪跑里提供 AI 建议"
+            hint="关掉后只用内置建议，正在等的请求会取消。关掉不会撤回或恢复发送许可。"
+            checked={!coachAi.off}
+            onChange={(v) => coachAi.setOff(!v)}
+          />
+          <div className="mt-2 rounded-xl bg-canvas p-4 text-[13px] leading-relaxed text-ink-2">
+            {!s ? (
+              <p>还没拿到模型服务的状态（可能离线）。</p>
+            ) : !s.ready || !s.conn ? (
+              <p>{why[s.why ?? ''] ?? '模型服务现在不可用。'}现在只用内置建议。</p>
+            ) : (
+              <>
+                <p>
+                  模型服务：<span className="font-medium text-ink">{s.conn.name}</span>（{s.conn.dest}）
+                </p>
+                <p className="mt-1">只会发送：任务标题、卡住的原因、页面上已经给出的建议。随手写、自己写的第一步、给下次的留话、草稿和实验内容都不发送。</p>
+                <p className="mt-1">
+                  {coachAi.trusted
+                    ? '已允许直接发送到这个服务。'
+                    : s.stale
+                      ? '模型服务或地址换过了，之前的许可不再有效，下次会先问你。'
+                      : '每次发送前都会先问你。'}
+                </p>
+                <div className="mt-2">
+                  {coachAi.trusted ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true)
+                        const ok = await coachAi.revoke()
+                        setBusy(false)
+                        showToast(ok ? '已改回每次先问你' : '没改成，请再试一次')
+                      }}
+                    >
+                      改回每次询问
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy || coachAi.off}
+                      onClick={async () => {
+                        setBusy(true)
+                        const ok = await coachAi.grant()
+                        setBusy(false)
+                        showToast(ok ? `以后直接发送到 ${s.conn!.dest}` : '没保存成，模型服务可能刚换过，请看清再确认')
+                      }}
+                    >
+                      以后都直接发送
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+          <p className="mt-2 text-[12px] leading-relaxed text-muted">许可只属于这个账号、这个模型服务和地址：换账号、换模型服务、改地址都会重新问；备份里不带许可。</p>
+        </>
+      )}
+    </section>
   )
 }
 

@@ -26,3 +26,5 @@ export function mountAi(app: Express, ...guards: RequestHandler[]) {
 
 export { chat, testConnection, type ChatInput, type ChatOutput } from './service.ts'
 export { AiError, type AiErrorCode } from './errors.ts'
+/** 默认连接（只读）：别的功能要知道“现在会发到哪里”时用，例如陪跑的发送许可（server/coachAi.ts） */
+export { getDefaultConnection, type ConnectionRow } from './repo.ts'

@@ -10,6 +10,16 @@
 import type { Adjust, Artifact, Bucket, Category, StuckReason, Task } from '../data/types'
 import { parseDue } from './dates'
 
+/**
+ * 整合 P5（F01、F02）：这里的建议、草稿、拆解、整理都是内置规则和模板生成的，不调用模型。
+ * 页面上显示这些内容时用下面的说法标出来源，不能让人以为调用了模型；真正调用模型的只有陪跑里的 AI 建议（coach/ai.ts）
+ */
+export const SOURCE_NOTE = {
+  draft: '这份草稿由内置模板按示例生成，没有调用模型。',
+  steps: '内置规则拆的，可以改',
+  assistant: '回复由内置规则生成，不调用模型',
+} as const
+
 export const EXAMPLE_ROLE = 'AI 应用工程师 · 星河科技（示例岗位，虚构）'
 
 export const PROJECT_BEFORE = `校园二手书交易平台（2024.03 – 2024.06）

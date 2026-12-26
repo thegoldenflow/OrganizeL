@@ -28,7 +28,7 @@ import { movePlanNote } from '../lib/remind'
 import { Button, CategoryTag, Pill, SectionHeader, cx, menuItem, menuPanel } from '../components/ui'
 import { useMenu } from '../lib/hooks'
 import { routeCaption } from '../lib/progress'
-import { breakdownFor, directionKind, planDirection, type PlanTemplate } from '../lib/mockAI'
+import { breakdownFor, directionKind, planDirection, SOURCE_NOTE, type PlanTemplate } from '../lib/mockAI'
 import { hasDirection } from '../data/seed'
 import { track } from '../lib/activity'
 
@@ -598,7 +598,7 @@ function ActionRow({ task, canUp, canDown }: { task: Task; canUp: boolean; canDo
   const breakDown = () => {
     const snap = state
     dispatch({ type: 'break_down', taskId: task.id })
-    showToast(`拆成了 ${breakdownFor(task).steps.length} 步，AI 拆的，可以改`, () => {
+    showToast(`拆成了 ${breakdownFor(task).steps.length} 步，${SOURCE_NOTE.steps}`, () => {
       dispatch({ type: 'load', state: snap })
       track({ type: 'undo', taskId: task.id, data: { what: 'break_down' } })
       showToast('已撤销')
