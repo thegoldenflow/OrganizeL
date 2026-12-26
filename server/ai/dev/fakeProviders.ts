@@ -99,8 +99,17 @@ function lastUserText(flavor: Flavor, body: Record<string, unknown>) {
   return typeof last === 'string' ? last : ''
 }
 
+/**
+ * 模型名带 coach 的：扮演陪跑建议（server/coachAi.ts 的测试用）。系统提示要“三小步”就回三行，否则回一个动作；
+ * 模型名带 coach-bad 的回一段不合格的长文字，测输出检查
+ */
+function coachText(body: Record<string, unknown>) {
+  if (String(body.model).includes('coach-bad')) return '这是一段很长很长的说明，不是一个具体的动作，'.repeat(4)
+  return JSON.stringify(body).includes('三小步') ? '1. 打开要用的文件\n2. 写下第一句\n3. 存一下' : '先打开要用的文件，写下第一句。'
+}
+
 function reply(flavor: Flavor, body: Record<string, unknown>, refuse: boolean) {
-  const text = `收到：${lastUserText(flavor, body)}`
+  const text = String(body.model).includes('coach') ? coachText(body) : `收到：${lastUserText(flavor, body)}`
   const model = String(body.model)
   switch (flavor) {
     case 'anthropic':

@@ -6,7 +6,9 @@ import {
   Check,
   ChevronDown,
   CircleHelp,
+  Database,
   Footprints,
+  HardDrive,
   Inbox,
   ListTodo,
   LogOut,
@@ -26,6 +28,8 @@ import { todayLabel } from '../lib/dates'
 import { useMenu } from '../lib/hooks'
 import { THEMES, setTheme, useTheme } from '../lib/theme'
 import { cx, menuItem, menuPanel } from './ui'
+import { rememberLocalProfile } from '../lib/account'
+import { readDirectory } from '../coach/profiles'
 
 export const NAV: { id: Page; label: string; icon: ReactNode; iconSm: ReactNode }[] = [
   { id: 'now', label: '现在', icon: <Footprints size={18} aria-hidden />, iconSm: <Footprints size={22} aria-hidden /> },
@@ -35,7 +39,7 @@ export const NAV: { id: Page; label: string; icon: ReactNode; iconSm: ReactNode 
   { id: 'done', label: '做到了', icon: <Trophy size={18} aria-hidden />, iconSm: <Trophy size={22} aria-hidden /> },
 ]
 
-export const PAGE_TITLE: Record<Page, string> = { now: '现在', plan: '规划', inbox: '待整理', progress: '进展', done: '做到了', all: '全部事项', ai: 'AI 模型' }
+export const PAGE_TITLE: Record<Page, string> = { now: '现在', plan: '规划', inbox: '待整理', progress: '进展', done: '做到了', all: '全部事项', ai: 'AI 模型', data: '档案与数据', lab: '研究与实验' }
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
@@ -66,6 +70,12 @@ export function SkipLink() {
       跳到主要内容
     </button>
   )
+}
+
+/** 数据存在哪：侧栏底部、菜单里都用这一句 */
+function storageLine(storage: string) {
+  if (storage === 'device') return '只存在这台设备上（本机档案）'
+  return storage === 'db' ? '数据存在 PostgreSQL' : '没连上数据库，这次只存在本机'
 }
 
 export function Sidebar() {
@@ -113,8 +123,8 @@ export function Sidebar() {
           <span className="flex-1 text-left">全部事项</span>
           <span className="text-[12px] tabular-nums">{openCount}</span>
         </button>
-        {/* 演示账号免密就能进，服务器不让它用 AI 连接，入口也不显示 */}
-        {!user.isDemo && (
+        {/* 演示账号免密就能进，服务器不让它用 AI 连接，入口也不显示；本机档案不连服务器，也没有 */}
+        {!user.isDemo && !user.local && (
           <button
             onClick={() => go('ai')}
             aria-current={page === 'ai' ? 'page' : undefined}
@@ -127,12 +137,23 @@ export function Sidebar() {
             <span className="flex-1 text-left">AI 模型</span>
           </button>
         )}
+        <button
+          onClick={() => go('data')}
+          aria-current={page === 'data' ? 'page' : undefined}
+          className={cx(
+            'group flex h-9 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors',
+            page === 'data' ? 'bg-surface font-semibold text-ink shadow-[var(--shadow-card)] ring-1 ring-line' : 'text-muted hover:bg-sunken hover:text-ink',
+          )}
+        >
+          <Database size={16} aria-hidden className={page === 'data' ? 'text-accent' : undefined} />
+          <span className="flex-1 text-left">档案与数据</span>
+        </button>
       </nav>
 
       <p className="mt-auto px-2 text-[12px] leading-relaxed text-muted">
-        {user.isDemo ? '演示账号 · 虚构示例' : <span className="break-all">账号：{user.username}</span>}
+        {user.isDemo ? '演示账号 · 虚构示例' : <span className="break-all">{user.local ? '本机档案' : '账号'}：{user.username}</span>}
         <br />
-        {storage === 'db' ? '数据存在 PostgreSQL' : '没连上数据库，这次只存在本机'}
+        {storageLine(storage)}
       </p>
     </aside>
   )
@@ -207,7 +228,7 @@ const SCENARIOS: { id: Scenario; label: string; hint: string }[] = [
 
 /** 顶部低调标识“演示数据”，同时也是切换演示场景的菜单 */
 function DemoMenu() {
-  const { state, loadScenario, resetDemo, startTour, storage, signOut } = useApp()
+  const { state, loadScenario, resetDemo, startTour, storage, signOut, go } = useApp()
   const m = useMenu()
   const [leaving, setLeaving] = useState(false)
   return (
@@ -228,7 +249,7 @@ function DemoMenu() {
         <div {...m.listProps} aria-label="演示场景" className={cx(menuPanel, 'right-0 top-[calc(100%+6px)] w-[min(300px,calc(100vw-24px))] origin-top-right')}>
           <div className="px-3 pb-1.5 pt-2 text-[12px] font-medium text-muted">界面里都是虚构示例 · 切换演示场景</div>
           <div className="px-3 pb-1.5 text-[12px] text-muted">
-            {storage === 'db' ? '数据存在 PostgreSQL' : '没连上数据库，这次只存在本机'}
+            {storageLine(storage)}
           </div>
           {SCENARIOS.map((s) => {
             const active = state.scenario === s.id
@@ -265,6 +286,18 @@ function DemoMenu() {
             <RotateCcw size={15} className="text-muted" aria-hidden />
             重置演示
             <span className="ml-auto text-[12px] text-muted">恢复初始示例</span>
+          </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              m.close(false)
+              go('data')
+            }}
+            className={cx(menuItem, 'items-center')}
+          >
+            <Database size={15} className="text-muted" aria-hidden />
+            档案与数据
+            <span className="ml-auto text-[12px] text-muted">陪跑记录</span>
           </button>
           <button
             role="menuitem"
@@ -342,6 +375,18 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
             role="menuitem"
             onClick={() => {
               m.close(false)
+              go('data')
+            }}
+            className={cx(menuItem, 'items-center')}
+          >
+            <Database size={15} className="text-muted" aria-hidden />
+            档案与数据
+            <span className="ml-auto text-[12px] text-muted">同步、清空</span>
+          </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              m.close(false)
               startTour()
             }}
             className={cx(menuItem, 'items-center')}
@@ -360,6 +405,96 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
           >
             <LogOut size={15} className="text-muted" aria-hidden />
             退出登录
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** 本机档案的菜单：现在是哪个档案、切换到别的档案、档案与数据、离开档案 */
+function ProfileMenu({ compact = false }: { compact?: boolean }) {
+  const { user, identity, startTour, signOut, go, coach } = useApp()
+  const m = useMenu()
+  const others = readDirectory(localStorage).people.filter((p) => p.id !== identity.profile)
+  const name = user.username
+  return (
+    <div className={cx('relative', m.open && 'z-40')} ref={m.rootRef}>
+      <button
+        {...m.triggerProps}
+        data-tour="account"
+        aria-label={`本机档案：${name}，点开可以切换档案`}
+        className={cx(
+          'inline-flex h-8 max-w-[160px] items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium transition-colors touch:h-11',
+          m.open ? 'bg-sunken text-ink' : 'text-ink-2 hover:bg-sunken hover:text-ink',
+        )}
+      >
+        <HardDrive size={16} aria-hidden className="shrink-0" />
+        {!compact && <span className="truncate">{name}</span>}
+      </button>
+      {m.open && (
+        <div {...m.listProps} aria-label="本机档案" className={cx(menuPanel, 'right-0 top-[calc(100%+6px)] w-[min(280px,calc(100vw-24px))] origin-top-right')}>
+          <div className="px-3 pb-1.5 pt-2">
+            <div className="truncate text-[14px] font-medium text-ink">{name}</div>
+            <div className="text-[12px] text-muted">本机档案 · 只存在这台设备上，没有密码</div>
+          </div>
+          {others.length > 0 && (
+            <>
+              <div className="my-1.5 h-px bg-line" />
+              <div className="px-3 pb-1 text-[12px] font-medium text-muted">切换到</div>
+              {others.map((p) => (
+                <button
+                  key={p.id}
+                  role="menuitem"
+                  onClick={() => {
+                    m.close(false)
+                    coach.closePage()
+                    rememberLocalProfile(p.id)
+                    location.reload()
+                  }}
+                  className={cx(menuItem, 'items-center')}
+                >
+                  <HardDrive size={15} className="text-muted" aria-hidden />
+                  <span className="truncate">{p.name}</span>
+                </button>
+              ))}
+            </>
+          )}
+          <div className="my-1.5 h-px bg-line" />
+          <button
+            role="menuitem"
+            onClick={() => {
+              m.close(false)
+              go('data')
+            }}
+            className={cx(menuItem, 'items-center')}
+          >
+            <Database size={15} className="text-muted" aria-hidden />
+            档案与数据
+            <span className="ml-auto text-[12px] text-muted">新建、改名、清空</span>
+          </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              m.close(false)
+              startTour()
+            }}
+            className={cx(menuItem, 'items-center')}
+          >
+            <CircleHelp size={15} className="text-muted" aria-hidden />
+            新手引导
+          </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              m.close(false)
+              void signOut()
+            }}
+            className={cx(menuItem, 'items-center')}
+          >
+            <LogOut size={15} className="text-muted" aria-hidden />
+            离开本机档案
+            <span className="ml-auto text-[12px] text-muted">回到登录页</span>
           </button>
         </div>
       )}
@@ -431,7 +566,7 @@ export function TopBar() {
         <Logo compact />
         <div className="ml-auto flex items-center gap-2">
           <EnergyToggle align="right" />
-          {user.isDemo ? <DemoMenu /> : <AccountMenu compact />}
+          {user.isDemo ? <DemoMenu /> : user.local ? <ProfileMenu compact /> : <AccountMenu compact />}
           <ThemeMenu />
         </div>
       </div>
@@ -441,7 +576,7 @@ export function TopBar() {
         <EnergyToggle />
         <div className="ml-auto flex items-center gap-2">
           {/* 演示数据和场景切换只属于演示账号（退出也在那个菜单里）；普通账号是账号菜单 */}
-          {user.isDemo ? <DemoMenu /> : <AccountMenu />}
+          {user.isDemo ? <DemoMenu /> : user.local ? <ProfileMenu /> : <AccountMenu />}
           <button
             onClick={() => setAssistantOpen(!assistantOpen)}
             aria-pressed={assistantOpen}

@@ -79,7 +79,10 @@ export type Action =
   | { type: 'set_energy'; energy: AppState['energy']; via?: 'menu' | 'assistant' | 'stuck'; taskId?: string }
   | { type: 'draft_ready'; taskId: string; artifactId: string; draft: ReturnType<typeof draftFor> }
   | { type: 'update_artifact'; id: string; after: string }
-  | { type: 'adopt'; artifactId: string }
+  /**
+   * 采用草稿。replaceSteps：拆解建议要替换本人改过的步骤时，本人已经确认过（F04：步骤建议不能覆盖没确认的手改）
+   */
+  | { type: 'adopt'; artifactId: string; replaceSteps?: boolean }
   | { type: 'complete_task'; taskId: string; note?: string }
   | { type: 'set_adjust'; taskId: string; adjust?: Adjust }
   | { type: 'update_check'; taskId: string; checkId: string; value: string }
@@ -89,8 +92,8 @@ export type Action =
   | { type: 'log_progress'; taskId?: string; title: string; detail?: string }
   /** 简洁视图里实际专注的分钟数（只在打开计时时记），累加到任务上，用来校准预计时间 */
   | { type: 'add_actual'; taskId: string; mins: number }
-  /** via: 'focus' 是在简洁视图里走神时随手记下的 */
-  | { type: 'add_item'; id: string; text: string; via?: 'focus' }
+  /** via: 'focus' 是在简洁视图里走神时随手记下的；quick 是首页“直接开始一件事”建的；round 是本轮面板里记下的念头或缺的材料（v2 整合 P2） */
+  | { type: 'add_item'; id: string; text: string; via?: 'focus' | 'quick' | 'round' }
   /** 开始做某件事（AI 先帮我做、我来做、简洁视图、卡住了）：第一次开始时记下 startedAt */
   | { type: 'start_work'; taskId: string; via: WorkVia }
   /** 在规划页某个阶段里直接加一件（不经过待整理）。先存着不拆，用到时或点“拆解”时再拆 */
@@ -130,7 +133,8 @@ export type Action =
   | { type: 'remove_win'; id: string }
 
 /** 从哪里开始做的 */
-export type WorkVia = 'ai' | 'self' | 'focus' | 'stuck'
+/** round：P2 的本轮面板（五种起步方式、五分钟观察） */
+export type WorkVia = 'ai' | 'self' | 'focus' | 'stuck' | 'round'
 
 function ev(kind: TimelineEvent['kind'], title: string, extra: Partial<TimelineEvent> = {}): TimelineEvent {
   return { id: uid('e'), at: now(), kind, title, ...extra }
@@ -196,6 +200,10 @@ function aiStepsPatch(t: Task): Partial<Task> {
 export const planAddNote = (t: Task) => (t.steps?.length ? '' : '，先存着没拆，要拆时在规划页点“拆解”')
 
 /** 规划里还没拆成步骤的事：没做完、没有步骤。用到时（成了当前行动）会自动拆 */
+/** 采用拆解建议会不会覆盖本人改过的步骤（F04）：有本人定过的步骤、而且和建议不一样 */
+export const needsReplaceConfirm = (t: Task, steps: string[]) =>
+  t.stepsBy === 'user' && !!t.steps?.length && (t.steps.length !== steps.length || t.steps.some((x, i) => x !== steps[i]))
+
 export const needsBreakdown = (t: Task) => t.bucket === 'plan' && t.status !== 'done' && !t.steps?.length
 
 /** 拆一个之前存着的方向时，replan 要不要清掉它：明说是从存着的拆的，或者就是同一句话 */
@@ -286,6 +294,8 @@ function baseReducer(s: AppState, a: Action): AppState {
         // 采用拆解 = 把这几步写进这件事；事情本身还没做，不算完成
         const steps = parseSteps(art.after)
         if (!steps.length) return s
+        // 整合 P5（F04）：本人改过的步骤，没确认就不替换（界面上先问一句）
+        if (needsReplaceConfirm(task, steps) && !a.replaceSteps) return s
         const out = patchTask({ ...s, artifacts }, task.id, { steps, stepsDone: [], stepsBy: 'user', status: task.status === 'draft' ? 'todo' : task.status })
         return {
           ...out,
@@ -360,15 +370,19 @@ function baseReducer(s: AppState, a: Action): AppState {
           ? `当前行动缩小为：${adj.smallTitle}`
           : adj.reason === 'unknown'
             ? `为“${task.title}”给出第一段示例`
-            : `换个说法，先开始 ${adj.minutes} 分钟：${adj.step}`
+            : adj.reason === 'missing'
+              ? `缺少材料，先做不依赖它的部分：${adj.step}`
+              : `换个说法，先开始 ${adj.minutes} 分钟：${adj.step}`
       const detail =
         adj.reason === 'too_big'
           ? '原因：这一步太大'
           : adj.reason === 'unknown'
             ? '原因：不知道怎么做'
-            : adj.reason === 'afraid'
-              ? '原因：担心做不好'
-              : '原因：无聊、回报太晚'
+            : adj.reason === 'missing'
+              ? '原因：缺少材料'
+              : adj.reason === 'afraid'
+                ? '原因：担心做不好'
+                : '原因：无聊、回报太晚'
       return { ...out, events: [...out.events, ev('adjust', title, { taskId: task.id, detail })] }
     }
 
@@ -428,6 +442,8 @@ function baseReducer(s: AppState, a: Action): AppState {
       return a.mins >= 1 ? patchTask(s, a.taskId, (t) => ({ actualMins: (t.actualMins ?? 0) + Math.round(a.mins) })) : s
 
     case 'add_item': {
+      // 编号是前端一次性生成的：双击、重试再派发一次也只建一件（B01）
+      if (s.tasks.some((t) => t.id === a.id)) return s
       const at = now()
       const task: Task = {
         id: a.id,
@@ -544,10 +560,8 @@ function baseReducer(s: AppState, a: Action): AppState {
             ? moveTask(out, t.id, 'plan', false)
             : patchTask(out, t.id, { bucket: 'plan', prevBucket: t.bucket, bucketAt: now(), stageId: undefined, suggestion: undefined, organizing: false })
       }
-      // 约定只跟着“当前行动”：换成别的事，原来的约定就不再成立；设为当前行动的这件也是“现在就做”
-      const prev = focusTask(s)
-      if (prev && prev.id !== t.id && prev.planAt) out = patchTask(out, prev.id, { planAt: undefined, planEventId: undefined, planCal: undefined })
-      out = patchTask(out, t.id, { planAt: undefined, planEventId: undefined, planCal: undefined })
+      // 整合 P5（E01）：约定按任务各自保留。换当前行动只是换首页上放哪一件，不取消任何一件事的约定；
+      // 原版这里会取消原来那件和新设的这件的约定（P0 基线测试记下过）。改约、明确取消、真正开始或完成才处理那一件的约定
       return {
         ...out,
         focusTaskId: t.id,

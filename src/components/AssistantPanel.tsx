@@ -3,7 +3,7 @@ import { ArrowUp, CircleCheck, FileText, Footprints, X } from 'lucide-react'
 import type { ChatAction } from '../data/types'
 import { focusTask, uid, useApp, useBackHandler } from '../state/store'
 import { hasDirection } from '../data/seed'
-import { adoptLabel, aiHelp, matchIntent } from '../lib/mockAI'
+import { adoptLabel, aiHelp, matchIntent, SOURCE_NOTE } from '../lib/mockAI'
 import { dueLabel, parseDue } from '../lib/dates'
 import { reducedMotion, useDialog, useExitGhost } from '../lib/hooks'
 import { useApplyStuck } from '../pages/NowPage'
@@ -190,7 +190,7 @@ export function AssistantPanel({ variant }: { variant: 'column' | 'overlay' }) {
           <h2 id={`assistant-title-${variant}`} tabIndex={-1} className="text-[14px] font-semibold outline-none">
             助手
           </h2>
-          <p className="text-[12px] text-muted">演示版 · 回复由本地规则生成</p>
+          <p className="text-[12px] text-muted">{SOURCE_NOTE.assistant}</p>
         </div>
         <IconButton label="收起助手" onClick={() => setAssistantOpen(false)}>
           <X size={18} aria-hidden />

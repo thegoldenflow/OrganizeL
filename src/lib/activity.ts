@@ -1,5 +1,5 @@
 import type { Activity, ActivityType } from '../data/types'
-import { storageKey } from './account'
+import { isLocalProfile, storageKey } from './account'
 import { dayOf, timeZone } from './dates'
 import { activityId } from './id'
 
@@ -9,6 +9,7 @@ import { activityId } from './id'
  * - 和整份状态（lib/sync.ts）分开发：状态会被撤销、被别的窗口的新版本换掉，行为记录不会，发出去就留在服务器上。
  * - 服务器按 (账号, id) 去重，所以同一批发两次没关系：没确认收到的会一直留在队列里，下次再发。
  * - 待发队列存在 localStorage，键里带账号：断网、刷新、关掉页面都不丢，下次打开同一个账号时补发。
+ * - 本机档案（不登录）不连服务器：记录只留在这个浏览器里（键名 activity-local，最多 MAX_QUEUED 条），从不发送。
  */
 
 export interface ActivityInput {
@@ -42,7 +43,7 @@ export function stamp(x: ActivityInput, source: 'app' | 'demo' = 'app'): Activit
 
 /* ---------------- 待发队列 ---------------- */
 
-const outboxKey = () => storageKey('activity-outbox')
+const outboxKey = () => storageKey(isLocalProfile() ? 'activity-local' : 'activity-outbox')
 /** 本机最多留这么多条没发出去的（长期断网时防止把 localStorage 撑满）；超出时丢最早的 */
 const MAX_QUEUED = 5000
 const BATCH = 200
@@ -93,7 +94,7 @@ async function post(body: unknown, keepalive = false) {
 }
 
 async function flush() {
-  if (inFlight || stopped) return
+  if (inFlight || stopped || isLocalProfile()) return
   const batch = q().slice(0, BATCH)
   if (!batch.length) return
   inFlight = true
@@ -128,7 +129,7 @@ export function record(list: Activity[]) {
   all.push(...list)
   if (all.length > MAX_QUEUED) all.splice(0, all.length - MAX_QUEUED)
   persist()
-  schedule(DEBOUNCE_MS)
+  if (!isLocalProfile()) schedule(DEBOUNCE_MS)
 }
 
 /** 记一条（界面层的操作用：进出简洁视图、今天到这里、撤销……） */
@@ -138,12 +139,13 @@ export function track(x: ActivityInput) {
 
 /** 打开页面时：上次没发出去的先发 */
 export function resumeOutbox() {
-  if (q().length) schedule(DEBOUNCE_MS)
+  if (q().length && !isLocalProfile()) schedule(DEBOUNCE_MS)
 }
 
 /** 退出登录前：把队列里的马上发出去（最多等几秒） */
 export async function flushActivityNow() {
   clearTimeout(timer)
+  if (isLocalProfile()) return
   const deadline = Date.now() + 4000
   while (q().length && !stopped && Date.now() < deadline) {
     const before = q().length
@@ -158,7 +160,7 @@ export async function flushActivityNow() {
 /** 关页面时：把队列里的用 keepalive 发出去（浏览器限制 64KB 以内）。发没发成功都留在队列里，下次再发，服务器会去重 */
 export function bindActivityPageHide() {
   const onHide = () => {
-    if (stopped || inFlight) return
+    if (stopped || inFlight || isLocalProfile()) return
     const items: Activity[] = []
     let size = 20
     for (const a of q()) {
@@ -177,6 +179,7 @@ export function bindActivityPageHide() {
  * 失败了不要紧，只影响演示的统计
  */
 export async function replaceDemoHistory(items: Activity[]) {
+  if (isLocalProfile()) return
   // 本机还没发出去的是旧演示数据上的操作，发到新历史里只会混进去
   queue = []
   persist()
@@ -186,4 +189,15 @@ export async function replaceDemoHistory(items: Activity[]) {
   } catch (e) {
     console.warn('[activity] 演示历史没换成：', e)
   }
+}
+
+/** 本机档案在这个浏览器里留着的行为记录条数（不发送） */
+export function localActivityCount() {
+  return isLocalProfile() ? q().length : 0
+}
+
+/** 清空当前档案后：内存里的队列也清掉，下次用到时重新读 */
+export function forgetActivityQueue() {
+  clearTimeout(timer)
+  queue = null
 }

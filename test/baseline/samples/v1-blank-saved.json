@@ -1,0 +1,37 @@
+{
+  "note": "空白账号（虚构）：注册后打开过一次，存的是空白初始数据",
+  "state": {
+    "version": 8,
+    "scenario": "normal",
+    "energy": "normal",
+    "direction": {
+      "title": "",
+      "horizon": ""
+    },
+    "adjustCondition": "",
+    "stages": [],
+    "focusTaskId": null,
+    "tasks": [],
+    "artifacts": [],
+    "events": [],
+    "outcomes": [],
+    "wins": [],
+    "messages": [],
+    "resume": null,
+    "justCompleted": null
+  },
+  "activity": [
+    {
+      "id": "v-mxjrozk0-xr09464",
+      "at": "2026-12-12T02:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-12",
+      "type": "app_opened",
+      "source": "app",
+      "data": {
+        "page": "now"
+      }
+    }
+  ]
+}

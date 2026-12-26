@@ -1,0 +1,102 @@
+{
+  "note": "断网未提交（虚构）：数据库里是第 3 版；本机副本在第 3 版上多记了一件事，标着“有没存进去的改动”，行为记录还在待发队列里",
+  "revision": 3,
+  "server": {
+    "version": 8,
+    "scenario": "normal",
+    "energy": "normal",
+    "direction": {
+      "title": "",
+      "horizon": ""
+    },
+    "adjustCondition": "",
+    "stages": [],
+    "focusTaskId": null,
+    "tasks": [
+      {
+        "id": "t-off-1",
+        "title": "交这个月的房租（虚构）",
+        "category": "其他",
+        "bucket": "inbox",
+        "order": 0,
+        "status": "todo",
+        "captured": true,
+        "createdAt": "2026-12-16T01:00:00.000Z",
+        "bucketAt": "2026-12-16T01:00:00.000Z"
+      }
+    ],
+    "artifacts": [],
+    "events": [],
+    "outcomes": [],
+    "wins": [],
+    "messages": [],
+    "resume": null,
+    "justCompleted": null
+  },
+  "local": {
+    "version": 8,
+    "scenario": "normal",
+    "energy": "normal",
+    "direction": {
+      "title": "",
+      "horizon": ""
+    },
+    "adjustCondition": "",
+    "stages": [],
+    "focusTaskId": null,
+    "tasks": [
+      {
+        "id": "t-off-1",
+        "title": "交这个月的房租（虚构）",
+        "category": "其他",
+        "bucket": "inbox",
+        "order": 0,
+        "status": "todo",
+        "captured": true,
+        "createdAt": "2026-12-16T01:00:00.000Z",
+        "bucketAt": "2026-12-16T01:00:00.000Z"
+      },
+      {
+        "id": "t-off-2",
+        "title": "断网时记下的一件事：给房东发消息（虚构）",
+        "category": "其他",
+        "bucket": "inbox",
+        "order": 0,
+        "status": "todo",
+        "captured": true,
+        "createdAt": "2026-12-16T05:00:00.000Z",
+        "bucketAt": "2026-12-16T05:00:00.000Z"
+      }
+    ],
+    "artifacts": [],
+    "events": [],
+    "outcomes": [],
+    "wins": [],
+    "messages": [],
+    "resume": null,
+    "justCompleted": null
+  },
+  "meta": {
+    "revision": 3,
+    "dirty": true
+  },
+  "outbox": [
+    {
+      "id": "v-mxpnvvk0-y013xf5",
+      "at": "2026-12-16T05:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-16",
+      "type": "task_created",
+      "source": "app",
+      "taskId": "t-off-2",
+      "data": {
+        "title": "断网时记下的一件事：给房东发消息（虚构）",
+        "category": "其他",
+        "bucket": "inbox",
+        "via": "inbox",
+        "steps": 0
+      }
+    }
+  ]
+}

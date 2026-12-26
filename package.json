@@ -11,14 +11,15 @@
     "dev:web": "vite --port 5173",
     "dev:api": "node --watch --watch-preserve-output --env-file-if-exists=.env server/index.ts",
     "build": "tsc --noEmit && tsc -p server --noEmit && vite build",
+    "build:single": "tsc --noEmit && vite build --mode single",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "admin": "node --env-file-if-exists=.env server/admin.ts",
     "db:start": "docker compose up -d --wait",
     "db:stop": "docker compose stop",
     "preview": "vite preview --port 5173",
     "test": "node --import ./test/hooks.mjs --test \"test/**/*.test.ts\"",
-    "test:db": "node --test --test-concurrency=1 server/activity.test.ts",
-    "test:ai": "node --test --test-concurrency=1 server/ai/ai.test.ts",
+    "test:db": "node --test --test-concurrency=1 server/activity.test.ts server/baseline.test.ts server/coach.test.ts",
+    "test:ai": "node --test --test-concurrency=1 server/ai/ai.test.ts server/coachAi.test.ts",
     "fake-ai": "node server/ai/dev/fakeProviders.ts 8899"
   },
   "dependencies": {

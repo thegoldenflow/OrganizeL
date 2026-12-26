@@ -25,12 +25,18 @@ import {
 } from 'lucide-react'
 import type { Bucket, Task } from '../data/types'
 import { BUCKET_LABEL, MOVE_VERB, artifactById, focusTask, needsBreakdown, parseSteps, planAddNote, stageTasks, taskById, uid, useApp, useBackHandler } from '../state/store'
-import { adoptLabel, breakdownFor, withStarter } from '../lib/mockAI'
+import { needsReplaceConfirm } from '../state/reducer'
+import { adoptUndo } from '../lib/adopt'
+import { adoptLabel, breakdownFor, SOURCE_NOTE, withStarter } from '../lib/mockAI'
 import { dueLabel, relativeTime } from '../lib/dates'
-import { planLabel } from '../lib/plan'
+import { downloadFile, planIcs, planLabel } from '../lib/plan'
+import { calNote, envNow, movePlanNote } from '../lib/remind'
+import { PlanPicker } from '../pages/NowPage'
 import { track } from '../lib/activity'
 import { compareDraft } from '../lib/diff'
 import { useDialog, useExitGhost, useMedia, useMenu, useSheetDrag } from '../lib/hooks'
+import { useEditEvidence } from '../coach/useEvidence'
+import { CoachCategoryRow } from '../coach/CategoryRow'
 import { Button, CategoryTag, IconButton, Pill, cx, menuItem, menuPanel } from './ui'
 
 type Drag = ReturnType<typeof useSheetDrag>
@@ -134,10 +140,13 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
   const { state, dispatch, closeDrawer, showToast, say, go, completeWithUndo } = useApp()
   const art = artifactById(state, id)
   const ta = useRef<HTMLTextAreaElement>(null)
+  // 在草稿里自己敲的字算一次有效编辑（陪跑记录的动手证据）；AI 写好的、粘贴进来的不算
+  const evidence = useEditEvidence(art?.taskId, 'artifact')
   const [copied, setCopied] = useState(false)
   const [showBefore, setShowBefore] = useState(() => !window.matchMedia('(max-width: 639px)').matches)
   // 有原文的改写类成果，可以切到“看改动”，逐处看 AI 改了什么
   const [view, setView] = useState<'edit' | 'diff'>('edit')
+  const [confirmReplace, setConfirmReplace] = useState(false)
   const caret = useRef<number | null>(cursor ?? null)
   const dirty = useRef(false)
   const adopted = useRef(false)
@@ -191,14 +200,22 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
   // 采用之后算什么：成果 = 完成；拆解 = 写进步骤；消息 = 完成“写消息”这一步
   const use = art.use ?? (art.title.startsWith('拆解：') ? 'steps' : 'result')
 
-  const adoptPart = async () => {
+  const adoptPart = async (replaceSteps = false) => {
     if (adopted.current) return
+    // F04：拆解建议要替换本人改过的步骤，先问一句
+    if (use === 'steps' && task && !replaceSteps && needsReplaceConfirm(task, parseSteps(art.after))) {
+      setConfirmReplace(true)
+      return
+    }
     adopted.current = true
     window.clearTimeout(saveTimer.current)
     const snap = state
+    // 撤销：步骤、任务和成果回到采用前；撤销这件事本身留在行为记录里；已经发出去的消息撤不回，照实说
     const undo = () => {
+      const u = adoptUndo(art)
       dispatch({ type: 'load', state: snap })
-      showToast('已撤销')
+      track(u.activity)
+      showToast(u.toast)
     }
     if (use === 'step') {
       // 消息还要用户自己发：顺手复制好，少一步操作
@@ -211,7 +228,7 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
       return
     }
     const steps = parseSteps(art.after)
-    dispatch({ type: 'adopt', artifactId: art.id })
+    dispatch({ type: 'adopt', artifactId: art.id, replaceSteps })
     closeDrawer()
     go('now')
     showToast(`已写进步骤：一共 ${steps.length} 步`, undo)
@@ -245,7 +262,7 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
 
   return (
     <>
-      <DrawerHeader icon={<FileText size={16} aria-hidden />} label={draft ? 'AI 草稿' : '成果'} onClose={closeDrawer} drag={drag} />
+      <DrawerHeader icon={<FileText size={16} aria-hidden />} label={draft ? '草稿' : '成果'} onClose={closeDrawer} drag={drag} />
       <div className="scroll-thin flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-5 sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
           {draft ? (
@@ -262,6 +279,8 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
           {art.title}
         </h2>
         {art.context && <p className="mt-1 text-[13px] text-muted">{art.context}</p>}
+        {/* F02：标出生成来源：草稿都来自内置模板，不是模型写的 */}
+        <p className="mt-1 text-[12px] text-muted">{SOURCE_NOTE.draft}</p>
 
         {art.before && (
           <section className="mt-5">
@@ -334,6 +353,7 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
             onSelect={(e) => {
               caret.current = e.currentTarget.selectionStart
             }}
+            {...evidence}
             spellCheck={false}
             className="block min-h-[160px] w-full resize-none rounded-xl border border-line-strong bg-surface px-4 py-3 text-[15px] leading-[1.75] text-ink outline-none transition-[border-color,box-shadow] focus:border-accent/60 focus:ring-4 focus:ring-accent/10"
           />
@@ -351,6 +371,19 @@ function ArtifactView({ id, cursor, drag }: { id: string; cursor?: number; drag:
         </section>
       </div>
 
+      {confirmReplace && draft && (
+        <div role="alert" className="border-t border-line bg-amber-soft/70 px-5 py-3 text-[13px] leading-relaxed text-amber-ink sm:px-6">
+          你改过这件事的步骤（现在 {task?.steps?.length ?? 0} 步）。用这份拆解替换掉吗？已经勾掉的也会清掉。
+          <div className="mt-1.5 flex gap-2">
+            <Button size="sm" variant="secondary" onClick={() => void adoptPart(true)}>
+              替换
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmReplace(false)}>
+              保留我的步骤
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="pb-safe flex items-center gap-2 border-t border-line bg-surface px-5 py-3 sm:px-6">
         <Button
           variant="secondary"
@@ -446,7 +479,7 @@ function NewNumbers({ before, after, draft }: { before: string; after: string; d
 const MOVE_OPTIONS: Exclude<Bucket, 'inbox'>[] = ['plan', 'maintain', 'later', 'archived']
 
 function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; drag: Drag }) {
-  const { state, dispatch, closeDrawer, openArtifact, go, showToast, say, cancelPlan } = useApp()
+  const { state, dispatch, closeDrawer, openArtifact, go, showToast, say } = useApp()
   const task = taskById(state, id)
   const [editing, setEditing] = useState(editSteps)
   // 从首页“改步骤”打开时，焦点直接落在第一步；之后在抽屉里再点“改步骤”，由编辑器自己放焦点
@@ -466,7 +499,7 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
   const breakDown = () => {
     const snap = state
     dispatch({ type: 'break_down', taskId: task.id })
-    showToast(`拆成了 ${breakdownFor(task).steps.length} 步，AI 拆的，可以改`, () => {
+    showToast(`拆成了 ${breakdownFor(task).steps.length} 步，${SOURCE_NOTE.steps}`, () => {
       dispatch({ type: 'load', state: snap })
       track({ type: 'undo', taskId: task.id, data: { what: 'break_down' } })
       showToast('已撤销')
@@ -477,7 +510,7 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
   const move = (b: Exclude<Bucket, 'inbox'>) => {
     const snap = state
     dispatch({ type: 'move', id: task.id, bucket: b })
-    showToast(b === 'archived' ? `已归档“${task.title}”` : `已${MOVE_VERB[b]}${b === 'plan' ? planAddNote(task) : ''}`, () => {
+    showToast(b === 'archived' ? `已归档“${task.title}”${movePlanNote(task, b)}` : `已${MOVE_VERB[b]}${b === 'plan' ? planAddNote(task) : movePlanNote(task, b)}`, () => {
       dispatch({ type: 'load', state: snap })
       showToast('已撤销')
     })
@@ -494,15 +527,15 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
   }
 
   const setFocus = () => {
-    // 原来的当前行动如果约了时间，换掉它，约定也就不成立了：说清楚
+    // 整合 P5（E01）：换当前行动不取消任何约定。原来那件约了时间的，说一句“约定还在”
     const prev = focusTask(state)
     const prevBooked = !!prev && prev.id !== task.id && !!prev.planAt && new Date(prev.planAt).getTime() > Date.now()
     dispatch({ type: 'set_focus', taskId: task.id })
     closeDrawer()
     go('now')
-    showToast(prevBooked ? '首页已换成这件事，原来约的时间取消了' : '首页已换成这件事')
+    showToast(prevBooked ? `首页已换成这件事，“${prev!.title}”约的时间还在` : '首页已换成这件事')
     say(
-      `好，把“${task.title}”设为当前行动。原来的行动保留在规划里${prevBooked ? `，给它约的时间取消了${prev!.planCal ? '；日历里那条提醒需要你自己删掉' : ''}` : ''}。`,
+      `好，把“${task.title}”设为当前行动。原来的行动保留在规划里${prevBooked ? `，给它约的${planLabel(new Date(prev!.planAt!))}也还在，到点会提醒你` : ''}。`,
     )
   }
   const markDone = () => {
@@ -635,16 +668,7 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
               {dueLabel(task.due)}
             </Row>
           )}
-          {!done && task.planAt && new Date(task.planAt).getTime() > Date.now() && (
-            <Row icon={<AlarmClock size={15} aria-hidden />} label="约在">
-              <span className="flex flex-wrap items-center gap-x-3">
-                <span className="text-ink">{planLabel(new Date(task.planAt))}</span>
-                <button onClick={() => cancelPlan(task.id, 'cancel')} className="hit text-[13px] text-muted hover:text-ink">
-                  取消
-                </button>
-              </span>
-            </Row>
-          )}
+          {!done && !task.rest && task.bucket !== 'archived' && <PlanRow task={task} />}
           {task.schedule && (
             <Row icon={<Repeat size={15} aria-hidden />} label="安排">
               {task.schedule}
@@ -655,6 +679,7 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
               {task.estimate}
             </Row>
           )}
+          {!task.rest && <CoachCategoryRow task={task} />}
           {task.criteria && (
             <Row icon={<Target size={15} aria-hidden />} label="完成标准">
               {task.criteria}
@@ -683,7 +708,7 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
             <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <h3 id="task-steps" tabIndex={-1} className="text-[13px] font-medium text-ink-2 outline-none">
                 具体步骤
-                {task.stepsBy === 'ai' && !editing && <span className="ml-1.5 font-normal text-muted">· AI 拆的，可以改</span>}
+                {task.stepsBy === 'ai' && !editing && <span className="ml-1.5 font-normal text-muted">· {SOURCE_NOTE.steps}</span>}
                 {unbroken && !editing && <span className="ml-1.5 font-normal text-muted">· 还没拆</span>}
               </h3>
               {!done && !editing && (
@@ -1127,6 +1152,66 @@ function StepRow({
         )}
       </div>
     </li>
+  )
+}
+
+/**
+ * 任务详情里的“约在”（整合 P5，E01–E04）：任何一件没做完的事都能约、改约、取消、加到日历，
+ * 每件事的约定各自保留。原版只有首页的当前行动能约
+ */
+function PlanRow({ task }: { task: Task }) {
+  const { state, dispatch, cancelPlan, showToast, reminders } = useApp()
+  const [picking, setPicking] = useState(false)
+  const planAt = task.planAt ? new Date(task.planAt) : null
+  const booked = !!planAt && planAt.getTime() > Date.now()
+  const note = booked ? reminders.ledger.booked[task.id] : undefined
+  const here = envNow()
+  const where = state.resume?.taskId === task.id ? state.resume.where : undefined
+  const cal = calNote(task)
+  const calStale = cal.stale
+  const addToCalendar = () => {
+    if (!planAt) return
+    downloadFile('nextstep-plan.ics', planIcs(task, planAt, where), 'text/calendar;charset=utf-8')
+    dispatch({ type: 'plan_cal', taskId: task.id })
+    showToast('日历文件已生成。之后在这里改约，日历不会自动跟着改，要再加一次')
+  }
+  return (
+    <Row icon={<AlarmClock size={15} aria-hidden />} label="约在">
+      {booked ? (
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-ink">{planLabel(planAt!)}</span>
+          <button onClick={() => setPicking((v) => !v)} aria-expanded={picking} className="hit text-[13px] text-accent hover:underline">
+            改
+          </button>
+          <button onClick={addToCalendar} className="hit text-[13px] text-accent hover:underline">
+            加到日历
+          </button>
+          <button onClick={() => cancelPlan(task.id, 'cancel')} className="hit text-[13px] text-muted hover:text-ink">
+            取消
+          </button>
+        </span>
+      ) : (
+        <span className="flex flex-wrap items-center gap-x-3">
+          <span className="text-muted">没有约时间</span>
+          <button onClick={() => setPicking((v) => !v)} aria-expanded={picking} className="hit text-[13px] text-accent hover:underline">
+            约个时间
+          </button>
+        </span>
+      )}
+      {booked && (calStale || task.planCal) && (
+        <span className={cx('mt-1 block text-[12px] leading-relaxed', calStale ? 'text-amber-ink' : 'text-muted')}>
+          {cal.text}
+        </span>
+      )}
+      {booked && note && note.tz !== here.tz && (
+        <span className="mt-1 block text-[12px] leading-relaxed text-muted">约的时候在 {note.tz}，上面显示的是你现在所在地的时间。</span>
+      )}
+      {picking && (
+        <div className="mt-1">
+          <PlanPicker task={task} refocus={false} onBooked={() => setPicking(false)} onClose={() => setPicking(false)} />
+        </div>
+      )}
+    </Row>
   )
 }
 

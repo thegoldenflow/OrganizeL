@@ -23,10 +23,12 @@ import {
 import type { Bucket, Stage, Task } from '../data/types'
 import { MOVE_VERB, focusTask, needsBreakdown, planAddNote, stageTasks, uid, useApp } from '../state/store'
 import { dueLabel, savedAtLabel } from '../lib/dates'
+import { planLabel } from '../lib/plan'
+import { movePlanNote } from '../lib/remind'
 import { Button, CategoryTag, Pill, SectionHeader, cx, menuItem, menuPanel } from '../components/ui'
 import { useMenu } from '../lib/hooks'
 import { routeCaption } from '../lib/progress'
-import { breakdownFor, directionKind, planDirection, type PlanTemplate } from '../lib/mockAI'
+import { breakdownFor, directionKind, planDirection, SOURCE_NOTE, type PlanTemplate } from '../lib/mockAI'
 import { hasDirection } from '../data/seed'
 import { track } from '../lib/activity'
 
@@ -140,14 +142,16 @@ function DirectionCard() {
   }
 
   const pending = state.tasks.filter((t) => t.bucket === 'plan' && t.status !== 'done').length
+  // 重新规划会把这些约好时间的事放到“稍后考虑”，约定随之取消：确认前先列出来（E01：重排影响约定时先预览）
+  const replanBooked = state.tasks.filter((t) => t.bucket === 'plan' && t.status !== 'done' && t.planAt && new Date(t.planAt).getTime() > Date.now())
   // 现在的阶段是按哪类方向排的（示例数据是求职）；和方向对不上时，才给“重新规划阶段”的入口
   const mismatch = !empty && directionKind(state.direction.title) !== (state.planKind ?? 'job')
 
   const apply = () => {
     if (!proposal) return
     const snap = state
-    // 约好了时间的事会挪到“稍后考虑”，约定也随之取消：说出来，别让日历里的提醒变成“幽灵”
-    const booked = state.tasks.find((t) => t.bucket === 'plan' && t.status !== 'done' && t.planAt && new Date(t.planAt).getTime() > Date.now())
+    // 约好了时间的事会挪到“稍后考虑”，约定也随之取消（确认前预览里已经列出来，E01）：说出来，别让日历里的提醒变成“幽灵”
+    const booked = replanBooked
     dispatch({ type: 'replan', title: proposal.title, plan: proposal.plan, fromSaved: proposal.fromSaved })
     setProposal(null)
     showToast(empty ? '近期方向定好了，首页从第一件开始' : '已按新方向重新规划', () => {
@@ -159,7 +163,9 @@ function DirectionCard() {
       (empty
         ? `定好了近期方向：“${proposal.title}”。路线分 ${proposal.plan.stages.length} 个阶段，现在从“${first.title}”开始，第一件是：${first.tasks[0].title}。`
         : `按“${proposal.title}”重新规划了 ${proposal.plan.stages.length} 个阶段。现在从“${first.title}”开始，第一件是：${first.tasks[0].title}。`) +
-        (booked ? `原来给“${booked.title}”约的时间取消了${booked.planCal ? '，日历里那条提醒需要你自己删掉' : ''}。` : ''),
+        (booked.length
+          ? `原来给${booked.map((t) => `“${t.title}”`).join('、')}约的时间取消了${booked.some((t) => t.planCal) ? '，日历里的提醒需要你自己删掉' : ''}。`
+          : ''),
     )
     focusById('direction-title')
   }
@@ -284,6 +290,12 @@ function DirectionCard() {
             {pending ? `现在规划里还没做完的 ${pending} 件事会放到“稍后考虑”，随时能拿回来；` : ''}
             做完的记录都留在进展里。先只拆第一件事的步骤，后面的事用到时再拆。
           </p>
+          {replanBooked.length > 0 && (
+            <p className="mt-2 rounded-lg bg-amber-soft px-3 py-2 text-[13px] leading-relaxed text-amber-ink">
+              这些约好的时间会一起取消：{replanBooked.map((t) => `“${t.title}”（${planLabel(new Date(t.planAt!))}）`).join('、')}
+              {replanBooked.some((t) => t.planCal) ? '。加到日历里的那几条需要你自己删掉' : ''}。
+            </p>
+          )}
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
             <Button variant="primary" className="w-full sm:w-auto" onClick={apply}>
               {empty ? '就按这个开始' : '按这个重新规划'}
@@ -586,7 +598,7 @@ function ActionRow({ task, canUp, canDown }: { task: Task; canUp: boolean; canDo
   const breakDown = () => {
     const snap = state
     dispatch({ type: 'break_down', taskId: task.id })
-    showToast(`拆成了 ${breakdownFor(task).steps.length} 步，AI 拆的，可以改`, () => {
+    showToast(`拆成了 ${breakdownFor(task).steps.length} 步，${SOURCE_NOTE.steps}`, () => {
       dispatch({ type: 'load', state: snap })
       track({ type: 'undo', taskId: task.id, data: { what: 'break_down' } })
       showToast('已撤销')
@@ -677,7 +689,7 @@ function RowMenu({ task, canUp, canDown }: { task: Task; canUp: boolean; canDown
   const move = (b: Bucket) => {
     const snap = state
     dispatch({ type: 'move', id: task.id, bucket: b })
-    showToast(`已把“${task.title}”${b === 'inbox' ? '移回待整理' : MOVE_VERB[b]}`, () => {
+    showToast(`已把“${task.title}”${b === 'inbox' ? '移回待整理' : MOVE_VERB[b]}${movePlanNote(task, b)}`, () => {
       dispatch({ type: 'load', state: snap })
       showToast('已撤销')
     })

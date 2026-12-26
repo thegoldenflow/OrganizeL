@@ -1,0 +1,4948 @@
+{
+  "note": "演示账号：基线版本的演示数据和配套模拟历史（source = demo）",
+  "state": {
+    "version": 8,
+    "scenario": "normal",
+    "energy": "normal",
+    "direction": {
+      "title": "找到合适的软件／AI 工程师岗位",
+      "horizon": "未来 6–8 周"
+    },
+    "savedDirection": {
+      "title": "把记账小程序做到能上线",
+      "savedAt": "2026-12-14T14:25:00.000Z"
+    },
+    "adjustCondition": "完成一轮针对性投递并收到反馈后，再检查材料和岗位方向。",
+    "stages": [
+      {
+        "id": "s1",
+        "title": "澄清目标岗位",
+        "outcome": "确定两类目标岗位，选出 3 个示例岗位作为参照",
+        "status": "done",
+        "startedAt": "2026-12-09T01:00:00.000Z",
+        "doneAt": "2026-12-11T13:10:00.000Z"
+      },
+      {
+        "id": "s2",
+        "title": "准备与岗位对应的材料",
+        "outcome": "一份对准 AI 应用工程师的简历，加一段 1 分钟自我介绍",
+        "status": "current",
+        "startedAt": "2026-12-11T13:10:00.000Z"
+      },
+      {
+        "id": "s3",
+        "title": "投递并根据反馈调整",
+        "outcome": "完成一轮 5 个岗位的针对性投递，记下收到的反馈",
+        "status": "upcoming"
+      }
+    ],
+    "focusTaskId": "t-project",
+    "tasks": [
+      {
+        "order": 1,
+        "status": "done",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "t-browse",
+        "title": "浏览 10 个岗位描述，标出共同要求",
+        "category": "求职",
+        "bucket": "plan",
+        "stageId": "s1",
+        "estimate": "约 30 分钟",
+        "startedAt": "2026-12-10T01:35:00.000Z",
+        "actualMins": 41,
+        "doneAt": "2026-12-10T02:20:00.000Z",
+        "bucketAt": "2026-12-09T01:00:00.000Z",
+        "estimateMins": 30
+      },
+      {
+        "order": 2,
+        "status": "done",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "t-roles",
+        "title": "选出 3 个示例岗位作为参照",
+        "category": "求职",
+        "bucket": "plan",
+        "stageId": "s1",
+        "artifactId": "a-roles",
+        "estimate": "约 20 分钟",
+        "startedAt": "2026-12-11T12:38:00.000Z",
+        "actualMins": 24,
+        "doneAt": "2026-12-11T13:05:00.000Z",
+        "bucketAt": "2026-12-09T01:00:00.000Z",
+        "estimateMins": 20
+      },
+      {
+        "order": 1,
+        "status": "todo",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "t-project",
+        "title": "为示例岗位改写一段项目经历",
+        "category": "求职",
+        "bucket": "plan",
+        "stageId": "s2",
+        "aiKind": "project",
+        "estimate": "约 20 分钟",
+        "why": "示例岗位看重“把功能真正落地”，你的二手书平台项目最能对上。改好这一段，简历就有了核心内容。",
+        "criteria": "得到一段可以审阅和修改的项目描述",
+        "steps": [
+          "打开简历里“校园二手书交易平台”这一段",
+          "对照示例岗位要求，圈出 2 个相关职责",
+          "按“做了什么—怎么做—结果如何”改写成 3 条"
+        ],
+        "reasons": [
+          {
+            "label": "支持主线",
+            "text": "简历是投递的前提，这段项目是简历里最能对上岗位的部分"
+          },
+          {
+            "label": "临近节点",
+            "text": "计划下周开始第一轮投递，材料需要先准备好"
+          },
+          {
+            "label": "投入可控",
+            "text": "约 20 分钟，一次就能做完；AI 可以先写草稿"
+          }
+        ],
+        "bucketAt": "2026-12-09T01:00:00.000Z",
+        "estimateMins": 20
+      },
+      {
+        "order": 2,
+        "status": "todo",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "t-skills",
+        "title": "调整技能栏的顺序和措辞",
+        "category": "求职",
+        "bucket": "plan",
+        "stageId": "s2",
+        "aiKind": "skills",
+        "estimate": "约 15 分钟",
+        "why": "让招聘方在 10 秒内看到 Python、后端和推荐相关的能力。",
+        "criteria": "技能栏按岗位相关度重新排序，去掉无关条目",
+        "steps": [
+          "列出现在简历上的全部技能",
+          "删掉和岗位无关的条目",
+          "按相关度重新排序并分组"
+        ],
+        "reasons": [
+          {
+            "label": "支持主线",
+            "text": "和刚改好的项目经历呼应，简历前半页就能对上岗位"
+          },
+          {
+            "label": "投入可控",
+            "text": "约 15 分钟，改动集中在一处"
+          }
+        ],
+        "bucketAt": "2026-12-09T01:00:00.000Z",
+        "estimateMins": 15
+      },
+      {
+        "order": 3,
+        "status": "todo",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "t-intro",
+        "title": "准备一段 1 分钟自我介绍",
+        "category": "求职",
+        "bucket": "plan",
+        "stageId": "s2",
+        "aiKind": "intro",
+        "estimate": "约 25 分钟",
+        "why": "面试和内推沟通都会用到，提前准备能少一些临场紧张。",
+        "criteria": "写出一段能念出来、约 250 字的介绍",
+        "steps": [
+          "写下你是谁、做过什么",
+          "补一句为什么想做这个岗位",
+          "读一遍，删掉拗口的地方"
+        ],
+        "reasons": [
+          {
+            "label": "支持主线",
+            "text": "材料阶段的最后一块，完成后就可以开始投递"
+          }
+        ],
+        "bucketAt": "2026-12-09T01:00:00.000Z",
+        "estimateMins": 25
+      },
+      {
+        "order": 4,
+        "status": "todo",
+        "createdAt": "2026-12-14T14:13:00.000Z",
+        "id": "t-github",
+        "title": "整理 GitHub 主页，置顶两个和岗位相关的项目",
+        "category": "求职",
+        "bucket": "plan",
+        "stageId": "s2",
+        "bucketAt": "2026-12-14T14:13:00.000Z"
+      },
+      {
+        "order": 1,
+        "status": "todo",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "t-pick",
+        "title": "挑出第一轮要投的 5 个岗位",
+        "category": "求职",
+        "bucket": "plan",
+        "stageId": "s3",
+        "aiKind": "shortlist",
+        "estimate": "约 30 分钟",
+        "why": "集中投一轮，才能从回复里看出材料和方向是否合适。",
+        "criteria": "有一份 5 个岗位的名单和筛选标准",
+        "steps": [
+          "确认筛选标准",
+          "从收藏的岗位里挑 5 个",
+          "每个写一句为什么"
+        ],
+        "bucketAt": "2026-12-09T01:00:00.000Z",
+        "estimateMins": 30
+      },
+      {
+        "order": 2,
+        "status": "todo",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "t-apply",
+        "title": "完成第一轮针对性投递",
+        "category": "求职",
+        "bucket": "plan",
+        "stageId": "s3",
+        "aiKind": "apply",
+        "estimate": "分 2–3 次完成",
+        "why": "投递需要你本人完成；准备清单可以先由 AI 整理。",
+        "criteria": "5 个岗位都已由你本人投出，并记下日期和渠道",
+        "steps": [
+          "导出对应版本的简历",
+          "逐个投递并记下日期",
+          "在进展里记一笔"
+        ],
+        "bucketAt": "2026-12-09T01:00:00.000Z"
+      },
+      {
+        "order": 3,
+        "status": "todo",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "t-review",
+        "title": "两周后回看回复情况，决定是否调整",
+        "category": "求职",
+        "bucket": "plan",
+        "stageId": "s3",
+        "aiKind": "review",
+        "estimate": "约 20 分钟",
+        "criteria": "写下这一轮的结论和下一轮的调整",
+        "steps": [
+          "数一下投递和回复",
+          "看哪类岗位回复多",
+          "决定下一轮怎么调"
+        ],
+        "bucketAt": "2026-12-09T01:00:00.000Z",
+        "estimateMins": 20
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "m-night",
+        "title": "晚上 9 点半以后，不再处理求职的事",
+        "category": "生活",
+        "bucket": "maintain",
+        "schedule": "每天",
+        "rest": true,
+        "restAfter": "21:30",
+        "note": "上周两次熬夜改简历，第二天状态都不好。",
+        "bucketAt": "2026-12-09T01:00:00.000Z"
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "m-walk",
+        "title": "晚饭后散步 30 分钟",
+        "category": "生活",
+        "bucket": "maintain",
+        "schedule": "每周三、周六",
+        "rest": true,
+        "bucketAt": "2026-12-09T01:00:00.000Z"
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "m-sunday",
+        "title": "周日不安排任务",
+        "category": "生活",
+        "bucket": "maintain",
+        "schedule": "每周",
+        "rest": true,
+        "bucketAt": "2026-12-09T01:00:00.000Z"
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "m-grocery",
+        "title": "去超市补一次货",
+        "category": "生活",
+        "bucket": "maintain",
+        "schedule": "每周一次，下班顺路",
+        "bucketAt": "2026-12-09T01:00:00.000Z"
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "l-blog",
+        "title": "给个人博客换一个主题",
+        "category": "个人项目",
+        "bucket": "later",
+        "prevBucket": "inbox",
+        "bucketAt": "2026-12-13T12:15:00.000Z",
+        "note": "不影响求职，等这一轮投递结束后再做。"
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "id": "l-run",
+        "title": "看看要不要报名明年春天的半程马拉松",
+        "category": "生活",
+        "bucket": "later",
+        "note": "需要较长准备，等作息稳定后再决定。",
+        "bucketAt": "2026-12-09T01:00:00.000Z"
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-14T14:14:00.000Z",
+        "id": "i-lin",
+        "title": "问一下小林，他们组最近还招不招人",
+        "category": "其他",
+        "bucket": "inbox",
+        "captured": true,
+        "bucketAt": "2026-12-14T14:14:00.000Z"
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-14T14:16:00.000Z",
+        "id": "i-bike",
+        "title": "自行车后胎又没气了，要么自己补，要么拿去车行",
+        "category": "其他",
+        "bucket": "inbox",
+        "captured": true,
+        "bucketAt": "2026-12-14T14:16:00.000Z"
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-14T14:17:00.000Z",
+        "id": "i-french",
+        "title": "学法语",
+        "category": "其他",
+        "bucket": "inbox",
+        "captured": true,
+        "bucketAt": "2026-12-14T14:17:00.000Z"
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-14T14:19:00.000Z",
+        "id": "i-ddia",
+        "title": "看完《数据密集型应用系统设计》第 5 章",
+        "category": "其他",
+        "bucket": "inbox",
+        "captured": true,
+        "bucketAt": "2026-12-14T14:19:00.000Z"
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-14T14:21:00.000Z",
+        "id": "i-app",
+        "title": "给记账小程序加导出 Excel 的功能，之前答应过朋友",
+        "category": "其他",
+        "bucket": "inbox",
+        "captured": true,
+        "bucketAt": "2026-12-14T14:21:00.000Z"
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-15T00:40:00.000Z",
+        "id": "i-roleb",
+        "title": "示例岗位 B 的内推快截止了，还没想好要不要投",
+        "category": "其他",
+        "bucket": "inbox",
+        "captured": true,
+        "due": "2026-12-21",
+        "bucketAt": "2026-12-15T00:40:00.000Z"
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-15T00:42:00.000Z",
+        "id": "i-bill",
+        "title": "交这个月的电费",
+        "category": "其他",
+        "bucket": "inbox",
+        "captured": true,
+        "due": "2026-12-18",
+        "bucketAt": "2026-12-15T00:42:00.000Z"
+      },
+      {
+        "order": 0,
+        "status": "todo",
+        "createdAt": "2026-12-15T00:45:00.000Z",
+        "id": "i-desk",
+        "title": "整理一下电脑桌面",
+        "category": "其他",
+        "bucket": "inbox",
+        "captured": true,
+        "bucketAt": "2026-12-15T00:45:00.000Z"
+      }
+    ],
+    "artifacts": [
+      {
+        "id": "a-roles",
+        "taskId": "t-roles",
+        "title": "目标岗位对比（3 个示例岗位）",
+        "kind": "list",
+        "after": "1. AI 应用工程师 · 星河科技 —— 看重推荐或模型功能的落地经验\n2. 后端工程师 · 青禾网络 —— 看重 Python 服务和接口设计\n3. 算法工程化工程师 · 远山数据 —— 看重数据处理和上线流程\n\n共同要求：Python 后端、能独立推进一个功能、有实际上线经历",
+        "note": "三个岗位均为演示用的虚构岗位。",
+        "status": "adopted",
+        "createdAt": "2026-12-11T12:40:00.000Z",
+        "updatedAt": "2026-12-11T13:05:00.000Z"
+      }
+    ],
+    "events": [
+      {
+        "id": "e1",
+        "at": "2026-12-10T02:20:00.000Z",
+        "kind": "action",
+        "title": "浏览 10 个岗位描述，标出共同要求",
+        "taskId": "t-browse"
+      },
+      {
+        "id": "e2",
+        "at": "2026-12-11T13:05:00.000Z",
+        "kind": "artifact",
+        "title": "目标岗位对比（3 个示例岗位）",
+        "detail": "已采用",
+        "artifactId": "a-roles",
+        "taskId": "t-roles"
+      },
+      {
+        "id": "e2b",
+        "at": "2026-12-11T13:05:00.000Z",
+        "kind": "action",
+        "title": "选出 3 个示例岗位作为参照",
+        "taskId": "t-roles",
+        "artifactId": "a-roles"
+      },
+      {
+        "id": "e3",
+        "at": "2026-12-11T13:10:00.000Z",
+        "kind": "adjust",
+        "title": "阶段推进：澄清目标岗位 → 准备与岗位对应的材料",
+        "detail": "目标岗位已确定，开始准备对应材料"
+      },
+      {
+        "id": "e4",
+        "at": "2026-12-12T11:40:00.000Z",
+        "kind": "outcome",
+        "title": "学长回复了简历方向的问题",
+        "detail": "建议突出项目落地的过程，而不只是列技术栈",
+        "outcomeId": "o1"
+      },
+      {
+        "id": "e5",
+        "at": "2026-12-13T12:15:00.000Z",
+        "kind": "adjust",
+        "title": "把“给个人博客换主题”放到稍后考虑",
+        "detail": "不影响求职，这几周先不占用精力"
+      },
+      {
+        "id": "e6",
+        "at": "2026-12-14T13:30:00.000Z",
+        "kind": "adjust",
+        "title": "设定休息时间：晚上 9 点半后不处理求职的事",
+        "detail": "上周两次熬夜，第二天状态都不好"
+      },
+      {
+        "id": "e6b",
+        "at": "2026-12-14T14:13:00.000Z",
+        "kind": "adjust",
+        "title": "在“准备与岗位对应的材料”加了一件：整理 GitHub 主页，置顶两个和岗位相关的项目",
+        "taskId": "t-github"
+      },
+      {
+        "id": "e6c",
+        "at": "2026-12-14T14:25:00.000Z",
+        "kind": "adjust",
+        "title": "存下一个方向：把记账小程序做到能上线",
+        "detail": "还没拆成路线，想好了再拆"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "o1",
+        "title": "向学长请教简历方向",
+        "status": "positive",
+        "result": "建议突出项目落地的过程",
+        "at": "2026-12-12T11:40:00.000Z",
+        "createdAt": "2026-12-11T04:30:00.000Z"
+      },
+      {
+        "id": "o2",
+        "title": "在技术社区提问：AI 应用岗更看重什么",
+        "status": "waiting",
+        "at": "2026-12-13T10:00:00.000Z",
+        "createdAt": "2026-12-13T10:00:00.000Z"
+      }
+    ],
+    "wins": [
+      {
+        "id": "w1",
+        "title": "帮室友看了他的简历，提了两条建议",
+        "day": "2026-12-13",
+        "createdAt": "2026-12-13T12:40:00.000Z"
+      },
+      {
+        "id": "w2",
+        "title": "把积了一周的衣服洗完、晾好了",
+        "day": "2026-12-14",
+        "createdAt": "2026-12-14T11:30:00.000Z"
+      }
+    ],
+    "messages": [
+      {
+        "id": "m1",
+        "role": "assistant",
+        "text": "昨晚记下的 8 件事还在待整理，不着急。今天先推进一件就好。",
+        "at": "2026-12-15T00:50:00.000Z"
+      },
+      {
+        "id": "m2",
+        "role": "user",
+        "text": "今天先做什么？",
+        "at": "2026-12-15T00:51:00.000Z"
+      },
+      {
+        "id": "m3",
+        "role": "assistant",
+        "text": "改写简历里的一段项目经历。它最直接支持找工作，约 20 分钟。我可以先写草稿，你再改。",
+        "at": "2026-12-15T00:51:00.000Z"
+      }
+    ],
+    "resume": null,
+    "justCompleted": null
+  },
+  "activity": [
+    {
+      "id": "demo-g",
+      "at": "2026-11-24T00:18:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t3",
+      "stageId": "h-s0",
+      "data": {
+        "title": "列出想投的公司名单",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 25
+      }
+    },
+    {
+      "id": "demo-9",
+      "at": "2026-11-24T00:30:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t2",
+      "stageId": "h-s0",
+      "data": {
+        "title": "看《数据密集型应用系统设计》第 3 章",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 40
+      }
+    },
+    {
+      "id": "demo-4",
+      "at": "2026-11-24T00:31:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t1",
+      "stageId": "h-s0",
+      "data": {
+        "title": "给简历换一个更清楚的模板",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 40
+      }
+    },
+    {
+      "id": "demo-0",
+      "at": "2026-11-24T01:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "direction_set",
+      "source": "demo",
+      "data": {
+        "title": "先把求职材料整理好，想清楚方向",
+        "kind": "job",
+        "stages": 1,
+        "replan": false
+      }
+    },
+    {
+      "id": "demo-1",
+      "at": "2026-11-24T01:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "stage_started",
+      "source": "demo",
+      "stageId": "h-s0",
+      "data": {
+        "title": "整理已有材料"
+      }
+    },
+    {
+      "id": "demo-2",
+      "at": "2026-11-24T01:14:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-5",
+      "at": "2026-11-24T01:38:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t1",
+      "data": {
+        "via": "ai",
+        "first": true,
+        "title": "给简历换一个更清楚的模板",
+        "category": "求职",
+        "estimateMins": 40,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-6",
+      "at": "2026-11-24T01:39:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t1",
+      "data": {
+        "session": "h-t1-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-7",
+      "at": "2026-11-24T02:38:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t1",
+      "data": {
+        "session": "h-t1-f",
+        "secs": 3180,
+        "mins": 53,
+        "wallSecs": 3540,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 1
+      }
+    },
+    {
+      "id": "demo-8",
+      "at": "2026-11-24T02:38:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t1",
+      "stageId": "h-s0",
+      "data": {
+        "title": "给简历换一个更清楚的模板",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "adopt",
+        "estimateMins": 40,
+        "createdAt": "2026-11-24T00:31:00.000Z",
+        "startedAt": "2026-11-24T01:38:00.000Z",
+        "leadMins": 127,
+        "workMins": 60,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-a",
+      "at": "2026-11-24T06:22:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t2",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "看《数据密集型应用系统设计》第 3 章",
+        "category": "学习",
+        "estimateMins": 40,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-b",
+      "at": "2026-11-24T06:28:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "stuck",
+      "source": "demo",
+      "taskId": "h-t2",
+      "data": {
+        "reason": "too_big",
+        "title": "看《数据密集型应用系统设计》第 3 章",
+        "category": "学习",
+        "bucket": "plan",
+        "stepIndex": 1,
+        "stepsTotal": 3,
+        "stepsDone": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-d",
+      "at": "2026-11-24T06:29:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t2",
+      "data": {
+        "session": "h-t2-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-c",
+      "at": "2026-11-24T06:36:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "unstuck",
+      "source": "demo",
+      "taskId": "h-t2",
+      "data": {
+        "how": "small_step",
+        "stepIndex": 0
+      }
+    },
+    {
+      "id": "demo-e",
+      "at": "2026-11-24T07:33:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t2",
+      "data": {
+        "session": "h-t2-f",
+        "secs": 3540,
+        "mins": 59,
+        "wallSecs": 3840,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-f",
+      "at": "2026-11-24T07:33:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t2",
+      "stageId": "h-s0",
+      "data": {
+        "title": "看《数据密集型应用系统设计》第 3 章",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "complete",
+        "estimateMins": 40,
+        "createdAt": "2026-11-24T00:30:00.000Z",
+        "startedAt": "2026-11-24T06:22:00.000Z",
+        "leadMins": 423,
+        "workMins": 71,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-3",
+      "at": "2026-11-24T11:53:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-24",
+      "at": "2026-11-24T12:05:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t11",
+      "data": {
+        "title": "整理衣柜",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "inbox",
+        "estimateMins": 30
+      }
+    },
+    {
+      "id": "demo-h",
+      "at": "2026-11-24T12:16:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t3",
+      "data": {
+        "via": "ai",
+        "first": true,
+        "title": "列出想投的公司名单",
+        "category": "求职",
+        "estimateMins": 25,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-i",
+      "at": "2026-11-24T12:17:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t3",
+      "data": {
+        "session": "h-t3-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-s",
+      "at": "2026-11-24T12:57:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t4",
+      "stageId": "h-s0",
+      "data": {
+        "title": "复习 SQL 窗口函数",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 30
+      }
+    },
+    {
+      "id": "demo-j",
+      "at": "2026-11-24T13:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t3",
+      "data": {
+        "session": "h-t3-f",
+        "secs": 2520,
+        "mins": 42,
+        "wallSecs": 2580,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-k",
+      "at": "2026-11-24T13:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t3",
+      "stageId": "h-s0",
+      "data": {
+        "title": "列出想投的公司名单",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "adopt",
+        "estimateMins": 25,
+        "createdAt": "2026-11-24T00:18:00.000Z",
+        "startedAt": "2026-11-24T12:16:00.000Z",
+        "leadMins": 762,
+        "workMins": 44,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-l",
+      "at": "2026-11-24T13:01:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "feedback",
+      "source": "demo",
+      "taskId": "h-t3",
+      "data": {
+        "level": "hard"
+      }
+    },
+    {
+      "id": "demo-1j",
+      "at": "2026-11-24T13:03:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t8",
+      "stageId": "h-s0",
+      "data": {
+        "title": "把博客的评论功能关掉",
+        "category": "个人项目",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 20
+      }
+    },
+    {
+      "id": "demo-m",
+      "at": "2026-11-24T13:19:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "plan_set",
+      "source": "demo",
+      "taskId": "h-t4",
+      "data": {
+        "planAt": "2026-11-25T01:30:00.000Z",
+        "rebook": false,
+        "leadMins": 740
+      }
+    },
+    {
+      "id": "demo-16",
+      "at": "2026-11-24T13:20:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t6",
+      "data": {
+        "title": "去快递站取件",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "inbox",
+        "estimateMins": 15
+      }
+    },
+    {
+      "id": "demo-x",
+      "at": "2026-11-24T13:26:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t5",
+      "stageId": "h-s0",
+      "data": {
+        "title": "整理 GitHub 置顶的仓库",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 30
+      }
+    },
+    {
+      "id": "demo-n",
+      "at": "2026-11-24T13:40:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-24",
+      "type": "rest_decision",
+      "source": "demo",
+      "data": {
+        "decision": "stop"
+      }
+    },
+    {
+      "id": "demo-o",
+      "at": "2026-11-25T01:05:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-r",
+      "at": "2026-11-25T01:52:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "plan_started",
+      "source": "demo",
+      "taskId": "h-t4",
+      "data": {
+        "planAt": "2026-11-25T01:30:00.000Z",
+        "lateMins": 22
+      }
+    },
+    {
+      "id": "demo-t",
+      "at": "2026-11-25T01:52:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t4",
+      "data": {
+        "via": "ai",
+        "first": true,
+        "title": "复习 SQL 窗口函数",
+        "category": "学习",
+        "estimateMins": 30,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-u",
+      "at": "2026-11-25T01:53:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t4",
+      "data": {
+        "session": "h-t4-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-v",
+      "at": "2026-11-25T02:23:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t4",
+      "data": {
+        "session": "h-t4-f",
+        "secs": 1680,
+        "mins": 28,
+        "wallSecs": 1800,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-w",
+      "at": "2026-11-25T02:23:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t4",
+      "stageId": "h-s0",
+      "data": {
+        "title": "复习 SQL 窗口函数",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "adopt",
+        "estimateMins": 30,
+        "createdAt": "2026-11-24T12:57:00.000Z",
+        "startedAt": "2026-11-25T01:52:00.000Z",
+        "leadMins": 806,
+        "workMins": 31,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-y",
+      "at": "2026-11-25T07:36:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t5",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "整理 GitHub 置顶的仓库",
+        "category": "求职",
+        "estimateMins": 30,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-z",
+      "at": "2026-11-25T07:37:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t5",
+      "data": {
+        "session": "h-t5-f",
+        "timerShown": true
+      }
+    },
+    {
+      "id": "demo-10",
+      "at": "2026-11-25T08:35:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t5",
+      "data": {
+        "session": "h-t5-f",
+        "secs": 3120,
+        "mins": 52,
+        "wallSecs": 3480,
+        "timerShown": true,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 1
+      }
+    },
+    {
+      "id": "demo-11",
+      "at": "2026-11-25T08:35:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t5",
+      "stageId": "h-s0",
+      "data": {
+        "title": "整理 GitHub 置顶的仓库",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "complete",
+        "estimateMins": 30,
+        "timerMins": 52,
+        "createdAt": "2026-11-24T13:26:00.000Z",
+        "startedAt": "2026-11-25T07:36:00.000Z",
+        "leadMins": 1149,
+        "workMins": 59,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-12",
+      "at": "2026-11-25T08:36:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "feedback",
+      "source": "demo",
+      "taskId": "h-t5",
+      "data": {
+        "level": "hard"
+      }
+    },
+    {
+      "id": "demo-p",
+      "at": "2026-11-25T11:37:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "m-walk",
+      "data": {
+        "title": "晚饭后散步 30 分钟",
+        "category": "生活",
+        "bucket": "maintain",
+        "via": "complete",
+        "recurring": true
+      }
+    },
+    {
+      "id": "demo-q",
+      "at": "2026-11-25T12:04:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-1o",
+      "at": "2026-11-25T12:32:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t9",
+      "stageId": "h-s0",
+      "data": {
+        "title": "把博客的评论功能关掉",
+        "category": "个人项目",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 20
+      }
+    },
+    {
+      "id": "demo-1b",
+      "at": "2026-11-25T13:11:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-25",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t7",
+      "stageId": "h-s0",
+      "data": {
+        "title": "把博客的评论功能关掉",
+        "category": "个人项目",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 20
+      }
+    },
+    {
+      "id": "demo-13",
+      "at": "2026-11-26T01:21:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-26",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-17",
+      "at": "2026-11-26T01:24:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-26",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t6",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "去快递站取件",
+        "category": "生活",
+        "estimateMins": 15,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-18",
+      "at": "2026-11-26T01:25:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-26",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t6",
+      "data": {
+        "session": "h-t6-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-19",
+      "at": "2026-11-26T01:41:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-26",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t6",
+      "data": {
+        "session": "h-t6-f",
+        "secs": 780,
+        "mins": 13,
+        "wallSecs": 960,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 1
+      }
+    },
+    {
+      "id": "demo-1a",
+      "at": "2026-11-26T01:41:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-26",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t6",
+      "data": {
+        "title": "去快递站取件",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "complete",
+        "estimateMins": 15,
+        "createdAt": "2026-11-24T13:20:00.000Z",
+        "startedAt": "2026-11-26T01:24:00.000Z",
+        "leadMins": 2181,
+        "workMins": 17,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-1c",
+      "at": "2026-11-26T07:03:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-26",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t7",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "把博客的评论功能关掉",
+        "category": "个人项目",
+        "estimateMins": 20,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-1d",
+      "at": "2026-11-26T07:07:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-26",
+      "type": "stuck",
+      "source": "demo",
+      "taskId": "h-t7",
+      "data": {
+        "reason": "boring",
+        "title": "把博客的评论功能关掉",
+        "category": "个人项目",
+        "bucket": "plan",
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-1e",
+      "at": "2026-11-26T07:08:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-26",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t7",
+      "data": {
+        "session": "h-t7-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-1f",
+      "at": "2026-11-26T07:25:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-26",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t7",
+      "data": {
+        "session": "h-t7-f",
+        "secs": 900,
+        "mins": 15,
+        "wallSecs": 1020,
+        "timerShown": false,
+        "endedBy": "exit",
+        "stepsDone": 1,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-1g",
+      "at": "2026-11-26T07:27:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-26",
+      "type": "task_moved",
+      "source": "demo",
+      "taskId": "h-t7",
+      "data": {
+        "title": "把博客的评论功能关掉",
+        "category": "个人项目",
+        "from": "plan",
+        "to": "later",
+        "via": "manual"
+      }
+    },
+    {
+      "id": "demo-14",
+      "at": "2026-11-26T11:03:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-26",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "m-grocery",
+      "data": {
+        "title": "去超市补一次货",
+        "category": "生活",
+        "bucket": "maintain",
+        "via": "complete",
+        "recurring": true
+      }
+    },
+    {
+      "id": "demo-15",
+      "at": "2026-11-26T11:52:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-26",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-2m",
+      "at": "2026-11-26T13:01:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-26",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t14",
+      "stageId": "h-s0",
+      "data": {
+        "title": "给记账小程序修一个导入的 bug",
+        "category": "个人项目",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 30
+      }
+    },
+    {
+      "id": "demo-1u",
+      "at": "2026-11-27T00:39:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t10",
+      "stageId": "h-s0",
+      "data": {
+        "title": "整理过去做过的项目清单",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 30
+      }
+    },
+    {
+      "id": "demo-1h",
+      "at": "2026-11-27T00:48:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-1k",
+      "at": "2026-11-27T01:22:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t8",
+      "data": {
+        "via": "focus",
+        "first": true,
+        "title": "把博客的评论功能关掉",
+        "category": "个人项目",
+        "estimateMins": 20,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-1l",
+      "at": "2026-11-27T01:23:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t8",
+      "data": {
+        "session": "h-t8-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-1m",
+      "at": "2026-11-27T02:02:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t8",
+      "data": {
+        "session": "h-t8-f",
+        "secs": 1980,
+        "mins": 33,
+        "wallSecs": 2340,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 1
+      }
+    },
+    {
+      "id": "demo-1n",
+      "at": "2026-11-27T02:02:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t8",
+      "stageId": "h-s0",
+      "data": {
+        "title": "把博客的评论功能关掉",
+        "category": "个人项目",
+        "bucket": "plan",
+        "via": "complete",
+        "estimateMins": 20,
+        "createdAt": "2026-11-24T13:03:00.000Z",
+        "startedAt": "2026-11-27T01:22:00.000Z",
+        "leadMins": 3659,
+        "workMins": 40,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-1p",
+      "at": "2026-11-27T07:28:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t9",
+      "data": {
+        "via": "ai",
+        "first": true,
+        "title": "把博客的评论功能关掉",
+        "category": "个人项目",
+        "estimateMins": 20,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-1q",
+      "at": "2026-11-27T07:29:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t9",
+      "data": {
+        "session": "h-t9-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-1r",
+      "at": "2026-11-27T08:18:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t9",
+      "data": {
+        "session": "h-t9-f",
+        "secs": 2700,
+        "mins": 45,
+        "wallSecs": 2940,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-1s",
+      "at": "2026-11-27T08:18:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t9",
+      "stageId": "h-s0",
+      "data": {
+        "title": "把博客的评论功能关掉",
+        "category": "个人项目",
+        "bucket": "plan",
+        "via": "adopt",
+        "estimateMins": 20,
+        "createdAt": "2026-11-25T12:32:00.000Z",
+        "startedAt": "2026-11-27T07:28:00.000Z",
+        "leadMins": 2626,
+        "workMins": 50,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-1t",
+      "at": "2026-11-27T08:19:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "feedback",
+      "source": "demo",
+      "taskId": "h-t9",
+      "data": {
+        "level": "hard"
+      }
+    },
+    {
+      "id": "demo-1i",
+      "at": "2026-11-27T11:55:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-2c",
+      "at": "2026-11-27T12:21:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t12",
+      "stageId": "h-s0",
+      "data": {
+        "title": "看《数据密集型应用系统设计》第 4 章",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 40
+      }
+    },
+    {
+      "id": "demo-1v",
+      "at": "2026-11-27T12:32:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t10",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "整理过去做过的项目清单",
+        "category": "求职",
+        "estimateMins": 30,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-1w",
+      "at": "2026-11-27T12:33:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t10",
+      "data": {
+        "session": "h-t10-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-1x",
+      "at": "2026-11-27T13:14:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t10",
+      "data": {
+        "session": "h-t10-f",
+        "secs": 2460,
+        "mins": 41,
+        "wallSecs": 2460,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-1y",
+      "at": "2026-11-27T13:14:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t10",
+      "stageId": "h-s0",
+      "data": {
+        "title": "整理过去做过的项目清单",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "complete",
+        "estimateMins": 30,
+        "createdAt": "2026-11-27T00:39:00.000Z",
+        "startedAt": "2026-11-27T12:32:00.000Z",
+        "leadMins": 755,
+        "workMins": 42,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-1z",
+      "at": "2026-11-27T13:15:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-27",
+      "type": "feedback",
+      "source": "demo",
+      "taskId": "h-t10",
+      "data": {
+        "level": "ok"
+      }
+    },
+    {
+      "id": "demo-20",
+      "at": "2026-11-28T01:15:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-28",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-21",
+      "at": "2026-11-28T01:50:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-28",
+      "type": "energy_set",
+      "source": "demo",
+      "data": {
+        "from": "normal",
+        "to": "low",
+        "via": "assistant"
+      }
+    },
+    {
+      "id": "demo-25",
+      "at": "2026-11-28T06:47:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-28",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t11",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "整理衣柜",
+        "category": "生活",
+        "estimateMins": 30,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-26",
+      "at": "2026-11-28T06:57:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-28",
+      "type": "stuck",
+      "source": "demo",
+      "taskId": "h-t11",
+      "data": {
+        "reason": "tired",
+        "title": "整理衣柜",
+        "category": "生活",
+        "bucket": "inbox",
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0,
+        "energy": "low"
+      }
+    },
+    {
+      "id": "demo-27",
+      "at": "2026-11-28T07:35:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-28",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t11",
+      "data": {
+        "title": "整理衣柜",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "complete",
+        "estimateMins": 30,
+        "createdAt": "2026-11-24T12:05:00.000Z",
+        "startedAt": "2026-11-28T06:47:00.000Z",
+        "leadMins": 5490,
+        "workMins": 48,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-22",
+      "at": "2026-11-28T11:47:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-28",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "m-walk",
+      "data": {
+        "title": "晚饭后散步 30 分钟",
+        "category": "生活",
+        "bucket": "maintain",
+        "via": "complete",
+        "recurring": true
+      }
+    },
+    {
+      "id": "demo-23",
+      "at": "2026-11-28T12:03:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-28",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "low"
+      }
+    },
+    {
+      "id": "demo-28",
+      "at": "2026-11-29T00:30:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-29",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "low"
+      }
+    },
+    {
+      "id": "demo-29",
+      "at": "2026-11-29T01:45:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-29",
+      "type": "energy_set",
+      "source": "demo",
+      "data": {
+        "from": "low",
+        "to": "normal",
+        "via": "menu"
+      }
+    },
+    {
+      "id": "demo-2h",
+      "at": "2026-11-29T12:24:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-29",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t13",
+      "stageId": "h-s0",
+      "data": {
+        "title": "给记账小程序修一个导入的 bug",
+        "category": "个人项目",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 30
+      }
+    },
+    {
+      "id": "demo-30",
+      "at": "2026-11-29T12:42:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-29",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t16",
+      "stageId": "h-s0",
+      "data": {
+        "title": "看《数据密集型应用系统设计》第 4 章",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 40
+      }
+    },
+    {
+      "id": "demo-2a",
+      "at": "2026-11-30T00:30:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-2d",
+      "at": "2026-11-30T01:57:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t12",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "看《数据密集型应用系统设计》第 4 章",
+        "category": "学习",
+        "estimateMins": 40,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-2e",
+      "at": "2026-11-30T01:58:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t12",
+      "data": {
+        "session": "h-t12-f",
+        "timerShown": true
+      }
+    },
+    {
+      "id": "demo-2f",
+      "at": "2026-11-30T02:45:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t12",
+      "data": {
+        "session": "h-t12-f",
+        "secs": 2820,
+        "mins": 47,
+        "wallSecs": 2820,
+        "timerShown": true,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 1
+      }
+    },
+    {
+      "id": "demo-2g",
+      "at": "2026-11-30T02:45:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t12",
+      "stageId": "h-s0",
+      "data": {
+        "title": "看《数据密集型应用系统设计》第 4 章",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "complete",
+        "estimateMins": 40,
+        "timerMins": 47,
+        "createdAt": "2026-11-27T12:21:00.000Z",
+        "startedAt": "2026-11-30T01:57:00.000Z",
+        "leadMins": 3744,
+        "workMins": 48,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-2i",
+      "at": "2026-11-30T07:10:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t13",
+      "data": {
+        "via": "ai",
+        "first": true,
+        "title": "给记账小程序修一个导入的 bug",
+        "category": "个人项目",
+        "estimateMins": 30,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-2j",
+      "at": "2026-11-30T07:11:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t13",
+      "data": {
+        "session": "h-t13-f",
+        "timerShown": true
+      }
+    },
+    {
+      "id": "demo-2k",
+      "at": "2026-11-30T08:32:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t13",
+      "data": {
+        "session": "h-t13-f",
+        "secs": 4560,
+        "mins": 76,
+        "wallSecs": 4860,
+        "timerShown": true,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-2l",
+      "at": "2026-11-30T08:32:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t13",
+      "stageId": "h-s0",
+      "data": {
+        "title": "给记账小程序修一个导入的 bug",
+        "category": "个人项目",
+        "bucket": "plan",
+        "via": "adopt",
+        "estimateMins": 30,
+        "timerMins": 76,
+        "createdAt": "2026-11-29T12:24:00.000Z",
+        "startedAt": "2026-11-30T07:10:00.000Z",
+        "leadMins": 1208,
+        "workMins": 82,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-2b",
+      "at": "2026-11-30T11:56:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-2n",
+      "at": "2026-11-30T12:21:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t14",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "给记账小程序修一个导入的 bug",
+        "category": "个人项目",
+        "estimateMins": 30,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-2o",
+      "at": "2026-11-30T12:22:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t14",
+      "data": {
+        "session": "h-t14-f",
+        "timerShown": true
+      }
+    },
+    {
+      "id": "demo-3c",
+      "at": "2026-11-30T12:27:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t17",
+      "data": {
+        "title": "给妈妈打个电话",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "inbox",
+        "estimateMins": 15
+      }
+    },
+    {
+      "id": "demo-2r",
+      "at": "2026-11-30T13:16:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "plan_set",
+      "source": "demo",
+      "taskId": "h-t15",
+      "data": {
+        "planAt": "2026-12-01T01:30:00.000Z",
+        "rebook": false,
+        "leadMins": 740
+      }
+    },
+    {
+      "id": "demo-2p",
+      "at": "2026-11-30T13:18:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t14",
+      "data": {
+        "session": "h-t14-f",
+        "secs": 3240,
+        "mins": 54,
+        "wallSecs": 3360,
+        "timerShown": true,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 1
+      }
+    },
+    {
+      "id": "demo-2q",
+      "at": "2026-11-30T13:18:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t14",
+      "stageId": "h-s0",
+      "data": {
+        "title": "给记账小程序修一个导入的 bug",
+        "category": "个人项目",
+        "bucket": "plan",
+        "via": "complete",
+        "estimateMins": 30,
+        "timerMins": 54,
+        "createdAt": "2026-11-26T13:01:00.000Z",
+        "startedAt": "2026-11-30T12:21:00.000Z",
+        "leadMins": 5777,
+        "workMins": 57,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-45",
+      "at": "2026-11-30T13:43:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-11-30",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t21",
+      "stageId": "h-s0",
+      "data": {
+        "title": "刷 2 道 LeetCode 中等题",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 45
+      }
+    },
+    {
+      "id": "demo-2v",
+      "at": "2026-12-01T00:34:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t15",
+      "data": {
+        "title": "洗衣服、晾好",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "inbox",
+        "estimateMins": 20
+      }
+    },
+    {
+      "id": "demo-2s",
+      "at": "2026-12-01T00:52:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-2u",
+      "at": "2026-12-01T01:41:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "plan_started",
+      "source": "demo",
+      "taskId": "h-t15",
+      "data": {
+        "planAt": "2026-12-01T01:30:00.000Z",
+        "lateMins": 11
+      }
+    },
+    {
+      "id": "demo-2w",
+      "at": "2026-12-01T01:41:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t15",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "洗衣服、晾好",
+        "category": "生活",
+        "estimateMins": 20,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-2x",
+      "at": "2026-12-01T01:42:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t15",
+      "data": {
+        "session": "h-t15-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-2y",
+      "at": "2026-12-01T02:03:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t15",
+      "data": {
+        "session": "h-t15-f",
+        "secs": 960,
+        "mins": 16,
+        "wallSecs": 1260,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-2z",
+      "at": "2026-12-01T02:03:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t15",
+      "data": {
+        "title": "洗衣服、晾好",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "complete",
+        "estimateMins": 20,
+        "createdAt": "2026-12-01T00:34:00.000Z",
+        "startedAt": "2026-12-01T01:41:00.000Z",
+        "leadMins": 89,
+        "workMins": 22,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-31",
+      "at": "2026-12-01T07:02:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t16",
+      "data": {
+        "via": "ai",
+        "first": true,
+        "title": "看《数据密集型应用系统设计》第 4 章",
+        "category": "学习",
+        "estimateMins": 40,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-32",
+      "at": "2026-12-01T07:07:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "stuck",
+      "source": "demo",
+      "taskId": "h-t16",
+      "data": {
+        "reason": "too_big",
+        "title": "看《数据密集型应用系统设计》第 4 章",
+        "category": "学习",
+        "bucket": "plan",
+        "stepIndex": 1,
+        "stepsTotal": 3,
+        "stepsDone": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-34",
+      "at": "2026-12-01T07:08:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t16",
+      "data": {
+        "session": "h-t16-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-33",
+      "at": "2026-12-01T07:14:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "unstuck",
+      "source": "demo",
+      "taskId": "h-t16",
+      "data": {
+        "how": "small_step",
+        "stepIndex": 0
+      }
+    },
+    {
+      "id": "demo-35",
+      "at": "2026-12-01T08:12:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t16",
+      "data": {
+        "session": "h-t16-f",
+        "secs": 3480,
+        "mins": 58,
+        "wallSecs": 3840,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-36",
+      "at": "2026-12-01T08:12:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t16",
+      "stageId": "h-s0",
+      "data": {
+        "title": "看《数据密集型应用系统设计》第 4 章",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "adopt",
+        "estimateMins": 40,
+        "createdAt": "2026-11-29T12:42:00.000Z",
+        "startedAt": "2026-12-01T07:02:00.000Z",
+        "leadMins": 2610,
+        "workMins": 70,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-2t",
+      "at": "2026-12-01T12:04:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-37",
+      "at": "2026-12-01T13:03:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "plan_set",
+      "source": "demo",
+      "taskId": "h-t17",
+      "data": {
+        "planAt": "2026-12-02T01:30:00.000Z",
+        "rebook": false,
+        "leadMins": 740
+      }
+    },
+    {
+      "id": "demo-4j",
+      "at": "2026-12-01T13:23:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t23",
+      "data": {
+        "title": "预约下个月洗牙",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "inbox",
+        "estimateMins": 10
+      }
+    },
+    {
+      "id": "demo-4a",
+      "at": "2026-12-01T13:55:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-01",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t22",
+      "stageId": "h-s0",
+      "data": {
+        "title": "给简历换一个更清楚的模板",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 40
+      }
+    },
+    {
+      "id": "demo-3h",
+      "at": "2026-12-02T00:38:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t18",
+      "stageId": "h-s0",
+      "data": {
+        "title": "给记账小程序修一个导入的 bug",
+        "category": "个人项目",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 30
+      }
+    },
+    {
+      "id": "demo-3n",
+      "at": "2026-12-02T00:49:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t19",
+      "stageId": "h-s0",
+      "data": {
+        "title": "给简历换一个更清楚的模板",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 40
+      }
+    },
+    {
+      "id": "demo-38",
+      "at": "2026-12-02T00:50:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-3b",
+      "at": "2026-12-02T01:55:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "plan_started",
+      "source": "demo",
+      "taskId": "h-t17",
+      "data": {
+        "planAt": "2026-12-02T01:30:00.000Z",
+        "lateMins": 25
+      }
+    },
+    {
+      "id": "demo-3d",
+      "at": "2026-12-02T01:55:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t17",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "给妈妈打个电话",
+        "category": "生活",
+        "estimateMins": 15,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-3e",
+      "at": "2026-12-02T01:56:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t17",
+      "data": {
+        "session": "h-t17-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-3f",
+      "at": "2026-12-02T02:10:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t17",
+      "data": {
+        "session": "h-t17-f",
+        "secs": 840,
+        "mins": 14,
+        "wallSecs": 840,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-3g",
+      "at": "2026-12-02T02:10:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t17",
+      "data": {
+        "title": "给妈妈打个电话",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "complete",
+        "estimateMins": 15,
+        "createdAt": "2026-11-30T12:27:00.000Z",
+        "startedAt": "2026-12-02T01:55:00.000Z",
+        "leadMins": 2263,
+        "workMins": 15,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-3i",
+      "at": "2026-12-02T07:46:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t18",
+      "data": {
+        "via": "focus",
+        "first": true,
+        "title": "给记账小程序修一个导入的 bug",
+        "category": "个人项目",
+        "estimateMins": 30,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-3j",
+      "at": "2026-12-02T07:47:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t18",
+      "data": {
+        "session": "h-t18-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-3k",
+      "at": "2026-12-02T09:09:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t18",
+      "data": {
+        "session": "h-t18-f",
+        "secs": 4620,
+        "mins": 77,
+        "wallSecs": 4920,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-3l",
+      "at": "2026-12-02T09:09:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t18",
+      "stageId": "h-s0",
+      "data": {
+        "title": "给记账小程序修一个导入的 bug",
+        "category": "个人项目",
+        "bucket": "plan",
+        "via": "complete",
+        "estimateMins": 30,
+        "createdAt": "2026-12-02T00:38:00.000Z",
+        "startedAt": "2026-12-02T07:46:00.000Z",
+        "leadMins": 511,
+        "workMins": 83,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-3m",
+      "at": "2026-12-02T09:10:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "feedback",
+      "source": "demo",
+      "taskId": "h-t18",
+      "data": {
+        "level": "hard"
+      }
+    },
+    {
+      "id": "demo-39",
+      "at": "2026-12-02T11:47:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "m-walk",
+      "data": {
+        "title": "晚饭后散步 30 分钟",
+        "category": "生活",
+        "bucket": "maintain",
+        "via": "complete",
+        "recurring": true
+      }
+    },
+    {
+      "id": "demo-3a",
+      "at": "2026-12-02T12:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-3o",
+      "at": "2026-12-02T12:27:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t19",
+      "data": {
+        "via": "focus",
+        "first": true,
+        "title": "给简历换一个更清楚的模板",
+        "category": "求职",
+        "estimateMins": 40,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-3p",
+      "at": "2026-12-02T12:28:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t19",
+      "data": {
+        "session": "h-t19-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-3q",
+      "at": "2026-12-02T13:51:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t19",
+      "data": {
+        "session": "h-t19-f",
+        "secs": 4800,
+        "mins": 80,
+        "wallSecs": 4980,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 1
+      }
+    },
+    {
+      "id": "demo-3r",
+      "at": "2026-12-02T13:51:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-02",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t19",
+      "stageId": "h-s0",
+      "data": {
+        "title": "给简历换一个更清楚的模板",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "complete",
+        "estimateMins": 40,
+        "createdAt": "2026-12-02T00:49:00.000Z",
+        "startedAt": "2026-12-02T12:27:00.000Z",
+        "leadMins": 782,
+        "workMins": 84,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-3w",
+      "at": "2026-12-03T00:11:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-03",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t20",
+      "data": {
+        "title": "洗衣服、晾好",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "inbox",
+        "estimateMins": 20
+      }
+    },
+    {
+      "id": "demo-3s",
+      "at": "2026-12-03T00:47:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-03",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-3t",
+      "at": "2026-12-03T01:50:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-03",
+      "type": "energy_set",
+      "source": "demo",
+      "data": {
+        "from": "normal",
+        "to": "low",
+        "via": "assistant"
+      }
+    },
+    {
+      "id": "demo-3x",
+      "at": "2026-12-03T07:54:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-03",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t20",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "洗衣服、晾好",
+        "category": "生活",
+        "estimateMins": 20,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-3y",
+      "at": "2026-12-03T08:06:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-03",
+      "type": "stuck",
+      "source": "demo",
+      "taskId": "h-t20",
+      "data": {
+        "reason": "tired",
+        "title": "洗衣服、晾好",
+        "category": "生活",
+        "bucket": "inbox",
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0,
+        "energy": "low"
+      }
+    },
+    {
+      "id": "demo-3z",
+      "at": "2026-12-03T08:29:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-03",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t20",
+      "data": {
+        "title": "洗衣服、晾好",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "complete",
+        "estimateMins": 20,
+        "createdAt": "2026-12-03T00:11:00.000Z",
+        "startedAt": "2026-12-03T07:54:00.000Z",
+        "leadMins": 498,
+        "workMins": 35,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-3u",
+      "at": "2026-12-03T10:52:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-03",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "m-grocery",
+      "data": {
+        "title": "去超市补一次货",
+        "category": "生活",
+        "bucket": "maintain",
+        "via": "complete",
+        "recurring": true
+      }
+    },
+    {
+      "id": "demo-3v",
+      "at": "2026-12-03T12:07:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-03",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "low"
+      }
+    },
+    {
+      "id": "demo-40",
+      "at": "2026-12-03T13:13:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-03",
+      "type": "plan_set",
+      "source": "demo",
+      "taskId": "h-t21",
+      "data": {
+        "planAt": "2026-12-04T01:30:00.000Z",
+        "rebook": false,
+        "leadMins": 740
+      }
+    },
+    {
+      "id": "demo-44",
+      "at": "2026-12-04T01:29:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "plan_started",
+      "source": "demo",
+      "taskId": "h-t21",
+      "data": {
+        "planAt": "2026-12-04T01:30:00.000Z",
+        "lateMins": -1
+      }
+    },
+    {
+      "id": "demo-46",
+      "at": "2026-12-04T01:29:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t21",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "刷 2 道 LeetCode 中等题",
+        "category": "学习",
+        "estimateMins": 45,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-47",
+      "at": "2026-12-04T01:30:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t21",
+      "data": {
+        "session": "h-t21-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-41",
+      "at": "2026-12-04T01:31:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "low"
+      }
+    },
+    {
+      "id": "demo-42",
+      "at": "2026-12-04T01:45:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "energy_set",
+      "source": "demo",
+      "data": {
+        "from": "low",
+        "to": "normal",
+        "via": "menu"
+      }
+    },
+    {
+      "id": "demo-48",
+      "at": "2026-12-04T02:16:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t21",
+      "data": {
+        "session": "h-t21-f",
+        "secs": 2520,
+        "mins": 42,
+        "wallSecs": 2760,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-49",
+      "at": "2026-12-04T02:16:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t21",
+      "stageId": "h-s0",
+      "data": {
+        "title": "刷 2 道 LeetCode 中等题",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "complete",
+        "estimateMins": 45,
+        "createdAt": "2026-11-30T13:43:00.000Z",
+        "startedAt": "2026-12-04T01:29:00.000Z",
+        "leadMins": 5073,
+        "workMins": 47,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-4b",
+      "at": "2026-12-04T06:22:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t22",
+      "data": {
+        "via": "focus",
+        "first": true,
+        "title": "给简历换一个更清楚的模板",
+        "category": "求职",
+        "estimateMins": 40,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-4c",
+      "at": "2026-12-04T06:23:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t22",
+      "data": {
+        "session": "h-t22-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-4d",
+      "at": "2026-12-04T08:03:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t22",
+      "data": {
+        "session": "h-t22-f",
+        "secs": 6000,
+        "mins": 100,
+        "wallSecs": 6000,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 1
+      }
+    },
+    {
+      "id": "demo-4e",
+      "at": "2026-12-04T08:03:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t22",
+      "stageId": "h-s0",
+      "data": {
+        "title": "给简历换一个更清楚的模板",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "complete",
+        "estimateMins": 40,
+        "createdAt": "2026-12-01T13:55:00.000Z",
+        "startedAt": "2026-12-04T06:22:00.000Z",
+        "leadMins": 3968,
+        "workMins": 101,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-4f",
+      "at": "2026-12-04T08:04:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "feedback",
+      "source": "demo",
+      "taskId": "h-t22",
+      "data": {
+        "level": "hard"
+      }
+    },
+    {
+      "id": "demo-43",
+      "at": "2026-12-04T11:58:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-4z",
+      "at": "2026-12-04T12:16:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-04",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t25",
+      "stageId": "h-s0",
+      "data": {
+        "title": "复习 SQL 窗口函数",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 30
+      }
+    },
+    {
+      "id": "demo-4g",
+      "at": "2026-12-05T01:13:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-05",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-4k",
+      "at": "2026-12-05T02:24:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-05",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t23",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "预约下个月洗牙",
+        "category": "生活",
+        "estimateMins": 10,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-4l",
+      "at": "2026-12-05T02:31:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-05",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t23",
+      "data": {
+        "title": "预约下个月洗牙",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "complete",
+        "estimateMins": 10,
+        "createdAt": "2026-12-01T13:23:00.000Z",
+        "startedAt": "2026-12-05T02:24:00.000Z",
+        "leadMins": 5108,
+        "workMins": 7,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-4h",
+      "at": "2026-12-05T11:42:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-05",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "m-walk",
+      "data": {
+        "title": "晚饭后散步 30 分钟",
+        "category": "生活",
+        "bucket": "maintain",
+        "via": "complete",
+        "recurring": true
+      }
+    },
+    {
+      "id": "demo-4i",
+      "at": "2026-12-05T12:09:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-05",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-4m",
+      "at": "2026-12-06T01:06:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-06",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-4q",
+      "at": "2026-12-06T13:40:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-06",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t24",
+      "data": {
+        "title": "洗衣服、晾好",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "inbox",
+        "estimateMins": 20
+      }
+    },
+    {
+      "id": "demo-4n",
+      "at": "2026-12-07T00:46:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-07",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-4o",
+      "at": "2026-12-07T01:50:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-07",
+      "type": "energy_set",
+      "source": "demo",
+      "data": {
+        "from": "normal",
+        "to": "low",
+        "via": "menu"
+      }
+    },
+    {
+      "id": "demo-4r",
+      "at": "2026-12-07T07:38:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-07",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t24",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "洗衣服、晾好",
+        "category": "生活",
+        "estimateMins": 20,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-4s",
+      "at": "2026-12-07T07:50:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-07",
+      "type": "stuck",
+      "source": "demo",
+      "taskId": "h-t24",
+      "data": {
+        "reason": "tired",
+        "title": "洗衣服、晾好",
+        "category": "生活",
+        "bucket": "inbox",
+        "stepIndex": 1,
+        "stepsTotal": 3,
+        "stepsDone": 0,
+        "energy": "low"
+      }
+    },
+    {
+      "id": "demo-4t",
+      "at": "2026-12-07T07:51:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-07",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t24",
+      "data": {
+        "session": "h-t24-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-4u",
+      "at": "2026-12-07T08:09:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-07",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t24",
+      "data": {
+        "session": "h-t24-f",
+        "secs": 900,
+        "mins": 15,
+        "wallSecs": 1080,
+        "timerShown": false,
+        "endedBy": "exit",
+        "stepsDone": 1,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-4v",
+      "at": "2026-12-07T08:11:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-07",
+      "type": "task_moved",
+      "source": "demo",
+      "taskId": "h-t24",
+      "data": {
+        "title": "洗衣服、晾好",
+        "category": "生活",
+        "from": "inbox",
+        "to": "later",
+        "via": "manual"
+      }
+    },
+    {
+      "id": "demo-4p",
+      "at": "2026-12-07T11:52:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-07",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "low"
+      }
+    },
+    {
+      "id": "demo-5f",
+      "at": "2026-12-07T12:37:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-07",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t27",
+      "data": {
+        "title": "交这个月的水费",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "inbox",
+        "estimateMins": 10
+      }
+    },
+    {
+      "id": "demo-54",
+      "at": "2026-12-08T00:43:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t26",
+      "stageId": "h-s0",
+      "data": {
+        "title": "看一节 Python 并发的课",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "plan",
+        "estimateMins": 25
+      }
+    },
+    {
+      "id": "demo-4w",
+      "at": "2026-12-08T01:29:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "low"
+      }
+    },
+    {
+      "id": "demo-4x",
+      "at": "2026-12-08T01:45:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "energy_set",
+      "source": "demo",
+      "data": {
+        "from": "low",
+        "to": "normal",
+        "via": "menu"
+      }
+    },
+    {
+      "id": "demo-50",
+      "at": "2026-12-08T02:16:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t25",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "复习 SQL 窗口函数",
+        "category": "学习",
+        "estimateMins": 30,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-51",
+      "at": "2026-12-08T02:17:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t25",
+      "data": {
+        "session": "h-t25-f",
+        "timerShown": true
+      }
+    },
+    {
+      "id": "demo-52",
+      "at": "2026-12-08T02:42:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t25",
+      "data": {
+        "session": "h-t25-f",
+        "secs": 1440,
+        "mins": 24,
+        "wallSecs": 1500,
+        "timerShown": true,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-53",
+      "at": "2026-12-08T02:42:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t25",
+      "stageId": "h-s0",
+      "data": {
+        "title": "复习 SQL 窗口函数",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "complete",
+        "estimateMins": 30,
+        "timerMins": 24,
+        "createdAt": "2026-12-04T12:16:00.000Z",
+        "startedAt": "2026-12-08T02:16:00.000Z",
+        "leadMins": 5186,
+        "workMins": 26,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-55",
+      "at": "2026-12-08T06:14:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t26",
+      "data": {
+        "via": "focus",
+        "first": true,
+        "title": "看一节 Python 并发的课",
+        "category": "学习",
+        "estimateMins": 25,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-56",
+      "at": "2026-12-08T06:15:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t26",
+      "data": {
+        "session": "h-t26-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-57",
+      "at": "2026-12-08T07:02:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t26",
+      "data": {
+        "session": "h-t26-f",
+        "secs": 2460,
+        "mins": 41,
+        "wallSecs": 2820,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-58",
+      "at": "2026-12-08T07:02:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t26",
+      "stageId": "h-s0",
+      "data": {
+        "title": "看一节 Python 并发的课",
+        "category": "学习",
+        "bucket": "plan",
+        "via": "complete",
+        "estimateMins": 25,
+        "createdAt": "2026-12-08T00:43:00.000Z",
+        "startedAt": "2026-12-08T06:14:00.000Z",
+        "leadMins": 379,
+        "workMins": 48,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-59",
+      "at": "2026-12-08T07:03:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "feedback",
+      "source": "demo",
+      "taskId": "h-t26",
+      "data": {
+        "level": "hard"
+      }
+    },
+    {
+      "id": "demo-4y",
+      "at": "2026-12-08T11:57:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-5z",
+      "at": "2026-12-08T13:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-08",
+      "type": "stage_done",
+      "source": "demo",
+      "stageId": "h-s0",
+      "data": {
+        "title": "整理已有材料",
+        "startedAt": "2026-11-24T01:00:00.000Z",
+        "stageMins": 20880
+      }
+    },
+    {
+      "id": "demo-5a",
+      "at": "2026-12-09T00:57:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-09",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-60",
+      "at": "2026-12-09T01:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-09",
+      "type": "direction_set",
+      "source": "demo",
+      "data": {
+        "title": "找到合适的软件／AI 工程师岗位",
+        "kind": "job",
+        "stages": 3,
+        "movedToLater": 0,
+        "replan": true
+      }
+    },
+    {
+      "id": "demo-61",
+      "at": "2026-12-09T01:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-09",
+      "type": "stage_started",
+      "source": "demo",
+      "stageId": "s1",
+      "data": {
+        "title": "澄清目标岗位"
+      }
+    },
+    {
+      "id": "demo-62",
+      "at": "2026-12-09T01:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-09",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "t-browse",
+      "stageId": "s1",
+      "data": {
+        "title": "浏览 10 个岗位描述，标出共同要求",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "replan",
+        "estimateMins": 30
+      }
+    },
+    {
+      "id": "demo-63",
+      "at": "2026-12-09T01:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-09",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "t-roles",
+      "stageId": "s1",
+      "data": {
+        "title": "选出 3 个示例岗位作为参照",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "replan",
+        "estimateMins": 20
+      }
+    },
+    {
+      "id": "demo-64",
+      "at": "2026-12-09T01:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-09",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "t-project",
+      "stageId": "s2",
+      "data": {
+        "title": "为示例岗位改写一段项目经历",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "replan",
+        "estimateMins": 20
+      }
+    },
+    {
+      "id": "demo-65",
+      "at": "2026-12-09T01:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-09",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "t-skills",
+      "stageId": "s2",
+      "data": {
+        "title": "调整技能栏的顺序和措辞",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "replan",
+        "estimateMins": 15
+      }
+    },
+    {
+      "id": "demo-66",
+      "at": "2026-12-09T01:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-09",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "t-intro",
+      "stageId": "s2",
+      "data": {
+        "title": "准备一段 1 分钟自我介绍",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "replan",
+        "estimateMins": 25
+      }
+    },
+    {
+      "id": "demo-67",
+      "at": "2026-12-09T01:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-09",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "t-pick",
+      "stageId": "s3",
+      "data": {
+        "title": "挑出第一轮要投的 5 个岗位",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "replan",
+        "estimateMins": 30
+      }
+    },
+    {
+      "id": "demo-68",
+      "at": "2026-12-09T01:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-09",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "t-apply",
+      "stageId": "s3",
+      "data": {
+        "title": "完成第一轮针对性投递",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "replan"
+      }
+    },
+    {
+      "id": "demo-69",
+      "at": "2026-12-09T01:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-09",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "t-review",
+      "stageId": "s3",
+      "data": {
+        "title": "两周后回看回复情况，决定是否调整",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "replan",
+        "estimateMins": 20
+      }
+    },
+    {
+      "id": "demo-5b",
+      "at": "2026-12-09T11:26:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-09",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "m-walk",
+      "data": {
+        "title": "晚饭后散步 30 分钟",
+        "category": "生活",
+        "bucket": "maintain",
+        "via": "complete",
+        "recurring": true
+      }
+    },
+    {
+      "id": "demo-5c",
+      "at": "2026-12-10T01:08:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-10",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-6a",
+      "at": "2026-12-10T01:35:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-10",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "t-browse",
+      "stageId": "s1",
+      "data": {
+        "via": "focus",
+        "first": true,
+        "title": "浏览 10 个岗位描述，标出共同要求",
+        "category": "求职",
+        "estimateMins": 30
+      }
+    },
+    {
+      "id": "demo-6b",
+      "at": "2026-12-10T01:35:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-10",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "t-browse",
+      "data": {
+        "session": "demo-f1",
+        "timerShown": true
+      }
+    },
+    {
+      "id": "demo-6c",
+      "at": "2026-12-10T02:18:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-10",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "t-browse",
+      "data": {
+        "session": "demo-f1",
+        "secs": 2460,
+        "mins": 41,
+        "wallSecs": 2580,
+        "timerShown": true,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 1
+      }
+    },
+    {
+      "id": "demo-6d",
+      "at": "2026-12-10T02:20:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-10",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "t-browse",
+      "stageId": "s1",
+      "data": {
+        "title": "浏览 10 个岗位描述，标出共同要求",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "complete",
+        "estimateMins": 30,
+        "timerMins": 41,
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "startedAt": "2026-12-10T01:35:00.000Z",
+        "leadMins": 1520,
+        "workMins": 45,
+        "steps": 0,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-5g",
+      "at": "2026-12-10T07:09:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-10",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t27",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "交这个月的水费",
+        "category": "生活",
+        "estimateMins": 10,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-5h",
+      "at": "2026-12-10T07:16:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-10",
+      "type": "stuck",
+      "source": "demo",
+      "taskId": "h-t27",
+      "data": {
+        "reason": "too_big",
+        "title": "交这个月的水费",
+        "category": "生活",
+        "bucket": "inbox",
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-5i",
+      "at": "2026-12-10T07:22:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-10",
+      "type": "unstuck",
+      "source": "demo",
+      "taskId": "h-t27",
+      "data": {
+        "how": "small_step",
+        "stepIndex": 0
+      }
+    },
+    {
+      "id": "demo-5j",
+      "at": "2026-12-10T07:28:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-10",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t27",
+      "data": {
+        "title": "交这个月的水费",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "complete",
+        "estimateMins": 10,
+        "createdAt": "2026-12-07T12:37:00.000Z",
+        "startedAt": "2026-12-10T07:09:00.000Z",
+        "leadMins": 4011,
+        "workMins": 19,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-5d",
+      "at": "2026-12-10T10:45:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-10",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "m-grocery",
+      "data": {
+        "title": "去超市补一次货",
+        "category": "生活",
+        "bucket": "maintain",
+        "via": "complete",
+        "recurring": true
+      }
+    },
+    {
+      "id": "demo-5e",
+      "at": "2026-12-10T12:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-10",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-5k",
+      "at": "2026-12-11T00:40:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-11",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-6e",
+      "at": "2026-12-11T04:25:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-11",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-6f",
+      "at": "2026-12-11T04:30:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-11",
+      "type": "outcome_added",
+      "source": "demo",
+      "data": {
+        "outcomeId": "o1",
+        "title": "向学长请教简历方向",
+        "status": "waiting"
+      }
+    },
+    {
+      "id": "demo-6g",
+      "at": "2026-12-11T12:38:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-11",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "t-roles",
+      "stageId": "s1",
+      "data": {
+        "via": "ai",
+        "first": true,
+        "title": "选出 3 个示例岗位作为参照",
+        "category": "求职",
+        "estimateMins": 20
+      }
+    },
+    {
+      "id": "demo-6h",
+      "at": "2026-12-11T12:40:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-11",
+      "type": "artifact_drafted",
+      "source": "demo",
+      "taskId": "t-roles",
+      "data": {
+        "artifactId": "a-roles",
+        "reworking": false,
+        "kind": "list"
+      }
+    },
+    {
+      "id": "demo-6i",
+      "at": "2026-12-11T12:41:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-11",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "t-roles",
+      "data": {
+        "session": "demo-f2",
+        "timerShown": true
+      }
+    },
+    {
+      "id": "demo-6j",
+      "at": "2026-12-11T13:04:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-11",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "t-roles",
+      "data": {
+        "session": "demo-f2",
+        "secs": 1380,
+        "mins": 23,
+        "wallSecs": 1380,
+        "timerShown": true,
+        "endedBy": "exit",
+        "stepsDone": 0,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-6k",
+      "at": "2026-12-11T13:05:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-11",
+      "type": "artifact_adopted",
+      "source": "demo",
+      "taskId": "t-roles",
+      "data": {
+        "artifactId": "a-roles",
+        "title": "目标岗位对比（3 个示例岗位）",
+        "use": "result"
+      }
+    },
+    {
+      "id": "demo-6l",
+      "at": "2026-12-11T13:05:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-11",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "t-roles",
+      "stageId": "s1",
+      "data": {
+        "title": "选出 3 个示例岗位作为参照",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "adopt",
+        "estimateMins": 20,
+        "timerMins": 24,
+        "createdAt": "2026-12-09T01:00:00.000Z",
+        "startedAt": "2026-12-11T12:38:00.000Z",
+        "leadMins": 3605,
+        "workMins": 27,
+        "steps": 0,
+        "stepsDone": 0,
+        "artifactId": "a-roles"
+      }
+    },
+    {
+      "id": "demo-6m",
+      "at": "2026-12-11T13:06:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-11",
+      "type": "feedback",
+      "source": "demo",
+      "taskId": "t-roles",
+      "data": {
+        "level": "ok"
+      }
+    },
+    {
+      "id": "demo-6n",
+      "at": "2026-12-11T13:10:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-11",
+      "type": "stage_done",
+      "source": "demo",
+      "stageId": "s1",
+      "data": {
+        "title": "澄清目标岗位",
+        "startedAt": "2026-12-09T01:00:00.000Z",
+        "stageMins": 3610
+      }
+    },
+    {
+      "id": "demo-6o",
+      "at": "2026-12-11T13:10:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-11",
+      "type": "stage_started",
+      "source": "demo",
+      "stageId": "s2",
+      "data": {
+        "title": "准备与岗位对应的材料"
+      }
+    },
+    {
+      "id": "demo-5o",
+      "at": "2026-12-12T00:08:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-12",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t28",
+      "data": {
+        "title": "整理衣柜",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "inbox",
+        "estimateMins": 30
+      }
+    },
+    {
+      "id": "demo-5l",
+      "at": "2026-12-12T00:57:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-12",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-5p",
+      "at": "2026-12-12T07:06:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-12",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t28",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "整理衣柜",
+        "category": "生活",
+        "estimateMins": 30,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-5q",
+      "at": "2026-12-12T07:07:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-12",
+      "type": "focus_start",
+      "source": "demo",
+      "taskId": "h-t28",
+      "data": {
+        "session": "h-t28-f",
+        "timerShown": false
+      }
+    },
+    {
+      "id": "demo-5r",
+      "at": "2026-12-12T07:56:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-12",
+      "type": "focus_end",
+      "source": "demo",
+      "taskId": "h-t28",
+      "data": {
+        "session": "h-t28-f",
+        "secs": 2580,
+        "mins": 43,
+        "wallSecs": 2940,
+        "timerShown": false,
+        "endedBy": "done",
+        "stepsDone": 3,
+        "captured": 0
+      }
+    },
+    {
+      "id": "demo-5s",
+      "at": "2026-12-12T07:56:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-12",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t28",
+      "data": {
+        "title": "整理衣柜",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "complete",
+        "estimateMins": 30,
+        "createdAt": "2026-12-12T00:08:00.000Z",
+        "startedAt": "2026-12-12T07:06:00.000Z",
+        "leadMins": 468,
+        "workMins": 50,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-6p",
+      "at": "2026-12-12T11:40:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-12",
+      "type": "outcome_updated",
+      "source": "demo",
+      "data": {
+        "outcomeId": "o1",
+        "title": "向学长请教简历方向",
+        "from": "waiting",
+        "to": "positive",
+        "waitedMins": 1870
+      }
+    },
+    {
+      "id": "demo-5m",
+      "at": "2026-12-12T11:42:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-12",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "m-walk",
+      "data": {
+        "title": "晚饭后散步 30 分钟",
+        "category": "生活",
+        "bucket": "maintain",
+        "via": "complete",
+        "recurring": true
+      }
+    },
+    {
+      "id": "demo-5n",
+      "at": "2026-12-12T11:51:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-12",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-5w",
+      "at": "2026-12-12T13:18:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-12",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "h-t29",
+      "data": {
+        "title": "给妈妈打个电话",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "inbox",
+        "estimateMins": 15
+      }
+    },
+    {
+      "id": "demo-5t",
+      "at": "2026-12-13T00:43:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-13",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-6q",
+      "at": "2026-12-13T10:00:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-13",
+      "type": "outcome_added",
+      "source": "demo",
+      "data": {
+        "outcomeId": "o2",
+        "title": "在技术社区提问：AI 应用岗更看重什么",
+        "status": "waiting"
+      }
+    },
+    {
+      "id": "demo-6r",
+      "at": "2026-12-13T12:15:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-13",
+      "type": "task_moved",
+      "source": "demo",
+      "taskId": "l-blog",
+      "data": {
+        "title": "给个人博客换一个主题",
+        "category": "个人项目",
+        "from": "inbox",
+        "to": "later",
+        "via": "manual"
+      }
+    },
+    {
+      "id": "demo-5u",
+      "at": "2026-12-14T01:05:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-14",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-5x",
+      "at": "2026-12-14T07:26:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-14",
+      "type": "work_started",
+      "source": "demo",
+      "taskId": "h-t29",
+      "data": {
+        "via": "self",
+        "first": true,
+        "title": "给妈妈打个电话",
+        "category": "生活",
+        "estimateMins": 15,
+        "stepIndex": 0,
+        "stepsTotal": 3,
+        "stepsDone": 0
+      }
+    },
+    {
+      "id": "demo-5y",
+      "at": "2026-12-14T07:52:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-14",
+      "type": "task_done",
+      "source": "demo",
+      "taskId": "h-t29",
+      "data": {
+        "title": "给妈妈打个电话",
+        "category": "生活",
+        "bucket": "inbox",
+        "via": "complete",
+        "estimateMins": 15,
+        "createdAt": "2026-12-12T13:18:00.000Z",
+        "startedAt": "2026-12-14T07:26:00.000Z",
+        "leadMins": 2554,
+        "workMins": 26,
+        "steps": 3,
+        "stepsDone": 3
+      }
+    },
+    {
+      "id": "demo-5v",
+      "at": "2026-12-14T11:52:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-14",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-6s",
+      "at": "2026-12-14T14:12:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-14",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 0,
+        "energy": "normal"
+      }
+    },
+    {
+      "id": "demo-6t",
+      "at": "2026-12-14T14:13:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-14",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "t-github",
+      "stageId": "s2",
+      "data": {
+        "title": "整理 GitHub 主页，置顶两个和岗位相关的项目",
+        "category": "求职",
+        "bucket": "plan",
+        "via": "plan",
+        "steps": 0
+      }
+    },
+    {
+      "id": "demo-6u",
+      "at": "2026-12-14T14:14:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-14",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "i-lin",
+      "data": {
+        "title": "问一下小林，他们组最近还招不招人",
+        "category": "其他",
+        "bucket": "inbox",
+        "via": "inbox"
+      }
+    },
+    {
+      "id": "demo-6v",
+      "at": "2026-12-14T14:16:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-14",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "i-bike",
+      "data": {
+        "title": "自行车后胎又没气了，要么自己补，要么拿去车行",
+        "category": "其他",
+        "bucket": "inbox",
+        "via": "inbox"
+      }
+    },
+    {
+      "id": "demo-6w",
+      "at": "2026-12-14T14:17:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-14",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "i-french",
+      "data": {
+        "title": "学法语",
+        "category": "其他",
+        "bucket": "inbox",
+        "via": "inbox"
+      }
+    },
+    {
+      "id": "demo-6x",
+      "at": "2026-12-14T14:19:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-14",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "i-ddia",
+      "data": {
+        "title": "看完《数据密集型应用系统设计》第 5 章",
+        "category": "其他",
+        "bucket": "inbox",
+        "via": "inbox"
+      }
+    },
+    {
+      "id": "demo-6y",
+      "at": "2026-12-14T14:21:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-14",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "i-app",
+      "data": {
+        "title": "给记账小程序加导出 Excel 的功能，之前答应过朋友",
+        "category": "其他",
+        "bucket": "inbox",
+        "via": "inbox"
+      }
+    },
+    {
+      "id": "demo-6z",
+      "at": "2026-12-14T14:25:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-14",
+      "type": "direction_saved",
+      "source": "demo",
+      "data": {
+        "title": "把记账小程序做到能上线",
+        "hasRoute": true
+      }
+    },
+    {
+      "id": "demo-70",
+      "at": "2026-12-15T00:38:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-15",
+      "type": "app_opened",
+      "source": "demo",
+      "data": {
+        "gapDays": 1,
+        "energy": "normal",
+        "focusTaskId": "t-project"
+      }
+    },
+    {
+      "id": "demo-71",
+      "at": "2026-12-15T00:40:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-15",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "i-roleb",
+      "data": {
+        "title": "示例岗位 B 的内推快截止了，还没想好要不要投",
+        "category": "其他",
+        "bucket": "inbox",
+        "via": "inbox",
+        "due": "2026-12-21"
+      }
+    },
+    {
+      "id": "demo-72",
+      "at": "2026-12-15T00:42:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-15",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "i-bill",
+      "data": {
+        "title": "交这个月的电费",
+        "category": "其他",
+        "bucket": "inbox",
+        "via": "inbox",
+        "due": "2026-12-18"
+      }
+    },
+    {
+      "id": "demo-73",
+      "at": "2026-12-15T00:45:00.000Z",
+      "tz": "Asia/Shanghai",
+      "offsetMin": 480,
+      "day": "2026-12-15",
+      "type": "task_created",
+      "source": "demo",
+      "taskId": "i-desk",
+      "data": {
+        "title": "整理一下电脑桌面",
+        "category": "其他",
+        "bucket": "inbox",
+        "via": "inbox"
+      }
+    }
+  ]
+}

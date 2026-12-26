@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import express, { type NextFunction, type Request, type Response } from 'express'
+import express, { type NextFunction, type Request, type RequestHandler, type Response } from 'express'
 import { activityRouter } from './activity.ts'
+import { coachRouter } from './coach.ts'
+import { coachAiRouter } from './coachAi.ts'
 import { mountAi, prepareAi } from './ai/index.ts'
 import { auth, requireUser } from './auth.ts'
 import { pool } from './db.ts'
@@ -58,17 +60,24 @@ app.put('/api/state', requireUser, async (req, res) => {
 /** 行为记录（统计用）：只增不减，和整份状态分开存（server/activity.ts） */
 app.use('/api/activity', requireUser, activityRouter)
 
+/** 陪跑事件：默认只在浏览器里，本人打开同步后才存到账号（server/coach.ts） */
+app.use('/api/coach', requireUser, coachRouter)
+
 /**
  * AI 模型连接：API Key 管理和统一的对话入口（server/ai/）。连接全站共用。
  * 要登录；演示账号免密就能进，不让它用和管理（不然谁都能删 Key、花额度）
  */
-mountAi(app, requireUser, (req, res, next) => {
+const noDemo: RequestHandler = (req, res, next) => {
   if (req.user?.isDemo) {
     res.status(403).json({ error: '演示账号不能使用 AI 模型连接，请用自己的账号登录', code: 'permission' })
     return
   }
   next()
-})
+}
+mountAi(app, requireUser, noDemo)
+
+/** 陪跑里的 AI 建议和每个账号的发送许可（server/coachAi.ts，整合 P5）。同样要登录、演示账号不能用 */
+app.use('/api/coach-ai', requireUser, noDemo, coachAiRouter)
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: '没有这个接口' })

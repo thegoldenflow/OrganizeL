@@ -10,6 +10,16 @@
 import type { Adjust, Artifact, Bucket, Category, StuckReason, Task } from '../data/types'
 import { parseDue } from './dates'
 
+/**
+ * 整合 P5（F01、F02）：这里的建议、草稿、拆解、整理都是内置规则和模板生成的，不调用模型。
+ * 页面上显示这些内容时用下面的说法标出来源，不能让人以为调用了模型；真正调用模型的只有陪跑里的 AI 建议（coach/ai.ts）
+ */
+export const SOURCE_NOTE = {
+  draft: '这份草稿由内置模板按示例生成，没有调用模型。',
+  steps: '内置规则拆的，可以改',
+  assistant: '回复由内置规则生成，不调用模型',
+} as const
+
 export const EXAMPLE_ROLE = 'AI 应用工程师 · 星河科技（示例岗位，虚构）'
 
 export const PROJECT_BEFORE = `校园二手书交易平台（2024.03 – 2024.06）
@@ -637,6 +647,8 @@ export function organize(text: string, existingDue?: string): OrganizeResult {
 
 export function stuckAdjust(task: Task, reason: StuckReason): Adjust {
   if (reason === 'distracted' || reason === 'tired') return { reason: 'distracted' }
+  // 缺少材料：先空着要写的问题，由用户填；先做的这一步沿用第一步（不依赖缺的东西的部分由用户判断）
+  if (reason === 'missing') return { reason: 'missing', ask: '', step: firstStepOf(task) }
   if (reason === 'afraid' || reason === 'boring') {
     // 换个说法，再只承诺开始几分钟：怕做不好先 5 分钟（门槛越低越好），无聊先 10 分钟（给大脑一点启动时间）
     return { reason, minutes: reason === 'afraid' ? 5 : 10, step: firstStepOf(task) }

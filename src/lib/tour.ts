@@ -64,7 +64,7 @@ const STEPS: TourStep[] = [
 ]
 
 /** 最后一步：告诉用户从哪里重看导览。演示账号是“演示数据”菜单，普通账号是账号菜单 */
-const LAST_STEP: Record<'demo' | 'account', TourStep> = {
+const LAST_STEP: Record<'demo' | 'account' | 'local', TourStep> = {
   demo: {
     target: 'demo-menu',
     page: 'inbox',
@@ -77,6 +77,13 @@ const LAST_STEP: Record<'demo' | 'account', TourStep> = {
     page: 'inbox',
     title: '想再看一遍，从这里打开',
     text: '账号菜单里可以重看这段导览，也可以退出登录。',
+    hand: BUTTON,
+  },
+  local: {
+    target: 'account',
+    page: 'inbox',
+    title: '想再看一遍，从这里打开',
+    text: '档案菜单里可以重看这段导览，也可以切换或离开本机档案。',
     hand: BUTTON,
   },
 }
@@ -102,7 +109,7 @@ export async function runTour(go: (p: Page) => void) {
   await nextFrame()
   await nextFrame()
 
-  const steps = [...STEPS, LAST_STEP[currentUser().isDemo ? 'demo' : 'account']].filter((s) => s.page !== 'now' || find(s.target))
+  const steps = [...STEPS, LAST_STEP[currentUser().isDemo ? 'demo' : currentUser().local ? 'local' : 'account']].filter((s) => s.page !== 'now' || find(s.target))
   let page: Page = 'now'
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
