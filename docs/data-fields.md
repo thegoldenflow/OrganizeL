@@ -146,9 +146,28 @@
   - 有等待时间的方案同时写 `hint_planned {kind, ms}`（计划提示，不算曝光）；真正显示时写一条固定编号的 `hint_shown`（每轮最多一次）。关掉自适应、换成固定方式时写 `plan_cancel`，之后不补发。
   - 模型不存，每次从轮次重建；只用自适应开始、有快照的轮次学习，前五分钟暂停或切走过的不学习，“本轮安静”算“提示太多”。模型算不出来时这一轮用固定起点，快照版本记成 `fallback`，不学习。
   - 设置在本机（`coach-settings`）：`autoOk` 看过说明并启用、`cap` 帮助上限、`explore` 随机探索（默认关）。
+- **P5 陪跑里的 AI 建议**（`src/coach/ai.ts`、`server/coachAi.ts`）：
+  - 新类型 `ai_suggest {ask, result}`：请过一次 AI 建议。`ask` 是 `step`（一步）/ `steps`（三小步）/ `stuck`（针对卡点），`result` 是 `ok` 或失败原因（`offline` / `timeout` / `down` / `stale` / `required` / `bad` / `not_ready` / `off` / `cancelled`）。不记标题和建议原文；不算动手证据、不算提示曝光（`Round.aiSuggest` 只计拿到过几次）。服务器对 `ask`、`result` 只收列出的取值。
+  - AI 给的建议本身存在本机会话里（`session.ai`：一步、三小步、针对哪个卡点换的办法、来自哪个服务），不进任务、不上传；本人确认“写进步骤清单”才写回 `Task.steps`。
+  - 本机设置 `aiOff`：关掉陪跑里的 AI 建议（不影响许可）。
 - **本轮面板的文字只在本机**（`<本机键>-round`，`src/coach/session.ts`）：正在进行的这一轮（方式、计时、随手写、自拟的第一步、缺什么）、稍后做队列（任务编号、续做说明）、每件事的草稿和给下次的留话。不进快照、不进行为记录、不上传，换设备看不到；清空当前档案时一起删。
 - **和行为记录的关系**：原来的 `work_started` 仍然记在 activity 里，含义是“接触”；陪跑事件不从 activity 推出来，旧的接触记录不会变成训练样本。
 - **只增不减**：没有更新接口；唯一的删除是本人在“清空当前档案”里选了“账号里的”。
+
+## 约定和到点提醒（整合 P5）
+
+- **约定仍在每件事自己的 `Task.planAt` 上**（原版字段，随快照同步；`planEventId` 是这次约定在进展里的那条记录，每次约好、改约都换一个；`planCal` 是生成日历文件时约的时间）。P5 起换当前行动不再清掉任何一件的约定，多件事可以同时有约定。行为记录照旧：`plan_set`（`rebook`、`from`、`leadMins`）、`plan_cancelled`、`plan_started`（`lateMins`）。
+- **提醒过没有只记在这台设备上**（`<本机键>-plan-remind`，`src/lib/remind.ts`），不进快照、不上传：
+  - `told`：修订号（`任务编号:planEventId`）→ 提醒的时刻。同一版约定在这台设备上最多提醒一次；两周前的记录自动丢掉。
+  - `booked`：任务编号 → 最近一次在这台设备上约的情况（`id` 约定编号、`at`、`tz` 时区、`offsetMin` 当时和 UTC 差几分钟、`rev` 在这台设备上第几次约）。显示仍按现在所在地的钟点。
+  - `off`：关掉了到点提醒。
+- 统计“约了之后有没有按时开始”仍用行为记录里的 `plan_set` / `plan_started`；提醒有没有弹出不进行为记录。
+
+## AI 建议的发送许可（coach_ai_consent 表，整合 P5）
+
+- 每个账号、每种用途一行（现在只有 `coach`）：`conn_id` 当时的模型连接、`dest` 当时连接的实际地址（协议 + 主机 + 端口）、`fields` 允许发送的字段（`title,reason,current`）、`version` 许可说明的版本、`granted_at`。
+- 只有本人选了“以后都直接发送”才有这一行；“改回每次询问”删掉它。连接换了、地址改了、版本升了就对不上，等于没有许可。
+- 不随任务快照同步，不进备份；模型连接本身仍在 `ai_connections`（全站共用，见 `server/ai/README.md`）。
 
 ## 旧数据和演示数据
 

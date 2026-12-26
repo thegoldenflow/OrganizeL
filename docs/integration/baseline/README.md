@@ -68,7 +68,7 @@ npm run test:db
 
 | 事实 | 涉及编号 | 测试 |
 |---|---|---|
-| 切换当前行动会取消原来那件的预约 | E01（P5 改为按任务各自保留） | `test/baseline.test.ts` |
+| 切换当前行动会取消原来那件的预约 | E01（**P5 已改**：约定按任务各自保留，测试改写为“E01（P5 改）……”，见 [P5 记录](../p5/README.md)） | `test/baseline.test.ts` |
 | 第一次点“卡住了”就记 `work_started`（`via: stuck`），第二次不再记 | G01（P1 把它当作“接触”） | `test/baseline.test.ts` |
 | 当地 04:59 属于前一个任务日，05:00 换天 | J01、J07 | `test/baseline.test.ts` |
 | **新发现**：旧页面存整份快照时，它不认识的列表（`wins`）不动，但 `tasks` 里它不认识的列会被清空 | L05、L06；P1 起新对象单独存表 | `server/baseline.test.ts` |
