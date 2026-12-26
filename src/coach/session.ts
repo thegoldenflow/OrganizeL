@@ -58,7 +58,7 @@ export interface Session {
   trial?: { at: number; minutes: number; reason: string }
   effort?: 'easy' | 'normal' | 'hard'
   /** 自适应陪跑（P4）：这次会话选中的方案（编号）和理由代码；提示有没有显示过 */
-  auto?: { arm: number; reason: string; shown?: boolean; cancelled?: boolean }
+  auto?: { arm: number; reason: string; prefix?: string; poolWait?: number; shown?: boolean; cancelled?: boolean }
   /**
    * P5：这一轮里 AI 给的临时建议（只在本机，不进任务、不上传）：一步、三小步、针对某个卡点换的办法，以及来自哪个服务。
    * 不改正式的步骤清单；本人确认“写进步骤清单”才会写回（F07）

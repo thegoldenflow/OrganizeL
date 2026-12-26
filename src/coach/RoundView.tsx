@@ -11,7 +11,7 @@ import { familyOf, HELP, HELP_REASONS, MODE_LABEL, MODE_NOTE, MODES, OBSERVE_MS,
 import { taskOverride } from './rounds'
 import { elapsed, type Session } from './session'
 import { ARMS, autoDue, HORIZON_MS } from './adaptive'
-import { reasonText } from './autopilot'
+import { decisionReason } from './autopilot'
 import { AutoWhy } from './AutoPanels'
 import type { StartMode } from './types'
 import { EndRoundPanel } from './EndRoundPanel'
@@ -354,7 +354,7 @@ export function RoundView() {
                 </div>
               )}
               {/* A07：为什么这样提示（和“为什么做这件事”分开） */}
-              <p className="mt-1.5 text-[12px] text-accent-ink-2">为什么这样提示：{auto ? reasonText(auto.reason) : MODE_NOTE[s.mode]}</p>
+              <p className="mt-1.5 text-[12px] text-accent-ink-2">为什么这样提示：{auto ? decisionReason(auto) : MODE_NOTE[s.mode]}</p>
             </div>
           )}
           {mode === 'self' && !s.quiet && (

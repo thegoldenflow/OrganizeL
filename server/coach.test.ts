@@ -279,6 +279,35 @@ describe('P4 自适应陪跑的决策快照', () => {
   })
 })
 
+describe('P6 决策快照里的群体参考和复核', () => {
+  test('群体权重、专家占比、群体包指纹、理由前缀和复核字段存进账号再读回来，小数一位不差；文字、坏指纹、负数拒收', async () => {
+    const data = {
+      arm: 1, best: 1, cap: 5, n: 2, nNext: 1, nBurden: 0, reason: 'pool_experts', period: 'morning', effort: 'normal', pStart: 0.7123456789012345, pNext: 0.5, pBurden: 0.25,
+      unc: 0.01, eps: 0, explored: false, policy: 'contextual.8', model: 'logit.1', version: 'coach.2', prefix: 'pool_wait', poolWait: 4, pooled: true,
+      poolW: 0.5555555555555556, poolWN: 0.4166666666666667, poolWB: 0, people: 42, exp1: 0.6180339887498949, exp3: 0.2, pkg: 'c2-0a1b2c3d',
+      chFrom: 3, chTo: 4, chAge: 2, chW: 0.74375, chCand: 4, chNeed: 2, chGotW: 1, chGotN: 1,
+    }
+    const r = await call('POST', '/coach/events', cookies.alice, {
+      owner: ids.alice,
+      items: [
+        ev('p6r:start', { round: 'p6r', type: 'round_start', data: { task: 't-p6', entry: 'round', mode: 'auto', family: 'writing', catSource: 'rule', catVersion: 'family.1', sync: true } }),
+        ev('p6r:decision', { round: 'p6r', seq: 1, type: 'decision', data }),
+        ev('p6bad1:decision', { round: 'p6bad1', seq: 1, type: 'decision', data: { ...data, prefix: '群体不准，先听你自己的' } }),
+        ev('p6bad2:decision', { round: 'p6bad2', seq: 1, type: 'decision', data: { ...data, pkg: '某某研究组的包' } }),
+        ev('p6bad3:decision', { round: 'p6bad3', seq: 1, type: 'decision', data: { ...data, chTo: -1 } }),
+        ev('p6bad4:decision', { round: 'p6bad4', seq: 1, type: 'decision', data: { ...data, exp10: 0.1 } }),
+      ],
+    })
+    assert.equal(r.status, 200)
+    assert.deepEqual(
+      r.json.rejected.map((x: { id: string }) => x.id),
+      ['p6bad1:decision', 'p6bad2:decision', 'p6bad3:decision', 'p6bad4:decision'],
+    )
+    const back = await call('GET', '/coach/events', cookies.alice)
+    assert.deepEqual(back.json.items.find((e: { id: string }) => e.id === 'p6r:decision').data, data)
+  })
+})
+
 describe('L02 演示账号不收', () => {
   test('演示账号不能打开同步，POST 也拒收，GET 是空的', async () => {
     assert.deepEqual((await call('GET', '/coach/prefs', cookies.guest)).json, { sync: false, allowed: false })

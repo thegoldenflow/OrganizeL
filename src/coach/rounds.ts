@@ -93,6 +93,34 @@ export function dedupe(events: unknown[]): { events: CoachEvent[]; conflicts: st
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
 
+/** P6 加的可选字段（群体参考、复核）。旧快照没有这些键，读出来也没有 */
+export function extraOf(d: NonNullable<CoachEvent['data']>): Partial<Decision> {
+  const out: Partial<Decision> = {}
+  if (typeof d.prefix === 'string') out.prefix = d.prefix
+  if (num(d.poolWait) !== undefined) out.poolWait = num(d.poolWait)
+  if (d.pooled === true) {
+    out.pooled = true
+    out.poolW = num(d.poolW) ?? 0
+    out.poolWN = num(d.poolWN) ?? 0
+    out.poolWB = num(d.poolWB) ?? 0
+    out.people = num(d.people) ?? 0
+    const experts = Object.entries(d)
+      .filter(([k, v]) => /^exp\d$/.test(k) && num(v) !== undefined)
+      .map(([k, v]) => ({ arm: Number(k.slice(3)), share: v as number }))
+    if (experts.length) out.experts = experts
+  }
+  if (typeof d.pkg === 'string') out.pkg = d.pkg
+  if (num(d.chFrom) !== undefined) {
+    out.change = { from: num(d.chFrom)!, to: num(d.chTo) ?? null, age: num(d.chAge) ?? 0, weight: num(d.chW) ?? 0 }
+    if (num(d.chCand) !== undefined) {
+      out.change.cand = num(d.chCand)
+      out.change.need = num(d.chNeed)
+      out.change.got = [num(d.chGotW) ?? 0, num(d.chGotN) ?? 0]
+    }
+  }
+  return out
+}
+
 /** 决策快照（P4）：缺了必需的字段就当没有 */
 function decisionOf(d: CoachEvent['data']): Decision | undefined {
   if (!d) return undefined
@@ -118,6 +146,7 @@ function decisionOf(d: CoachEvent['data']): Decision | undefined {
     policy: str(d.policy) ?? '',
     model: str(d.model) ?? '',
     version: str(d.version) ?? '',
+    ...extraOf(d),
   }
 }
 

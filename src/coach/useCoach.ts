@@ -8,6 +8,8 @@ import { CoachLog, type KV } from './log'
 import { CoachRecorder, readSettings, writeSettings, type CoachSettings } from './recorder'
 import { CoachUploader, deleteRemoteEvents, fetchPrefs, savePrefs, type CoachPrefs, type UploadStatus } from './upload'
 import type { CoachEvent, FamilyOrUnknown, Identity, Round } from './types'
+import type { CohortModel } from './cohort'
+import { readCohort, writeCohort } from './cohortStore'
 
 /*
  * 把陪跑记录接进页面（store.tsx 里调用一次）：建这个页面的记录器、心跳、关页面时收尾、
@@ -32,6 +34,10 @@ export interface CoachApi {
   events: CoachEvent[]
   settings: CoachSettings
   setSettings: (s: Partial<CoachSettings>) => void
+  /** P6：本人导入的群体包（默认没有）。null 表示只用个人模型 */
+  cohort: CohortModel | null
+  /** P6：保存群体包；传 null 是“停用并移除”：之后的新决定没有群体贡献，个人记录和已有的决策快照都不动（I04） */
+  setCohort: (m: CohortModel | null) => void
   /** 账号的同步设置（本机档案、演示账号是 null） */
   prefs: CoachPrefs | null
   upload: UploadStatus | null
@@ -69,6 +75,16 @@ export function useCoach(opts: { onWriteFail: () => void }): CoachApi {
   const [settings, setSettingsState] = useState<CoachSettings>(() => readSettings(kv, settingsKey))
   const settingsRef = useRef(settings)
   settingsRef.current = settings
+  const cohortKey = useMemo(() => storageKey('cohort'), [])
+  const [cohort, setCohortState] = useState<CohortModel | null>(() => readCohort(kv, cohortKey))
+  const setCohort = useCallback(
+    (m: CohortModel | null) => {
+      if (m) writeCohort(kv, cohortKey, m)
+      else kv.removeItem(cohortKey)
+      setCohortState(m)
+    },
+    [kv, cohortKey],
+  )
   const [prefs, setPrefs] = useState<CoachPrefs | null>(null)
   const prefsRef = useRef(prefs)
   prefsRef.current = prefs
@@ -215,6 +231,8 @@ export function useCoach(opts: { onWriteFail: () => void }): CoachApi {
     events,
     settings,
     setSettings,
+    cohort,
+    setCohort,
     prefs,
     upload,
     setSync,
@@ -263,6 +281,6 @@ export function useCoach(opts: { onWriteFail: () => void }): CoachApi {
       return true
     },
     }),
-    [identity, recorder, version, rounds, events, settings, setSettings, prefs, upload, setSync, uploadable, afterWrite, flushUpload],
+    [identity, recorder, version, rounds, events, settings, setSettings, cohort, setCohort, prefs, upload, setSync, uploadable, afterWrite, flushUpload],
   )
 }

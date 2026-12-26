@@ -36,6 +36,8 @@ export interface CoachSettings {
   explore?: boolean
   /** P5：关掉陪跑里的 AI 建议（F09 的回退：只用内置建议，正在等的请求取消）。不影响发送许可本身 */
   aiOff?: boolean
+  /** P6：日常的自适应策略版本：main 主线（默认，contextual.2）；ext 扩展（V2 1.3，H12–H16）。切回 main 就是 H15/H16 的回退 */
+  policy?: 'main' | 'ext'
 }
 
 export const DEFAULT_SETTINGS: CoachSettings = { record: true, classifier: true, mode: 'direct', quickStart: true }

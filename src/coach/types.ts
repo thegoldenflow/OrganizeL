@@ -73,6 +73,20 @@ export interface Decision {
   policy: string
   model: string
   version: string
+  /** P6：理由前面加的一句（pool_wait 暂停群体参考、mismatch 群体预测和近期表现不符）和暂停还剩几次 */
+  prefix?: string
+  poolWait?: number
+  /** P6：选中方案的估计里混进了群体参考（I07）。下面是三项各自的群体权重、贡献人数、各专家占比（键是专家偏好的方案） */
+  pooled?: boolean
+  poolW?: number
+  poolWN?: number
+  poolWB?: number
+  people?: number
+  experts?: { arm: number; share: number }[]
+  /** P6：做决定时导入着的群体包指纹（没有群体包就没有） */
+  pkg?: string
+  /** P6：扩展策略做决定时正在进行的复核（H12）：原方案、核对通过的新方案、复核了几轮、临时估计的权重、候选和它之后的新结果 */
+  change?: { from: number; to: number | null; age: number; weight: number; cand?: number; need?: number; got?: [number, number] }
 }
 
 /** “前五分钟动手了吗”的更正（G04）：按记录判断 / 明确是 / 明确否 / 不确定（不用于学习） */

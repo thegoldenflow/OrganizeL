@@ -169,7 +169,13 @@ export function useRound(o: Opts): RoundApi {
         if (x.session) return false
         x.session = newSession(x, { task: taskId, title: task.title, mode, round: r.round, page, now: Date.now(), resumed: !!parent, effort: opts.effort })
         if (opts.fresh) delete x.session.resume
-        if (auto) x.session.auto = { arm: auto.decision.arm, reason: auto.decision.reason }
+        if (auto)
+          x.session.auto = {
+            arm: auto.decision.arm,
+            reason: auto.decision.reason,
+            ...(auto.decision.prefix ? { prefix: auto.decision.prefix } : {}),
+            ...(auto.decision.poolWait !== undefined ? { poolWait: auto.decision.poolWait } : {}),
+          }
         queueRemove(x, taskId)
       })
       startNow(taskId)

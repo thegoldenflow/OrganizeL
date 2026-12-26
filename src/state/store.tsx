@@ -173,7 +173,7 @@ const Ctx = createContext<AppContextValue | null>(null)
 
 const pageFromHash = (): Page => {
   const h = location.hash.replace('#', '')
-  return (['now', 'plan', 'inbox', 'progress', 'done', 'all', 'ai', 'data'] as Page[]).includes(h as Page) ? (h as Page) : 'now'
+  return (['now', 'plan', 'inbox', 'progress', 'done', 'all', 'ai', 'data', 'lab'] as Page[]).includes(h as Page) ? (h as Page) : 'now'
 }
 
 // 本机存储的键都带账号（lib/account.ts）：登录之后才知道，所以写成函数，用到时再取
@@ -298,7 +298,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     },
     autoSettings: () => {
       const st = coachRef.current.settings
-      return { cap: st.cap ?? 5, explore: !!st.explore, classifier: st.classifier }
+      return { cap: st.cap ?? 5, explore: !!st.explore, classifier: st.classifier, policy: st.policy ?? 'main', cohort: coachRef.current.cohort }
     },
     toast: (text) => setToast({ id: Date.now(), text }),
   })
@@ -794,6 +794,8 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
           // 账号：这台设备上这个账号的陪跑记录、本轮草稿和稍后做、冲突副本（任务数据在服务器上，不在这里删）
           dropConflictCopy()
           localStorage.removeItem(storageKey('coach-settings'))
+          // P6：群体包、档案码、研究记录也只在这台设备上，一起清掉
+          for (const k of ['cohort', 'cohort-donor', 'research']) localStorage.removeItem(storageKey(k))
         }
         c.clearLocal()
         roundRef.current?.clear()
