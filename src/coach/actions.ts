@@ -2,7 +2,8 @@ import type { AppState, Task } from '../data/types'
 import type { Action } from '../state/reducer'
 import { classify } from './category'
 import { newTracker, trackInput, type EditTracker, type InputKind } from './evidence'
-import type { CoachEvent, CoachEventType, EventValue, FamilyOrUnknown, RoundEndStatus } from './types'
+import { ASSIST_MODES } from './modes'
+import type { CoachEvent, CoachEventType, EventValue, FamilyOrUnknown, RoundEndStatus, StartMode } from './types'
 
 /*
  * 把 V1 原有的操作翻译成陪跑事件（纯函数，Node 里可以测）。
@@ -29,6 +30,11 @@ export interface OpenRound {
   reported: boolean
   /** 每个输入框各算各的有效编辑 */
   trackers: Record<string, EditTracker>
+  /** 暂停中：不按“30 分钟没动静”结束（P2） */
+  paused?: boolean
+  mode?: StartMode
+  /** 已经记过的只记一次的事件（自拟第一步、本轮安静……） */
+  once?: string[]
 }
 
 export interface Ctx {
@@ -78,10 +84,10 @@ function make(o: OpenRound, type: CoachEventType, ctx: Ctx, data?: Record<string
   return e
 }
 
-const clone = (open: OpenRound[]) => open.map((o) => ({ ...o, trackers: { ...o.trackers } }))
+const clone = (open: OpenRound[]): OpenRound[] => open.map((o) => ({ ...o, trackers: { ...o.trackers }, ...(o.once ? { once: [...o.once] } : {}) }))
 const findTask = (s: AppState, id: string | null | undefined): Task | undefined => (id ? s.tasks.find((t) => t.id === id) : undefined)
 
-export function startRound(task: Task, entry: string, ctx: Ctx): { open: OpenRound; event: CoachEvent } {
+export function startRound(task: Task, entry: string, ctx: Ctx, extra?: Record<string, EventValue>): { open: OpenRound; event: CoachEvent } {
   const at = ctx.now.toISOString()
   const o: OpenRound = { round: ctx.newRoundId(), task: task.id, seq: 0, startedAt: at, lastAt: at, edited: false, pasted: false, reported: false, trackers: {} }
   const cat = classify(task.title, task.category, ctx.override(task.id), ctx.classifier)
@@ -93,14 +99,16 @@ export function startRound(task: Task, entry: string, ctx: Ctx): { open: OpenRou
     catSource: cat.source,
     catVersion: cat.version,
     sync: ctx.sync,
+    ...extra,
   }, 'start')
+  if (typeof extra?.mode === 'string') o.mode = extra.mode as StartMode
   return { open: o, event }
 }
 
-export type EndWhy = 'complete' | 'switch' | 'move' | 'idle' | 'restart' | 'load' | 'page' | 'swept'
+export type EndWhy = 'complete' | 'end' | 'park' | 'switch' | 'move' | 'idle' | 'restart' | 'load' | 'page' | 'swept' | 'handoff'
 
-export function endRound(o: OpenRound, status: RoundEndStatus, why: EndWhy, ctx: Ctx): CoachEvent {
-  return make(o, 'round_end', ctx, { status, why }, 'end')
+export function endRound(o: OpenRound, status: RoundEndStatus, why: EndWhy, ctx: Ctx, extra?: Record<string, EventValue>): CoachEvent {
+  return make(o, 'round_end', ctx, { status, why, ...extra }, 'end')
 }
 
 /** 一次 V1 操作（派发前后的状态都在）对应的陪跑事件 */
@@ -266,8 +274,94 @@ export function planIdle(openIn: OpenRound[], ctx: Ctx): Planned {
   const events: CoachEvent[] = []
   const rest: OpenRound[] = []
   for (const o of open) {
-    if (ctx.now.getTime() - Date.parse(o.lastAt) > STALE_MS) events.push(endRound(o, 'left', 'idle', ctx))
+    if (!o.paused && ctx.now.getTime() - Date.parse(o.lastAt) > STALE_MS) events.push(endRound(o, 'left', 'idle', ctx))
     else rest.push(o)
   }
   return { events, open: rest }
+}
+
+/* ---------------- P2：本轮面板 ---------------- */
+
+export interface BeginOpts {
+  mode: StartMode
+  /** round：已有的事打开本轮面板；quick：首页直接开始新建的临时事项 */
+  entry: 'round' | 'quick'
+  /** 续做：从稍后做接着做、刷新后接着做。带上原来那一轮的编号，不算一次新的启动 */
+  parent?: string
+  resume?: boolean
+  effort?: 'easy' | 'normal' | 'hard'
+  /** 带着上次留下的一步（续做提示）开始 */
+  resumeHint?: boolean
+  /** 接手另一个窗口里的这一轮：不因为“另一个窗口正在做”而不开 */
+  force?: boolean
+  /** 刷新、接手后接着记：屏幕上还是原来那条提示，不算新显示了一次提示（旧提示不补发，C16） */
+  replay?: boolean
+  /** 接着记的时候这一轮正暂停着：不按“30 分钟没动静”结束 */
+  paused?: boolean
+}
+
+/**
+ * 打开本轮面板。这个页面里这件事已经有一轮开着（例如刚点过“卡住了”），就接着用这一轮，只记换了起步方式；
+ * 没有就开一轮新的。一开始就给了具体动作的方式（给我一步、逐步引导）、带着续做提示的，记一条提示已显示
+ */
+export function planBegin(openIn: OpenRound[], task: Task, opts: BeginOpts, ctx: Ctx): Planned & { round?: string } {
+  let open = clone(openIn)
+  const events: CoachEvent[] = []
+  let o = open.find((x) => x.task === task.id)
+  if (o && ctx.now.getTime() - Date.parse(o.lastAt) > STALE_MS && !o.paused) {
+    events.push(endRound(o, 'left', 'restart', ctx))
+    open = open.filter((x) => x !== o)
+    o = undefined
+  }
+  if (o && opts.parent) {
+    // 续做要开新的一轮（带父轮）：这里还开着的那一轮先按离开结束
+    events.push(endRound(o, 'left', 'restart', ctx))
+    open = open.filter((x) => x !== o)
+    o = undefined
+  }
+  if (o) {
+    if (o.mode !== opts.mode) {
+      o.mode = opts.mode
+      events.push(make(o, 'mode_set', ctx, { mode: opts.mode }))
+    }
+  } else {
+    if (!opts.force && ctx.busyElsewhere(task.id)) return { events, open, blocked: task.id }
+    const extra: Record<string, EventValue> = { mode: opts.mode }
+    if (opts.parent) extra.parent = opts.parent
+    if (opts.resume) extra.resume = true
+    if (opts.effort) extra.effort = opts.effort
+    const s = startRound(task, opts.entry, ctx, extra)
+    o = s.open
+    open.push(o)
+    events.push(s.event)
+  }
+  if (opts.paused) o.paused = true
+  if (!opts.replay && ASSIST_MODES.has(opts.mode)) events.push(make(o, 'hint_shown', ctx, { kind: opts.mode }))
+  if (!opts.replay && opts.resumeHint) events.push(make(o, 'hint_shown', ctx, { kind: 'resume' }))
+  return { events, open, round: o.round }
+}
+
+/** 这一轮里的一条普通事件。once 给了就只记一次（固定编号，两个窗口、两次重试都只算一条） */
+export function planEvent(openIn: OpenRound[], taskId: string, type: CoachEventType, ctx: Ctx, data?: Record<string, EventValue>, once?: string): Planned {
+  const open = clone(openIn)
+  const o = open.find((x) => x.task === taskId)
+  if (!o) return { events: [], open }
+  if (once) {
+    if (o.once?.includes(once)) return { events: [], open }
+    o.once = [...(o.once ?? []), once]
+  }
+  if (type === 'pause') o.paused = true
+  if (type === 'unpause') o.paused = false
+  return { events: [make(o, type, ctx, data, once)], open }
+}
+
+/**
+ * 本人结束这一轮：ended 是“结束本轮”，parked 是“稍后继续”。任务状态不变，步骤不会被勾掉（C06、C17）。
+ * extra 里是专注时长、提示量评价、有没有留话这类数字和枚举，不放文字
+ */
+export function planFinish(openIn: OpenRound[], taskId: string, status: 'ended' | 'parked', ctx: Ctx, extra: Record<string, EventValue> = {}): Planned {
+  const open = clone(openIn)
+  const o = open.find((x) => x.task === taskId)
+  if (!o) return { events: [], open }
+  return { events: [endRound(o, status, status === 'ended' ? 'end' : 'park', ctx, extra)], open: open.filter((x) => x !== o) }
 }

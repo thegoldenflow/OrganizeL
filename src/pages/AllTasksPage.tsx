@@ -210,8 +210,11 @@ export function AllTasksPage() {
 }
 
 function Row({ task, showBucket = false }: { task: Task; showBucket?: boolean }) {
-  const { state, openTask } = useApp()
+  const { state, openTask, round } = useApp()
   const isFocus = state.focusTaskId === task.id
+  // 同一件事在各处的状态一致（B07）：在稍后做里、正在进行本轮的，这里也标出来
+  const queued = round.data.queue.some((q) => q.task === task.id)
+  const inRound = round.session?.task === task.id
   const done = task.status === 'done'
   const stageIdx = task.stageId ? state.stages.findIndex((s) => s.id === task.stageId) : -1
   const stage = stageIdx >= 0 ? state.stages[stageIdx] : undefined
@@ -235,6 +238,8 @@ function Row({ task, showBucket = false }: { task: Task; showBucket?: boolean })
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
             {done && <span className="sr-only">已完成</span>}
             {isFocus && <Pill tone="accent">当前</Pill>}
+            {inRound && <Pill tone="accent">本轮进行中</Pill>}
+            {queued && !done && <Pill tone="outline">稍后做</Pill>}
             {task.status === 'draft' && (
               <Pill tone="sky" icon={<FileText size={11} aria-hidden />}>
                 草稿

@@ -28,7 +28,7 @@ const ENUM_RE = /^[\p{L}\p{N}._-]{1,24}$/u
 
 /** 每种事件允许的 data 键 */
 const DATA_KEYS: Record<string, string[]> = {
-  round_start: ['task', 'entry', 'planning', 'family', 'catSource', 'catVersion', 'sync', 'parent'],
+  round_start: ['task', 'entry', 'planning', 'family', 'catSource', 'catVersion', 'sync', 'parent', 'mode', 'resume', 'effort'],
   help_request: ['via'],
   help_reason: ['reason'],
   hint_shown: ['kind'],
@@ -38,11 +38,23 @@ const DATA_KEYS: Record<string, string[]> = {
   ai_draft: [],
   task_complete: [],
   complete_undo: [],
-  round_end: ['status', 'why'],
+  // activeMs：不算暂停和切走的专注毫秒数；burden：提示量评价；note：有没有给下次留话（不收文字）
+  round_end: ['status', 'why', 'activeMs', 'burden', 'note', 'queued'],
   category_fix: ['task', 'family', 'scope'],
+  // P2 本轮面板
+  mode_set: ['mode'],
+  pause: [],
+  unpause: [],
+  self_step: [],
+  try_start: ['minutes', 'reason'],
+  quiet_set: ['on'],
+  away: ['ms'],
 }
 /** 这些键的值是前端生成的编号（任务、轮次），不是枚举 */
 const ID_KEYS = new Set(['task', 'parent'])
+/** 这些键只能是真假、只能是数字：防止把短文字（例如给下次的留话）塞进来 */
+const BOOL_KEYS = new Set(['sync', 'resume', 'note', 'queued', 'on'])
+const NUM_KEYS = new Set(['activeMs', 'minutes', 'ms'])
 
 export function checkCoachEvent(x: unknown, now = Date.now()): CoachRow | string {
   if (!x || typeof x !== 'object') return '不是对象'
@@ -66,6 +78,8 @@ export function checkCoachEvent(x: unknown, now = Date.now()): CoachRow | string
     data = {}
     for (const [k, v] of Object.entries(e.data as Record<string, unknown>)) {
       if (!allowed.includes(k)) return `data 里不能有 ${k}`
+      if (BOOL_KEYS.has(k) && typeof v !== 'boolean') return `data.${k} 只能是 true 或 false`
+      if (NUM_KEYS.has(k) && (typeof v !== 'number' || !Number.isFinite(v) || v < 0)) return `data.${k} 只能是不小于 0 的数字`
       if (v === null || typeof v === 'boolean') data[k] = v
       else if (typeof v === 'number' && Number.isFinite(v)) data[k] = v
       else if (typeof v === 'string' && (ID_KEYS.has(k) ? ID_RE.test(v) : ENUM_RE.test(v))) data[k] = v

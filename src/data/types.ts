@@ -8,8 +8,9 @@ export type TaskStatus = 'todo' | 'draft' | 'done'
 /**
  * 卡住的原因。前三个处理“行为”问题；后三个来自成人 ADHD-CBT 手册的拖延触发因素：
  * afraid（担心做不好）和 boring（无聊、回报太晚）先换个想法、再只承诺开始几分钟；tired 切到低精力模式。
+ * missing（缺少材料，v2 整合 P2）：写下缺什么，先做不依赖它的部分；不并进 unknown（不知道怎么做）。
  */
-export type StuckReason = 'unknown' | 'too_big' | 'distracted' | 'afraid' | 'boring' | 'tired'
+export type StuckReason = 'unknown' | 'too_big' | 'distracted' | 'afraid' | 'boring' | 'tired' | 'missing'
 
 /** 走“换个说法”这条路的两种原因 */
 export type ReframeReason = 'afraid' | 'boring'
@@ -27,6 +28,8 @@ export type Adjust =
   | { reason: 'distracted' }
   /** 换个说法，再只承诺开始 minutes 分钟（Pychyl：只承诺开始；CBT：认知重构） */
   | { reason: ReframeReason; minutes: number; step: string }
+  /** 缺少材料：缺的东西写成一个问题（ask），先做不依赖它的那一步（step） */
+  | { reason: 'missing'; ask: string; step: string }
 
 export interface Suggestion {
   bucket: Exclude<Bucket, 'inbox'>

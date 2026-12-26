@@ -637,6 +637,8 @@ export function organize(text: string, existingDue?: string): OrganizeResult {
 
 export function stuckAdjust(task: Task, reason: StuckReason): Adjust {
   if (reason === 'distracted' || reason === 'tired') return { reason: 'distracted' }
+  // 缺少材料：先空着要写的问题，由用户填；先做的这一步沿用第一步（不依赖缺的东西的部分由用户判断）
+  if (reason === 'missing') return { reason: 'missing', ask: '', step: firstStepOf(task) }
   if (reason === 'afraid' || reason === 'boring') {
     // 换个说法，再只承诺开始几分钟：怕做不好先 5 分钟（门槛越低越好），无聊先 10 分钟（给大脑一点启动时间）
     return { reason, minutes: reason === 'afraid' ? 5 : 10, step: firstStepOf(task) }

@@ -6,6 +6,7 @@ import { rememberLocalProfile } from '../lib/account'
 import { relativeTime } from '../lib/dates'
 import { createProfile, nameProblem, readDirectory, renameProfile } from '../coach/profiles'
 import { eligibility, EXCLUSION_LABEL } from '../coach/rounds'
+import { MODE_LABEL, MODE_NOTE, MODES } from '../coach/modes'
 import type { Exclusion } from '../coach/types'
 
 /*
@@ -13,6 +14,7 @@ import type { Exclusion } from '../coach/types'
  *   L04 本机档案的新建、改名、切换        L05 同步范围（默认只在本机）
  *   L06 冲突副本                         L07 / L02 哪些轮次能用于个人学习
  *   L13 清空当前档案（写明清除范围）
+ *   C14 默认起步方式（本轮面板里单次切换不改它）  B01 首页“直接开始一件事”的开关
  */
 
 const card = 'rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]'
@@ -51,6 +53,7 @@ export function DataPage() {
           </div>
         </section>
         {identity.scope === 'local' && <LocalProfiles />}
+        <StartPrefs />
         <CoachRecords />
         <SyncSection />
         <ConflictSection />
@@ -182,6 +185,51 @@ function Toggle({ id, label, hint, checked, onChange, disabled }: { id: string; 
   )
 }
 
+/** 默认起步方式（C14）、首页的“直接开始一件事”入口；随手写和稍后做只在本机 */
+function StartPrefs() {
+  const { coach, round, showToast } = useApp()
+  const current = coach.settings.mode ?? 'direct'
+  const drafts = Object.keys(round.data.drafts).length
+  return (
+    <section aria-labelledby="start-title" className={card}>
+      <SectionHeader title={<span id="start-title">起步方式</span>} hint="点“先做五分钟”时默认用哪种方式开始。每一轮里还能单次换，单次换不改这里。" />
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="默认起步方式">
+        {MODES.map((m) => (
+          <button
+            key={m}
+            role="radio"
+            aria-checked={current === m}
+            onClick={() => {
+              coach.setSettings({ mode: m })
+              showToast(`默认起步方式改成了「${MODE_LABEL[m]}」，下次开始时生效`)
+            }}
+            className={cx(
+              'min-h-9 rounded-full border px-3.5 text-[14px] transition-colors touch:min-h-11',
+              current === m ? 'border-accent bg-accent-softer text-accent-ink' : 'border-line bg-surface text-ink-2 hover:border-accent/50',
+            )}
+          >
+            {MODE_LABEL[m]}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-[13px] leading-relaxed text-muted">{MODE_NOTE[current]} 同类的事做过几次之后，开始时会给一条建议，换不换由你决定。</p>
+      <div className="mt-3 border-t border-line pt-2">
+        <Toggle
+          id="quick-start"
+          label="首页显示“直接开始一件事”"
+          hint="关掉后首页收起这个入口；已经建的临时事项照旧在待整理里，正在进行的一轮和稍后做都不受影响。"
+          checked={coach.settings.quickStart !== false}
+          onChange={(v) => coach.setSettings({ quickStart: v })}
+        />
+      </div>
+      <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
+        本轮的随手写、给下次的留话、稍后做队列只存在这台设备上，不上传、不进行为记录
+        {drafts || round.data.queue.length ? `（现在有 ${drafts} 份草稿、稍后做 ${round.data.queue.length} 件）` : ''}。换设备看不到；清空当前档案时一起清掉。
+      </p>
+    </section>
+  )
+}
+
 /** 陪跑记录：记了几轮、几轮有动手证据、几轮能用于个人学习，不能用的为什么 */
 function CoachRecords() {
   const { coach, identity } = useApp()
@@ -197,7 +245,7 @@ function CoachRecords() {
     <section aria-labelledby="coach-title" className={card}>
       <SectionHeader
         title={<span id="coach-title">陪跑记录</span>}
-        hint="每次从“我来做”“卡住了”“AI 先帮我做”或专注模式开始做一件事，记为一轮。只记发生了什么和时间，不记你写的内容。"
+        hint="每次从“我来做”“先做五分钟”“卡住了”“AI 先帮我做”或专注模式开始做一件事，记为一轮。只记发生了什么和时间，不记你写的内容。"
       />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="一共几轮" value={rounds.length} />

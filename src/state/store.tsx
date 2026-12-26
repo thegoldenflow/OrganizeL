@@ -6,6 +6,7 @@ import { createSync, dropConflictCopy, dropLocalCopy, readConflictCopy, type Boo
 import { currentIdentity, currentUser, forgetLocalProfile, isLocalProfile, logout, storageKey, type User } from '../lib/account'
 import { initialState } from '../data/seed'
 import { useCoach, type CoachApi } from '../coach/useCoach'
+import { useRound, type RoundApi } from '../coach/useRound'
 import { wipePrefix } from '../coach/profiles'
 import type { Identity } from '../coach/types'
 import { aiHelp, draftFor, organize, type OrganizeResult } from '../lib/mockAI'
@@ -98,8 +99,9 @@ interface AppContextValue {
   runAI: (taskId: string) => void
   organizingAll: boolean
   runOrganize: () => void
-  nowView: 'home' | 'self'
-  setNowView: (v: 'home' | 'self') => void
+  /** home 是首页；self 是原版“我来做”（不计时）；round 是本轮面板（五种起步方式、五分钟观察，P2） */
+  nowView: NowView
+  setNowView: (v: NowView) => void
   focusMode: boolean
   setFocusMode: (v: boolean) => void
   stuckFor: string | null
@@ -154,7 +156,12 @@ interface AppContextValue {
   clearProfile: (scope: { local: boolean; account: boolean }) => Promise<void>
   /** “我已经动手了”：给这件事正在进行的这一轮记一条自报 */
   reportStarted: (taskId: string) => boolean
+  /** 本轮面板、稍后做队列、随手写草稿（只在这台设备上，P2） */
+  round: RoundApi
 }
+
+export type NowView = 'home' | 'self' | 'round'
+const NOW_VIEWS: NowView[] = ['self', 'round']
 
 const Ctx = createContext<AppContextValue | null>(null)
 
@@ -187,7 +194,10 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
   })
   const [processing, setProcessing] = useState<{ taskId: string; step: number } | null>(null)
   const [organizingAll, setOrganizingAll] = useState(false)
-  const [nowView, setNowViewRaw] = useState<'home' | 'self'>(() => (readLS(viewKey()) === 'self' ? 'self' : 'home'))
+  const [nowView, setNowViewRaw] = useState<NowView>(() => {
+    const v = readLS(viewKey())
+    return NOW_VIEWS.includes(v as NowView) ? (v as NowView) : 'home'
+  })
   const [focusMode, setFocusMode] = useState(false)
   const [stuckFor, setStuckForRaw] = useState<string | null>(null)
   const [planFor, setPlanFor] = useState<string | null>(null)
@@ -207,6 +217,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
   coachRef.current = coach
   /** 已经提示过“另一个窗口正在陪跑”的事：同一件事只提示一次 */
   const blockedShown = useRef(new Set<string>())
+  const roundRef = useRef<RoundApi | null>(null)
 
   /**
    * 执行一个操作：算出新状态，同时按“操作前 → 操作后”记下行为记录（state/activityRules.ts）。
@@ -221,6 +232,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     const list = activitiesFor(prev, a, next)
     if (list.length) record(list.map((x) => stamp(x)))
     const blocked = coachRef.current.onAction(prev, a, next)
+    roundRef.current?.onAction(prev, a, next)
     if (blocked && !blockedShown.current.has(blocked)) {
       blockedShown.current.add(blocked)
       setToast({ id: Date.now(), text: '这件事正在另一个窗口里进行，这里的操作照常保存，但不另算一轮陪跑' })
@@ -252,13 +264,25 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
   )
 
   const setNowView = useCallback(
-    (v: 'home' | 'self') => {
+    (v: NowView) => {
       if (v === 'self') startNow(stateRef.current.focusTaskId, 'self')
       setNowViewRaw(v)
-      writeLS(viewKey(), v === 'self' ? 'self' : null)
+      writeLS(viewKey(), v === 'home' ? null : v)
     },
     [startNow],
   )
+
+  /* -------- 本轮面板（coach/useRound.ts）：只在这台设备上，刷新、换窗口都能接着做 -------- */
+  const round = useRound({
+    recorder: coach.recorder,
+    getState: () => stateRef.current,
+    dispatch,
+    startNow: (taskId) => startNow(taskId, 'round'),
+    setNowView,
+    defaultMode: () => coachRef.current.settings.mode ?? 'direct',
+    toast: (text) => setToast({ id: Date.now(), text }),
+  })
+  roundRef.current = round
 
   const setStuckFor = useCallback(
     (id: string | null) => {
@@ -635,6 +659,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
       if (user.isDemo) {
         void replaceDemoHistory(demoHistory(s))
         coachRef.current.clearLocal()
+        roundRef.current?.clear()
       }
       go('now')
       const label = { normal: '普通启动', low: '低精力', resume: '中断后回来' }[s]
@@ -652,6 +677,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     if (user.isDemo) {
       void replaceDemoHistory(demoHistory('normal'))
       coachRef.current.clearLocal()
+      roundRef.current?.clear()
     }
     go('now')
     showToast('演示已重置为初始示例')
@@ -730,11 +756,12 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
           // 本机档案：这个档案的全部本机存储（任务、草稿、陪跑记录、设置、行为记录），名字留着
           wipePrefix(localStorage, storageKey())
         } else {
-          // 账号：这台设备上这个账号的陪跑记录和冲突副本（任务数据在服务器上，不在这里删）
+          // 账号：这台设备上这个账号的陪跑记录、本轮草稿和稍后做、冲突副本（任务数据在服务器上，不在这里删）
           dropConflictCopy()
           localStorage.removeItem(storageKey('coach-settings'))
         }
         c.clearLocal()
+        roundRef.current?.clear()
         forgetActivityQueue()
       }
       location.replace(location.pathname)
@@ -798,8 +825,9 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
       discardConflictCopy,
       clearProfile,
       reportStarted,
+      round,
     }),
-    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, onboarding, setOnboarding, startTour, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage, user, signOut, coach, conflictCopy, restoreConflictCopy, discardConflictCopy, clearProfile, reportStarted],
+    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, onboarding, setOnboarding, startTour, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage, user, signOut, coach, conflictCopy, restoreConflictCopy, discardConflictCopy, clearProfile, reportStarted, round],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

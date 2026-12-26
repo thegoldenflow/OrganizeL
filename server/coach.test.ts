@@ -205,6 +205,32 @@ describe('L05 正文进不来，格式不对的单条拒收', () => {
   })
 })
 
+describe('P2 本轮面板的事件（暂停、换方式、结束本轮）', () => {
+  test('存进账号再读回来，数字和真假原样；留话的文字、带文字的自拟第一步拒收', async () => {
+    const r = await call('POST', '/coach/events', cookies.alice, {
+      owner: ids.alice,
+      items: [
+        ev('p2r:start', { round: 'p2r', type: 'round_start', data: { task: 't-9', entry: 'quick', mode: 'direct', family: 'writing', catSource: 'rule', catVersion: 'family.1', sync: true, effort: 'hard' } }),
+        ev('p2r:1', { round: 'p2r', seq: 1, type: 'pause', data: undefined }),
+        ev('p2r:2', { round: 'p2r', seq: 2, type: 'mode_set', data: { mode: 'guide' } }),
+        ev('p2r:3', { round: 'p2r', seq: 3, type: 'try_start', data: { minutes: 0.5, reason: 'tired' } }),
+        ev('p2r:end', { round: 'p2r', seq: 4, type: 'round_end', data: { status: 'parked', why: 'park', activeMs: 61000, burden: 'many', note: true, queued: true } }),
+        ev('p2bad:1', { round: 'p2bad', type: 'round_end', data: { status: 'ended', note: '下次先写结论' } }),
+        ev('p2bad:2', { round: 'p2bad', seq: 1, type: 'self_step', data: { text: '我先打开文档' } }),
+      ],
+    })
+    assert.equal(r.status, 200)
+    assert.deepEqual(
+      r.json.rejected.map((x: { id: string }) => x.id),
+      ['p2bad:1', 'p2bad:2'],
+    )
+    const back = await call('GET', '/coach/events', cookies.alice)
+    const end = back.json.items.find((e: { id: string }) => e.id === 'p2r:end')
+    assert.deepEqual(end.data, { status: 'parked', why: 'park', activeMs: 61000, burden: 'many', note: true, queued: true })
+    assert.equal(back.json.items.find((e: { id: string }) => e.id === 'p2r:3').data.minutes, 0.5)
+  })
+})
+
 describe('L02 演示账号不收', () => {
   test('演示账号不能打开同步，POST 也拒收，GET 是空的', async () => {
     assert.deepEqual((await call('GET', '/coach/prefs', cookies.guest)).json, { sync: false, allowed: false })

@@ -38,17 +38,28 @@ export interface CategorySnap {
   version: string
 }
 
-/** 这一轮是从哪里开始的（对应 V1 的 WorkVia） */
-export type RoundEntry = 'self' | 'stuck' | 'ai' | 'focus'
+/**
+ * 这一轮是从哪里开始的（对应 V1 的 WorkVia）。
+ * round 是 P2 的“本轮”面板（五种起步方式、五分钟观察），quick 是首页“直接开始一件事”新建的临时事项
+ */
+export type RoundEntry = 'self' | 'stuck' | 'ai' | 'focus' | 'round' | 'quick'
+
+/** P2 的五种固定起步方式（C11）。自适应陪跑在 P4 */
+export type StartMode = 'quiet' | 'nudge' | 'direct' | 'self' | 'guide'
+
+/** 本轮结束时对提示量的评价（和完成后的难度反馈分开，D10） */
+export type Burden = 'ok' | 'many' | 'few'
 
 /**
  * 一轮怎么结束的：
  *   completed    在这一轮里点了“完成了”
+ *   ended        本人点了“结束本轮”：事情没做完也可以结束，任务状态不变（P2，C17）
+ *   parked       本人点了“稍后继续”：放进稍后做，下次接着做是一轮带父轮的续做（P2，C16）
  *   left         离开了：换了当前行动、把事情挪走、超过 30 分钟没有动静，或隔了很久又重新开始
  *   interrupted  页面关掉、刷新，之后的情况看不到
- * 结束事件里另有 why 说明具体原因（switch、move、idle、restart、load、page、swept）。
+ * 结束事件里另有 why 说明具体原因（complete、end、park、switch、move、idle、restart、load、page、swept、handoff）。
  */
-export type RoundEndStatus = 'completed' | 'left' | 'interrupted'
+export type RoundEndStatus = 'completed' | 'ended' | 'parked' | 'left' | 'interrupted'
 
 export type CoachEventType =
   | 'round_start'
@@ -63,6 +74,19 @@ export type CoachEventType =
   | 'complete_undo'
   | 'round_end'
   | 'category_fix'
+  /** P2：开着的这一轮换了起步方式（例如先点了“卡住了”，再打开本轮面板） */
+  | 'mode_set'
+  /** P2：暂停、继续。暂停的时间不算专注时长，也不算启动观察时间 */
+  | 'pause'
+  | 'unpause'
+  /** P2：写下了自拟的第一步（不记文字）。和真正动手分开算（C12） */
+  | 'self_step'
+  /** P2：开始一段限时尝试（十分钟、三十秒……），和五分钟观察、专注计时分开记（D05、D06） */
+  | 'try_start'
+  /** P2：本轮安静（不再显示起步提示） */
+  | 'quiet_set'
+  /** P2：页面切到后台又回来，中间这段看不到 */
+  | 'away'
 
 export type EventValue = string | number | boolean | null
 
@@ -112,6 +136,12 @@ export interface Round {
   task: string
   entry: RoundEntry
   parent?: string
+  /** 续做（从稍后做接着做、刷新后接着做）：不是一次新的启动，不进训练 */
+  resumed: boolean
+  /** 起步方式（最后一次选的） */
+  mode?: StartMode
+  /** 开始时自评的启动难度（选填，和精力分开记，D08） */
+  effort?: 'easy' | 'normal' | 'hard'
   page: string
   source: 'app' | 'demo'
   /** 开始时的规划分类（快照）：之后改了规划也不影响这一轮 */
@@ -128,7 +158,22 @@ export interface Round {
   /** 开始时是否允许同步到账号（只对账号有意义） */
   sync: boolean
   events: number
+  /** 结束时记下的：不算暂停和切到后台的专注时长（毫秒） */
+  activeMs?: number
+  /** 结束时对提示量的评价 */
+  burden?: Burden
+  /** 结束时给下次留了话（只记有没有，不记文字） */
+  note?: boolean
+  /** 暂停了几次 */
+  pauses: number
+  /** 写过自拟的第一步 */
+  selfStep: boolean
+  /** 开始过的限时尝试（分钟数） */
+  tries: number[]
+  quiet: boolean
+  /** 第一次动手之前切到后台过（那段时间看不到） */
+  awayBeforeStart: boolean
 }
 
 /** 为什么这一轮不能用来训练 */
-export type Exclusion = 'demo' | 'open' | 'interrupted' | 'unknown_category' | 'clock_back' | 'conflict'
+export type Exclusion = 'demo' | 'open' | 'interrupted' | 'unknown_category' | 'clock_back' | 'conflict' | 'resumed' | 'away'

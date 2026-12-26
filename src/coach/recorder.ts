@@ -1,10 +1,10 @@
-import type { AppState } from '../data/types'
+import type { AppState, Task } from '../data/types'
 import type { Action } from '../state/reducer'
-import { planEnd, planForAction, planIdle, planInput, planReport, primeInput, type Ctx, type EndWhy, type OpenRound } from './actions'
+import { planBegin, planEnd, planEvent, planFinish, planForAction, planIdle, planInput, planReport, primeInput, type BeginOpts, type Ctx, type EndWhy, type OpenRound } from './actions'
 import type { InputKind } from './evidence'
 import type { CoachLog, KV, WriteResult } from './log'
 import { projectRounds, taskOverride } from './rounds'
-import type { CoachEvent, FamilyOrUnknown, Identity, Round, RoundEndStatus } from './types'
+import type { CoachEvent, CoachEventType, EventValue, FamilyOrUnknown, Identity, Round, RoundEndStatus, StartMode } from './types'
 
 /*
  * 一个页面里的陪跑记录：拿着这个页面开着的轮次，把操作翻译成事件（coach/actions.ts）写进本机记录（coach/log.ts）。
@@ -21,9 +21,13 @@ export interface CoachSettings {
   syncFrom?: string
   /** 账号：打开同步之前就在这台设备上的轮次也上传 */
   includeEarlier?: boolean
+  /** 默认起步方式（C14）。本轮面板上单次切换不改它 */
+  mode?: StartMode
+  /** 首页的“直接开始一件事”（B01 的回退：关掉后入口收起，已有的临时事项照旧在待整理） */
+  quickStart?: boolean
 }
 
-export const DEFAULT_SETTINGS: CoachSettings = { record: true, classifier: true }
+export const DEFAULT_SETTINGS: CoachSettings = { record: true, classifier: true, mode: 'direct', quickStart: true }
 
 export function readSettings(kv: KV, key: string): CoachSettings {
   try {
@@ -185,6 +189,43 @@ export class CoachRecorder {
     const p = planInput(this.open, taskId, target, kind, value, this.ctx())
     this.open = p.open
     this.write(p.events)
+  }
+
+  /** 这个页面里这件事开着的那一轮的编号 */
+  roundOf(taskId: string): string | undefined {
+    return this.open.find((o) => o.task === taskId)?.round
+  }
+
+  /**
+   * 打开本轮面板（P2）。返回这一轮的编号；记录关着、或另一个窗口正在做这件事时返回 blocked。
+   * 记录关着时照样能用面板，只是不记陪跑事件
+   */
+  begin(task: Task, opts: BeginOpts): { round?: string; blocked?: boolean } {
+    if (!this.o.settings().record) return {}
+    const p = planBegin(this.open, task, opts, this.ctx())
+    this.open = p.open
+    this.write(p.events)
+    return p.blocked ? { blocked: true } : { round: p.round }
+  }
+
+  /** 本轮里的一条事件：暂停、继续、自拟第一步、限时尝试、本轮安静、切到后台、逐步引导的下一步、求助 */
+  event(taskId: string, type: CoachEventType, data?: Record<string, EventValue>, once?: string) {
+    if (!this.o.settings().record) return
+    const p = planEvent(this.open, taskId, type, this.ctx(), data, once)
+    this.open = p.open
+    this.write(p.events)
+  }
+
+  /** 本人结束这一轮：结束本轮（ended）或稍后继续（parked） */
+  finish(taskId: string, status: 'ended' | 'parked', extra: Record<string, EventValue> = {}) {
+    const p = planFinish(this.open, taskId, status, this.ctx(), extra)
+    this.open = p.open
+    this.write(p.events)
+  }
+
+  /** 这一轮在这个页面里是不是暂停着 */
+  isPaused(taskId: string) {
+    return !!this.open.find((o) => o.task === taskId)?.paused
   }
 
   /** “我已经动手了”。没有开着的轮次时返回 false */

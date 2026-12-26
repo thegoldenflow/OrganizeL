@@ -1,6 +1,7 @@
 import type { Category } from '../data/types'
 import { FAMILIES } from './category'
-import type { CategorySnap, CoachEvent, CoachEventType, Exclusion, FamilyOrUnknown, Identity, Round, RoundEndStatus, RoundEntry } from './types'
+import { isStartMode } from './modes'
+import type { Burden, CategorySnap, CoachEvent, CoachEventType, Exclusion, FamilyOrUnknown, Identity, Round, RoundEndStatus, RoundEntry } from './types'
 
 /*
  * 从陪跑事件推出轮次（纯函数，可以反复算）：
@@ -22,9 +23,18 @@ const TYPES = new Set<CoachEventType>([
   'complete_undo',
   'round_end',
   'category_fix',
+  'mode_set',
+  'pause',
+  'unpause',
+  'self_step',
+  'try_start',
+  'quiet_set',
+  'away',
 ])
-const ENTRIES = new Set<RoundEntry>(['self', 'stuck', 'ai', 'focus'])
-const END = new Set<RoundEndStatus>(['completed', 'left', 'interrupted'])
+const ENTRIES = new Set<RoundEntry>(['self', 'stuck', 'ai', 'focus', 'round', 'quick'])
+const END = new Set<RoundEndStatus>(['completed', 'ended', 'parked', 'left', 'interrupted'])
+const BURDEN = new Set<Burden>(['ok', 'many', 'few'])
+const EFFORT = new Set(['easy', 'normal', 'hard'])
 const FAMILY_SET = new Set<string>([...FAMILIES, 'unknown'])
 
 /** 形状对不上的（例如把 V1 的 activity 记录塞进来）直接丢掉 */
@@ -123,6 +133,9 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
       task: str(d.task) ?? '',
       entry: entry && ENTRIES.has(entry as RoundEntry) ? (entry as RoundEntry) : 'self',
       parent: str(d.parent),
+      resumed: d.resume === true || !!str(d.parent),
+      mode: isStartMode(d.mode) ? d.mode : undefined,
+      effort: EFFORT.has(str(d.effort) ?? '') ? (d.effort as Round['effort']) : undefined,
       page: start.page,
       source: start.source,
       planning: str(d.planning) as Category | undefined,
@@ -134,6 +147,11 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
       anomalies: [],
       sync: d.sync === true,
       events: list.length,
+      pauses: 0,
+      selfStep: false,
+      tries: [],
+      quiet: false,
+      awayBeforeStart: false,
     }
     const undone = new Set(list.filter((e) => e.type === 'complete_undo' && e.corrects).map((e) => e.corrects!))
     let lastAt = ''
@@ -176,10 +194,33 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
         case 'task_complete':
           if (!undone.has(e.id)) round.completedTask = true
           break
+        case 'mode_set':
+          if (isStartMode(e.data?.mode)) round.mode = e.data.mode
+          break
+        case 'pause':
+          round.pauses++
+          break
+        case 'self_step':
+          round.selfStep = true
+          break
+        case 'try_start':
+          if (typeof e.data?.minutes === 'number') round.tries.push(e.data.minutes)
+          break
+        case 'quiet_set':
+          round.quiet = e.data?.on !== false
+          break
+        case 'away':
+          if (round.evidence.started !== 'yes') round.awayBeforeStart = true
+          break
         case 'round_end': {
           const s = str(e.data?.status)
           round.status = s && END.has(s as RoundEndStatus) ? (s as RoundEndStatus) : 'left'
           round.endedAt = e.at
+          const ms = e.data?.activeMs
+          if (typeof ms === 'number' && ms >= 0) round.activeMs = ms
+          const b = str(e.data?.burden)
+          if (b && BURDEN.has(b as Burden)) round.burden = b as Burden
+          if (e.data?.note === true) round.note = true
           break
         }
       }
@@ -203,6 +244,9 @@ export function eligibility(round: Round, identity: Pick<Identity, 'scope'>): { 
   if (round.category.family === 'unknown') reasons.push('unknown_category')
   if (round.anomalies.includes('clock_back')) reasons.push('clock_back')
   if (round.anomalies.includes('conflict')) reasons.push('conflict')
+  // 续做不是一次新的启动（C16）；第一次动手之前切到后台过，那段时间看不到
+  if (round.resumed) reasons.push('resumed')
+  if (round.awayBeforeStart) reasons.push('away')
   return { trainable: reasons.length === 0, reasons }
 }
 
@@ -213,6 +257,8 @@ export const EXCLUSION_LABEL: Record<Exclusion, string> = {
   unknown_category: '分类未知',
   clock_back: '钟表倒退过',
   conflict: '两个窗口写了不同的内容',
+  resumed: '续做（接着上次做，不算新的一次开始）',
+  away: '开始动手前切走过，那段时间看不到',
 }
 
 /** 按训练分类分组：同一件任务的不同轮可以落在不同分类里 */

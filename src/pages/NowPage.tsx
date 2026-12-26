@@ -8,11 +8,12 @@ import {
   CalendarClock,
   CalendarPlus,
   Check,
-  ChevronDown,
   CircleCheck,
   Clock3,
+  PackageSearch,
   Feather,
   FileText,
+  Flag,
   Focus,
   Footprints,
   Hand,
@@ -28,7 +29,7 @@ import {
   Sparkles,
   Sunrise,
   Target,
-  Undo2,
+  Timer,
   X,
 } from 'lucide-react'
 import type { StuckReason, Task, TimelineEvent } from '../data/types'
@@ -45,7 +46,7 @@ import {
   useBackHandler,
   visitGapDays,
 } from '../state/store'
-import { aiHelp, planDirection, stuckAdjust, THOUGHTS, type PlanTemplate } from '../lib/mockAI'
+import { aiHelp, planDirection, stuckAdjust, type PlanTemplate } from '../lib/mockAI'
 import { hasDirection } from '../data/seed'
 import { RoutePreview } from './PlanPage'
 import { clockLabel, dueLabel, daysFromToday, greeting, minutesOf, relativeTime, savedAtLabel } from '../lib/dates'
@@ -55,10 +56,19 @@ import { afterDoneCaption, stageCaption, stepTag } from '../lib/progress'
 import { downloadFile, firstStepOf, planIcs, planLabel, planOptions, planRulesFor, ruleConflict, toLocalInput } from '../lib/plan'
 import { Button, CheckDraw, IconButton, Pill, Spinner, cx } from '../components/ui'
 import { useEditEvidence } from '../coach/useEvidence'
+import { ExamplePanel, MissingPanel, ReframePanel, ShrinkPanel } from '../components/StuckPanels'
+import { HELP } from '../coach/modes'
+import { RoundView } from '../coach/RoundView'
+import { QuickStart } from '../coach/QuickStart'
+import { LaterQueue } from '../coach/LaterQueue'
+import { RoundBanner } from '../coach/RoundBanner'
+import { EndRoundPanel } from '../coach/EndRoundPanel'
 
 export function NowPage() {
-  const { state, nowView } = useApp()
-  // 新账号还没有方向：先请用户写下方向，排出路线，首页才有“这一件”
+  const { state, nowView, round } = useApp()
+  // 本轮面板（P2）：有正在进行的一轮，不管有没有方向都能接着做
+  if (nowView === 'round' && round.session) return <RoundView />
+  // 新账号还没有方向：先请用户写下方向，排出路线，首页才有“这一件”；也可以不定方向、直接做一件事
   if (!hasDirection(state)) return <DirectionSetup />
   const task = focusTask(state)
   if (nowView === 'self' && task) return <SelfDoView task={task} />
@@ -118,12 +128,16 @@ function DirectionSetup() {
     <div className="mx-auto w-full max-w-[760px]">
       <header className="mb-5 sm:mb-6">
         <h1 className="text-[24px] font-semibold leading-tight tracking-tight text-ink sm:text-[28px]">
-          {saved && !editing ? `${greeting()}，存着的方向还没拆` : `${greeting()}，先定一个近期方向`}
+          {saved && !editing ? `${greeting()}，存着的方向还没拆` : `${greeting()}，从哪里开始都行`}
         </h1>
         <p className="mt-2 text-[14px] leading-relaxed text-muted">
-          {saved && !editing ? '想好了就拆成路线；还没想好，放着也不要紧。' : '接下来几周，你最想推进的是哪件事？写一句就行，之后随时能改。'}
+          {saved && !editing ? '想好了就拆成路线；还没想好，放着也不要紧。' : '可以直接做一件事，先给它五分钟；也可以先定一个近期方向，排出路线。'}
         </p>
       </header>
+
+      <RoundBanner />
+      {/* 不先定方向也能开始（B01）：建一件待整理的事，做完再决定要不要纳入规划 */}
+      <QuickStart prominent />
 
       {proposal ? (
         <section aria-labelledby="first-route-title" className="card animate-rise border-accent/30 p-5 sm:p-6">
@@ -187,7 +201,7 @@ function DirectionSetup() {
           >
             <label htmlFor="first-direction" className="flex items-center gap-2 text-[15px] font-semibold text-ink">
               <Target size={17} aria-hidden className="text-accent" />
-              近期方向
+              或者，写下近期方向
             </label>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <input
@@ -259,6 +273,8 @@ function DirectionSetup() {
           去随手记
         </Button>
       </section>
+
+      <LaterQueue />
     </div>
   )
 }
@@ -352,6 +368,8 @@ function NowHome() {
         </button>
       </header>
 
+      <RoundBanner />
+
       {state.justCompleted && <CompletedBanner />}
 
       {task && visitGapDays() >= 3 && !recoveryOff && !resting && !booked && !restPrompt && !low && !state.justCompleted && (
@@ -375,6 +393,10 @@ function NowHome() {
 
       {/* 放在行动卡下面：先看到“这一件事”，再看到怎么用；手机上主按钮不会被挤到屏幕外 */}
       {showGuide && <Onboarding />}
+
+      {/* 临时做一件事、稍后做（P2）：次要信息收起时也看得到快捷入口（B10） */}
+      <QuickStart />
+      <LaterQueue />
 
       <SideInfo quiet={low || resting || restPrompt} />
     </div>
@@ -685,7 +707,7 @@ const RESUME_NAME: Record<string, string> = { project: '项目经历', skills: '
  * 状态提示（草稿已准备、已缩小、精力偏低、今天够了）照旧有自己的颜色，它们说的是“现在是什么情况”。
  */
 function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }) {
-  const { state, dispatch, processing, runAI, stuckFor, setStuckFor, planFor, setPlanFor, setNowView, openArtifact, openTask, showToast, decideRest } = useApp()
+  const { state, dispatch, processing, runAI, stuckFor, setStuckFor, planFor, setPlanFor, setNowView, openArtifact, openTask, showToast, decideRest, round } = useApp()
   const stage = state.stages.find((s) => s.id === task.stageId)
   const stageIdx = stage ? state.stages.findIndex((s) => s.id === stage.id) : -1
   const stageList = stage ? stageTasks(state, stage.id) : []
@@ -723,6 +745,13 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
   }, [mode])
 
   const leaveBanner = () => state.justCompleted && dispatch({ type: 'dismiss_completed' })
+  /** 先做五分钟：用默认起步方式打开本轮面板（P2）。原版“我来做”不计时，照旧在旁边 */
+  const startRound = () => {
+    leaveBanner()
+    const r = round.begin(task.id)
+    if (r === 'busy') showToast('还有一轮没结束：先回到那一轮，结束它或者稍后继续')
+    else if (r === 'blocked') showToast('这件事正在另一个窗口里进行')
+  }
   const today = new Date().toDateString()
   const smallStepToday = state.events.filter((e) => e.taskId === task.id && e.kind === 'progress' && new Date(e.at).toDateString() === today).at(-1)
   const [more, setMore] = useState(false)
@@ -768,9 +797,19 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
             {adjust && (
               <Pill
                 tone="amber"
-                icon={adjust.reason === 'too_big' ? <Scissors size={12} aria-hidden /> : reframing ? <Feather size={12} aria-hidden /> : <Lightbulb size={12} aria-hidden />}
+                icon={
+                  adjust.reason === 'too_big' ? (
+                    <Scissors size={12} aria-hidden />
+                  ) : reframing ? (
+                    <Feather size={12} aria-hidden />
+                  ) : adjust.reason === 'missing' ? (
+                    <PackageSearch size={12} aria-hidden />
+                  ) : (
+                    <Lightbulb size={12} aria-hidden />
+                  )
+                }
               >
-                {adjust.reason === 'too_big' ? '已缩小' : reframing ? '换个说法' : '有示例'}
+                {adjust.reason === 'too_big' ? '已缩小' : reframing ? '换个说法' : adjust.reason === 'missing' ? '缺材料' : '有示例'}
               </Pill>
             )}
           </span>
@@ -896,6 +935,8 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
             <ShrinkPanel task={task} />
           ) : adjust?.reason === 'unknown' ? (
             <ExamplePanel task={task} />
+          ) : adjust?.reason === 'missing' ? (
+            <MissingPanel task={task} />
           ) : reframing ? (
             <ReframePanel task={task} cal={cal?.median} />
           ) : enough ? (
@@ -970,7 +1011,7 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
                   {selfLabel}
                 </Button>
               )}
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-1">
+              <div className="grid grid-cols-3 gap-2 sm:flex sm:gap-1">
                 {selfPrimary ? (
                   // 主按钮已经是“自己做”：这里给“改步骤”，AI 拆得不合适时随时能改
                   <Button
@@ -1013,6 +1054,17 @@ function ActionCard({ task, planDue = false }: { task: Task; planDue?: boolean }
                   }}
                 >
                   卡住了
+                </Button>
+                <Button
+                  data-tour="round-start"
+                  variant="ghost"
+                  className="max-sm:bg-sunken/70"
+                  icon={<Timer size={15} aria-hidden />}
+                  aria-label="先做五分钟（打开本轮面板）"
+                  onClick={startRound}
+                >
+                  <span className="sm:hidden">五分钟</span>
+                  <span className="hidden sm:inline">先做五分钟</span>
                 </Button>
               </div>
               {/* 第三层级：不和主按钮抢注意力，需要时才看得到 */}
@@ -1089,14 +1141,19 @@ function ProcessingSteps({ task, step }: { task: Task; step: number }) {
 
 /* ---------------- 卡住了 ---------------- */
 
+/**
+ * 七种原因（和本轮面板里的“我卡住了”同一套显示名，coach/modes.ts 的 HELP）。原因值沿用 V1，旧记录照旧能读；
+ * 缺少材料是 V2 的独立原因（D07），不并进“不知道怎么开始”
+ */
 const STUCK_OPTIONS: { id: StuckReason; label: string; hint: string; icon: React.ReactNode }[] = [
-  { id: 'unknown', label: '不知道怎么做', hint: '给我一个能直接改的开头', icon: <Lightbulb size={18} aria-hidden /> },
-  { id: 'too_big', label: '这一步太大', hint: '缩小成几分钟能做完的一步', icon: <Scissors size={18} aria-hidden /> },
-  { id: 'distracted', label: '容易分心', hint: '换成只有这件事的简洁视图', icon: <Focus size={18} aria-hidden /> },
+  { id: 'unknown', label: HELP.unknown.label, hint: '给我一个能直接改的开头', icon: <Lightbulb size={18} aria-hidden /> },
+  { id: 'too_big', label: HELP.too_big.label, hint: '缩小成几分钟能做完的一步', icon: <Scissors size={18} aria-hidden /> },
+  { id: 'distracted', label: HELP.distracted.label, hint: '换成只有这件事的简洁视图', icon: <Focus size={18} aria-hidden /> },
   // 下面三个来自成人 ADHD-CBT 手册的拖延触发因素：不是“行为”卡住，而是想法和身体状态
-  { id: 'afraid', label: '担心做不好', hint: '换个说法，先只做 5 分钟', icon: <Feather size={18} aria-hidden /> },
-  { id: 'boring', label: '无聊、提不起劲', hint: '换个说法，先只做 10 分钟', icon: <Hourglass size={18} aria-hidden /> },
-  { id: 'tired', label: '太累或没睡好', hint: '今天只做最小的一步', icon: <BatteryLow size={18} aria-hidden /> },
+  { id: 'afraid', label: HELP.afraid.label, hint: '换个说法，先只做 5 分钟', icon: <Feather size={18} aria-hidden /> },
+  { id: 'boring', label: HELP.boring.label, hint: '换个说法，先只做 10 分钟', icon: <Hourglass size={18} aria-hidden /> },
+  { id: 'tired', label: HELP.tired.label, hint: '今天只做最小的一步', icon: <BatteryLow size={18} aria-hidden /> },
+  { id: 'missing', label: HELP.missing.label, hint: '写下缺什么，先做不依赖它的部分', icon: <PackageSearch size={18} aria-hidden /> },
 ]
 
 export function useApplyStuck() {
@@ -1121,6 +1178,8 @@ export function useApplyStuck() {
       say(`那先只做一小步：${adjust.reason === 'too_big' ? adjust.smallTitle : ''}。确认几项信息就行，不用改写。`)
     } else if (reason === 'afraid' || reason === 'boring') {
       say('先看看脑子里冒出的是哪句话，换个说法，再只开始几分钟。不想选也可以直接开始。')
+    } else if (reason === 'missing') {
+      say('缺的东西先写成一个问题，记进待整理回头去要。现在先做不依赖它的部分。')
     } else {
       say('给了一个可以直接改的开头，在首页卡片里。改成你的说法，保存就算推进了一步。')
     }
@@ -1254,293 +1313,6 @@ function PlanPicker({ task, onClose, onBooked }: { task: Task; onClose: () => vo
           选别的时间…
         </button>
       )}
-    </div>
-  )
-}
-
-function ShrinkPanel({ task }: { task: Task }) {
-  const { dispatch, showToast, say } = useApp()
-  const adj = task.adjust?.reason === 'too_big' ? task.adjust : null
-  const [ok, setOk] = useState<Set<string>>(new Set())
-  const [editing, setEditing] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
-  const [showSource, setShowSource] = useState(false)
-  const evidence = useEditEvidence(task.id, 'check')
-  if (!adj) return null
-  const total = adj.checks.length
-  const all = ok.size === total
-
-  const toggle = (id: string) =>
-    setOk((prev) => {
-      const n = new Set(prev)
-      if (n.has(id)) n.delete(id)
-      else n.add(id)
-      return n
-    })
-  const backToRow = (id: string) => requestAnimationFrame(() => document.getElementById(`check-btn-${id}`)?.focus())
-  const saveEdit = (id: string) => {
-    const v = draft.trim()
-    if (v) dispatch({ type: 'update_check', taskId: task.id, checkId: id, value: v })
-    setOk((prev) => new Set(prev).add(id))
-    setEditing(null)
-    backToRow(id)
-  }
-  const confirm = () => {
-    dispatch({ type: 'confirm_small', taskId: task.id })
-    showToast('推进了一小步，已记到进展')
-    say('确认好了，这就是一个具体推进。接下来可以让我按这些信息写草稿，也可以先停在这里。')
-    focusPrimary()
-  }
-
-  return (
-    <div className="animate-rise">
-      <p className="text-[14px] leading-relaxed text-ink-2">看一眼下面几项对不对，不用改写。对的点一下，不对就直接改。</p>
-      <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line">
-        {adj.checks.map((c) => {
-          const checked = ok.has(c.id)
-          if (editing === c.id) {
-            return (
-              <li key={c.id} className="bg-surface px-4 py-2.5">
-                <form
-                  className="flex flex-wrap items-center gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    saveEdit(c.id)
-                  }}
-                >
-                  <label htmlFor={`check-${c.id}`} className="w-[72px] shrink-0 text-[13px] text-muted">
-                    {c.label}
-                  </label>
-                  <input
-                    id={`check-${c.id}`}
-                    autoFocus
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    {...evidence}
-                    onKeyDown={(e) => {
-                      if (e.key !== 'Escape') return
-                      e.stopPropagation()
-                      setEditing(null)
-                      backToRow(c.id)
-                    }}
-                    className="h-10 min-w-0 flex-1 rounded-lg border border-accent/50 bg-surface px-3 text-[14px] outline-none ring-4 ring-accent/10"
-                  />
-                  <Button type="submit" size="sm" variant="soft">
-                    好了
-                  </Button>
-                </form>
-              </li>
-            )
-          }
-          return (
-            <li key={c.id} className={cx('flex items-center gap-1 pr-2 transition-colors', checked ? 'bg-accent-softer' : 'bg-surface')}>
-              <button
-                id={`check-btn-${c.id}`}
-                role="checkbox"
-                aria-checked={checked}
-                onClick={() => toggle(c.id)}
-                className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left"
-              >
-                <span
-                  className={cx(
-                    'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-[1.5px] transition-colors',
-                    checked ? 'border-accent bg-accent text-on-accent' : 'border-control bg-surface',
-                  )}
-                >
-                  {checked && <Check size={13} strokeWidth={3} aria-hidden />}
-                </span>
-                <span className="w-[72px] shrink-0 text-[13px] text-muted">{c.label}</span>
-                <span className="min-w-0 text-[14px] text-ink">{c.value}</span>
-              </button>
-              <button
-                onClick={() => {
-                  setDraft(c.value)
-                  setEditing(c.id)
-                }}
-                aria-label={`修改${c.label}`}
-                className="hit shrink-0 rounded-md px-2 py-1 text-[13px] font-medium text-accent hover:bg-accent-soft"
-              >
-                改
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-
-      {adj.source && (
-        <div className="mt-2">
-          <button
-            onClick={() => setShowSource((v) => !v)}
-            aria-expanded={showSource}
-            className="hit inline-flex items-center gap-1 rounded-md py-1 text-[13px] text-muted hover:text-ink"
-          >
-            <ChevronDown size={14} aria-hidden className={cx('transition-transform', showSource && 'rotate-180')} />
-            {showSource ? '收起原文' : '对照简历里现在的这段'}
-          </button>
-          {showSource && (
-            <p className="mt-1.5 animate-fade-in whitespace-pre-wrap rounded-xl bg-sunken/70 px-4 py-3 text-[13px] leading-relaxed text-ink-2">{adj.source}</p>
-          )}
-        </div>
-      )}
-
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <Button data-primary-action variant="primary" size="lg" className="w-full sm:w-auto" icon={<Check size={17} aria-hidden />} onClick={confirm}>
-          {all ? '都确认了，记一小步' : '没问题，记一小步'}
-        </Button>
-        <span className="text-center text-[12px] tabular-nums text-muted sm:text-left">{ok.size ? `已核对 ${ok.size}/${total}` : '逐项点一下，或者直接确认'}</span>
-        <Button
-          variant="ghost"
-          className="sm:ml-auto"
-          icon={<Undo2 size={15} aria-hidden />}
-          onClick={() => {
-            dispatch({ type: 'set_adjust', taskId: task.id, adjust: undefined })
-            focusPrimary()
-          }}
-        >
-          换回原来的行动
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-function ExamplePanel({ task }: { task: Task }) {
-  const { dispatch, showToast, say } = useApp()
-  const adj = task.adjust?.reason === 'unknown' ? task.adjust : null
-  const [text, setText] = useState(adj?.example ?? '')
-  // 示例是程序写好的：改它时自己敲的字才算有效编辑
-  const evidence = useEditEvidence(task.id, 'example')
-  if (!adj) return null
-  return (
-    <div className="animate-rise">
-      <p className="flex items-start gap-2 text-[14px] leading-relaxed text-ink-2">
-        <Lightbulb size={16} aria-hidden className="mt-0.5 shrink-0 text-amber-ink" />
-        {adj.hint}
-      </p>
-      <textarea
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        {...evidence}
-        rows={3}
-        className="mt-3 w-full resize-y rounded-xl border border-line-strong bg-surface px-4 py-3 text-[15px] leading-relaxed text-ink outline-none transition-[border-color,box-shadow] focus:border-accent/60 focus:ring-4 focus:ring-accent/10"
-        aria-label="可直接修改的示例"
-      />
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Button
-          data-primary-action
-          variant="primary"
-          size="lg"
-          className="w-full sm:w-auto"
-          disabled={!text.trim()}
-          icon={<Check size={17} aria-hidden />}
-          onClick={() => {
-            dispatch({ type: 'save_example', taskId: task.id, text })
-            showToast('第一段已保存，已记到进展')
-            say('第一段有了。剩下的可以让我接着写，你再改。')
-            focusPrimary()
-          }}
-        >
-          保存这一段
-        </Button>
-        <Button
-          variant="ghost"
-          icon={<Undo2 size={15} aria-hidden />}
-          onClick={() => {
-            dispatch({ type: 'set_adjust', taskId: task.id, adjust: undefined })
-            focusPrimary()
-          }}
-        >
-          换回原来的行动
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-/* ---------------- 卡住了：换个说法（CBT 想法改写） ---------------- */
-
-/**
- * 担心做不好 / 无聊时：①选一句最像脑子里的话 ②给一个能马上行动的说法，可以改 ③只承诺开始 5／10 分钟。
- * 不追问、不打分；不想选可以直接开始。
- */
-function ReframePanel({ task, cal }: { task: Task; cal?: number }) {
-  const { dispatch, setFocusMode, say } = useApp()
-  const adj = task.adjust?.reason === 'afraid' || task.adjust?.reason === 'boring' ? task.adjust : null
-  const [picked, setPicked] = useState<string | null>(null)
-  const [text, setText] = useState('')
-  if (!adj) return null
-  const thoughts = THOUGHTS[adj.reason]
-  const pick = (id: string) => {
-    const t = thoughts.find((x) => x.id === id)!
-    setPicked(id)
-    // “来得及”这类过度乐观的想法：有真实数据时，用数据说话
-    setText(id === 'plenty' && cal ? `同类事过去实际要 ${cal} 分钟左右，比感觉的久。先做 ${adj.minutes} 分钟，看看这次要多久。` : t.reframe)
-  }
-  const start = () => {
-    const thought = thoughts.find((x) => x.id === picked)
-    dispatch({
-      type: 'log_progress',
-      taskId: task.id,
-      title: `换了个说法，开始 ${adj.minutes} 分钟：${adj.step}`,
-      detail: thought ? `原来的想法：${thought.text} → ${text.trim() || thought.reframe}` : task.title,
-    })
-    setFocusMode(true)
-    say(`只说好开始 ${adj.minutes} 分钟，到了想停就停。`)
-  }
-  return (
-    <div className="animate-rise">
-      <p className="flex items-start gap-2 text-[14px] leading-relaxed text-ink-2">
-        <Feather size={16} aria-hidden className="mt-0.5 shrink-0 text-amber-ink" />
-        {adj.reason === 'afraid' ? '担心做不好的时候，脑子里最像哪一句？' : '提不起劲的时候，脑子里最像哪一句？'}
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="脑子里的想法">
-        {thoughts.map((t) => (
-          <button
-            key={t.id}
-            role="radio"
-            aria-checked={picked === t.id}
-            onClick={() => pick(t.id)}
-            className={cx(
-              'rounded-full border px-3 py-1.5 text-[14px] transition-colors touch:py-2.5',
-              picked === t.id ? 'border-accent bg-accent-softer text-accent-ink' : 'border-line bg-surface text-ink-2 hover:border-accent/50',
-            )}
-          >
-            {t.text}
-          </button>
-        ))}
-      </div>
-      {picked && (
-        <>
-          <label htmlFor="reframe-text" className="mt-4 block text-[13px] text-muted">
-            换个说法（可以改成你自己的话）
-          </label>
-          <textarea
-            id="reframe-text"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={2}
-            className="mt-1.5 w-full resize-y rounded-xl border border-line-strong bg-surface px-4 py-3 text-[15px] leading-relaxed text-ink outline-none transition-[border-color,box-shadow] focus:border-accent/60 focus:ring-4 focus:ring-accent/10"
-          />
-        </>
-      )}
-      <p className="mt-3 text-[14px] text-ink-2">
-        先只做：<span className="font-medium text-ink">{adj.step}</span>
-      </p>
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Button data-primary-action variant="primary" size="lg" className="w-full sm:w-auto" icon={<Focus size={17} aria-hidden />} onClick={start}>
-          开始 {adj.minutes} 分钟，到了可以停
-        </Button>
-        <Button
-          variant="ghost"
-          icon={<Undo2 size={15} aria-hidden />}
-          onClick={() => {
-            dispatch({ type: 'set_adjust', taskId: task.id, adjust: undefined })
-            focusPrimary()
-          }}
-        >
-          换回原来的行动
-        </Button>
-      </div>
     </div>
   )
 }
@@ -1789,6 +1561,8 @@ function SelfDoView({ task }: { task: Task }) {
   const { state, dispatch, setNowView, setStuckFor, say, completeWithUndo, openTask, coach, reportStarted, showToast } = useApp()
   const [note, setNote] = useState('')
   const [showNote, setShowNote] = useState(false)
+  // 结束本轮（不完成任务，步骤也不会被勾掉，C06、C17）
+  const [ending, setEnding] = useState(false)
   const evidence = useEditEvidence(task.id, 'note')
   // 这一轮有没有动手证据（自己敲过字或说过已经动手）：有了就不再显示“我已经动手了”
   const started = coach.version >= 0 && coach.recorder.started(task.id)
@@ -1898,6 +1672,11 @@ function SelfDoView({ task }: { task: Task }) {
         )}
       </div>
 
+      {ending ? (
+        <div className="mt-6">
+          <EndRoundPanel taskId={task.id} onCancel={() => setEnding(false)} />
+        </div>
+      ) : (
       <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center">
         <Button data-primary-action variant="primary" size="lg" className="w-full sm:w-auto" icon={<Check size={17} aria-hidden />} onClick={complete}>
           完成了
@@ -1925,7 +1704,11 @@ function SelfDoView({ task }: { task: Task }) {
             {started ? '已记下：动手了' : '我已经动手了'}
           </Button>
         )}
+        <Button variant="ghost" icon={<Flag size={15} aria-hidden />} onClick={() => setEnding(true)}>
+          结束本轮
+        </Button>
       </div>
+      )}
       {coach.settings.record && coach.recorder.isOpen(task.id) && (
         <p id="self-report-note" className="mt-2 text-[12px] text-muted">
           做的是线下的事（打电话、收拾、出门）？开始做了就点“我已经动手了”，只记在陪跑记录里。

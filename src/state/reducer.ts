@@ -89,8 +89,8 @@ export type Action =
   | { type: 'log_progress'; taskId?: string; title: string; detail?: string }
   /** 简洁视图里实际专注的分钟数（只在打开计时时记），累加到任务上，用来校准预计时间 */
   | { type: 'add_actual'; taskId: string; mins: number }
-  /** via: 'focus' 是在简洁视图里走神时随手记下的 */
-  | { type: 'add_item'; id: string; text: string; via?: 'focus' }
+  /** via: 'focus' 是在简洁视图里走神时随手记下的；quick 是首页“直接开始一件事”建的；round 是本轮面板里记下的念头或缺的材料（v2 整合 P2） */
+  | { type: 'add_item'; id: string; text: string; via?: 'focus' | 'quick' | 'round' }
   /** 开始做某件事（AI 先帮我做、我来做、简洁视图、卡住了）：第一次开始时记下 startedAt */
   | { type: 'start_work'; taskId: string; via: WorkVia }
   /** 在规划页某个阶段里直接加一件（不经过待整理）。先存着不拆，用到时或点“拆解”时再拆 */
@@ -130,7 +130,8 @@ export type Action =
   | { type: 'remove_win'; id: string }
 
 /** 从哪里开始做的 */
-export type WorkVia = 'ai' | 'self' | 'focus' | 'stuck'
+/** round：P2 的本轮面板（五种起步方式、五分钟观察） */
+export type WorkVia = 'ai' | 'self' | 'focus' | 'stuck' | 'round'
 
 function ev(kind: TimelineEvent['kind'], title: string, extra: Partial<TimelineEvent> = {}): TimelineEvent {
   return { id: uid('e'), at: now(), kind, title, ...extra }
@@ -360,15 +361,19 @@ function baseReducer(s: AppState, a: Action): AppState {
           ? `当前行动缩小为：${adj.smallTitle}`
           : adj.reason === 'unknown'
             ? `为“${task.title}”给出第一段示例`
-            : `换个说法，先开始 ${adj.minutes} 分钟：${adj.step}`
+            : adj.reason === 'missing'
+              ? `缺少材料，先做不依赖它的部分：${adj.step}`
+              : `换个说法，先开始 ${adj.minutes} 分钟：${adj.step}`
       const detail =
         adj.reason === 'too_big'
           ? '原因：这一步太大'
           : adj.reason === 'unknown'
             ? '原因：不知道怎么做'
-            : adj.reason === 'afraid'
-              ? '原因：担心做不好'
-              : '原因：无聊、回报太晚'
+            : adj.reason === 'missing'
+              ? '原因：缺少材料'
+              : adj.reason === 'afraid'
+                ? '原因：担心做不好'
+                : '原因：无聊、回报太晚'
       return { ...out, events: [...out.events, ev('adjust', title, { taskId: task.id, detail })] }
     }
 
@@ -428,6 +433,8 @@ function baseReducer(s: AppState, a: Action): AppState {
       return a.mins >= 1 ? patchTask(s, a.taskId, (t) => ({ actualMins: (t.actualMins ?? 0) + Math.round(a.mins) })) : s
 
     case 'add_item': {
+      // 编号是前端一次性生成的：双击、重试再派发一次也只建一件（B01）
+      if (s.tasks.some((t) => t.id === a.id)) return s
       const at = now()
       const task: Task = {
         id: a.id,
