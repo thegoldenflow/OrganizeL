@@ -7,7 +7,7 @@
  * 浏览器路径：环境变量 BROWSER，或者 Windows 上默认的 Edge / Chrome 位置。只用本机档案和公开的演示账号（guest），
  * 不输入任何真实账号。每项一行 JSON（和 reporter.mjs 同样的格式，另带 observed：实际看到的值），release.mjs 收进发布报告。
  *
- * 检查的编号：A01（空白档案首页两条路）、C01（单任务首页）、B10（期限和生活提示可收起，快捷启动仍可见）、
+ * 检查的编号：A01（空白档案首页两条路）、C01（单任务首页）、B10（精力低时期限和生活提示收起，快捷启动仍可见）、
  * D12（断档三天回来的提示不等于开始了一轮）、M02（三套配色、刷新后保留）、M03（手机底部导航、研究入口不在日常导航）、
  * M04（中文选字时的回车不提交）。
  */
@@ -164,9 +164,23 @@ await withBrowser(async ({ ev, go, reload }) => {
     const o = await ev(`location.hash = '#now'; await sleep(1200); const main = ['action-title', 'booked-title', 'rest-title', 'tomorrow-title'].filter((x) => document.querySelector('[aria-labelledby=' + x + ']')); return { mainCards: main, sections: sections(), quick: !!button('临时做一件事') }`)
     return { ok: o.mainCards.length === 1 && o.quick, observed: o }
   })
-  await check('B10', '首页另列有期限的事和生活提示，可以收起；快捷启动仍然可见', async () => {
-    const o = await ev(`return { due: text().includes('有期限的事'), collapsible: /先收着|展开看看|收起/.test(text()), quick: !!button('临时做一件事') }`)
-    return { ok: o.due && o.collapsible && o.quick, observed: o }
+  // 原版：精力低、休息时间、收工时把有期限的事收起来（P2 记录）。这里主动把今天的精力调低制造这个状态，不依赖现在几点，看完调回原来的
+  await check('B10', '首页另列有期限的事和生活提示；精力低时收起，快捷启动仍然可见，展开还能看到', async () => {
+    const o = await ev(`
+      const energyButton = () => [...document.querySelectorAll('button[aria-label^="今天的精力："]')].find(visible);
+      const pick = async (id) => { energyButton().click(); await sleep(400); const item = [...document.querySelectorAll('[role=menuitemradio]')].find((b) => visible(b) && b.textContent.includes(id)); item.click(); await sleep(800) };
+      const was = energyButton().getAttribute('aria-label').includes('偏低') ? '精力偏低' : '精力正常';
+      if (was === '精力偏低') await pick('精力正常');
+      const normal = { side: !!document.querySelector('[aria-label="顺便留意"]'), due: text().includes('有期限的事'), quick: !!button('临时做一件事') };
+      await pick('精力偏低');
+      const collapsedRow = [...document.querySelectorAll('main button')].find((b) => b.textContent.includes('有期限的事先收着'));
+      const low = { collapsed: !!collapsedRow, quick: !!button('临时做一件事') || !!document.querySelector('main form input') };
+      collapsedRow?.click(); await sleep(500);
+      low.expanded = text().includes('有期限的事') && ![...document.querySelectorAll('main button')].some((b) => b.textContent.includes('有期限的事先收着'));
+      await pick(was);
+      return { normal, low, restored: energyButton().getAttribute('aria-label') };
+    `)
+    return { ok: o.normal.due && o.low.collapsed && o.low.quick && o.low.expanded, observed: o }
   })
   await check('M02', '绿色、蓝色、深色可以切换，同一台设备刷新后保留配色', async () => {
     const seen = []
