@@ -88,16 +88,16 @@
 | `direction_saved` | 方向先存着、还没拆成路线（v0.5.0） | `title`、`hasRoute` 当时有没有正在走的路线、`replaced` 换掉了之前存着的哪一个 | 完成节奏（先存后拆隔多久） |
 | `direction_dropped` | 存着的方向不要了（v0.5.0） | `title`、`savedAt`、`savedMins` | |
 | `stage_started` / `stage_done` | 阶段成为当前 / 做完 | `title`；做完时有 `startedAt`、`stageMins` | 完成节奏 |
-| `task_created` | 记下一件事、在阶段里加一件、重新规划生成的事 | `via`（`inbox` / `focus` 简洁视图里走神时记的 / `plan` / `replan`）、`estimateMins`、`due`、`steps` 加进来时拆了几步（0 是先存着没拆，v0.5.0） | 完成节奏 |
+| `task_created` | 记下一件事、在阶段里加一件、重新规划生成的事 | `via`（`inbox` / `focus` 简洁视图里走神时记的 / `quick` 首页“直接开始一件事”建的临时事项 / `round` 本轮面板里记下的念头或缺的材料（后两个 v2 整合 P2）/ `plan` / `replan`）、`estimateMins`、`due`、`steps` 加进来时拆了几步（0 是先存着没拆，v0.5.0） | 完成节奏 |
 | `task_moved` | 分组变了 | `from`、`to`、`via`（`manual` / `apply_all` 一键整理 / `unarchive` / `focus` / `replan`）；移进规划时带 `steps`（v0.5.0） | 完成节奏（拖延、放弃） |
 | `focus_set` | 手动换了当前行动 | `from` 原来那件 | 卡住和精力（来回切换） |
 | `due_set` | 改了期限 | `from`、`to` | 完成节奏 |
-| `work_started` | 开始做：`via` 是 `ai` / `self` / `focus` / `stuck`（`stuck` 只在第一次接触时记） | `first` 是不是第一次开始、`estimateMins`、`planned` 有没有约时间、`stepIndex` 从第几步开始 | 时段规律、完成节奏 |
+| `work_started` | 开始做：`via` 是 `ai` / `self` / `focus` / `stuck`（`stuck` 只在第一次接触时记）/ `round`（本轮面板，v2 整合 P2） | `first` 是不是第一次开始、`estimateMins`、`planned` 有没有约时间、`stepIndex` 从第几步开始 | 时段规律、完成节奏 |
 | `focus_start` / `focus_end` | 进出简洁视图。**不管开没开“计时”都记**，只进统计，界面照旧不显示，也不拿来校准 | `session`；结束时 `secs` 真正停在这里的秒数（切走、锁屏不算）、`wallSecs` 总时长、`timerShown`、`stepsDone`、`captured` 记下几个念头、`endedBy`（`done` / `exit` / `stuck` / `leave` 关了页面 / `closed`） | 预估 vs 实际、时段规律 |
 | `paused` | 草稿改到一半离开（同一位置只记一次） | `artifactId`、`where` | 完成节奏（中断） |
 | `step_toggled` | 勾上或取消某一步 | `index`、`done`、`doneCount`、`total`、`via` | 卡住（卡在第几步） |
 | `steps_set` | 步骤换了（用户改、AI 拆） | `count`、`by`、`via`（`break_down` 点了“拆解” / `set_steps` 自己写或改 / `set_focus` 等：成了当前行动时自动拆）；`first` 是不是第一次拆，第一次时 `waitMins` 从放进现在这个分组到拆隔了多久（v0.5.0） | 完成节奏（先存后拆隔多久） |
-| `stuck` | 点“卡住了”选了原因（包括“容易分心”“太累了”） | `reason`、`stepIndex` 卡在第几步、`stepsDone`、`stepsTotal`、`energy` 当时的精力 | 卡住和精力 |
+| `stuck` | 点“卡住了”选了原因（包括“容易分心”“太累了”；v2 整合 P2 起多一个 `missing` 缺少材料） | `reason`、`stepIndex` 卡在第几步、`stepsDone`、`stepsTotal`、`energy` 当时的精力 | 卡住和精力 |
 | `unstuck` | 卡住后缩小的一步做完了、写好了开头 | `how`（`small_step` / `example`） | 卡住和精力 |
 | `energy_set` | 精力切换 | `from`、`to`、`via`（`menu` / `assistant` / `stuck`） | 卡住和精力 |
 | `artifact_drafted` / `artifact_adopted` | AI 写好草稿 / 采用 | `artifactId`、`reworking`、`use` | |
@@ -129,6 +129,12 @@
 - **默认只在浏览器里**：每个页面写自己的一段（`<本机键>-coach-seg-<页面编号>`），读时合并、按操作编号去重。账号本人在“档案与数据”打开同步后，才存进 `coach_events`；同步设置在 `coach_prefs`。演示账号和本机档案不上传。
 - **一条事件**：操作编号 `id`、所属轮次 `round_id`、轮内先后 `seq`、类型 `type`、钟表时间 `at` 和 `utc_offset_min`、页面编号 `page` 和页面内的单调时钟 `mono_ms`、更正目标 `corrects`、`data`（只有短的枚举值和数字，不存标题、正文）。
 - **类型**：`round_start`（带任务编号、入口、规划分类快照、训练分类及来源）、`help_request`、`help_reason`、`hint_shown`、`edit`（第一次有效编辑）、`paste`、`self_report`（明确说动手了）、`ai_draft`、`task_complete`、`complete_undo`、`round_end`（`completed` / `left` / `interrupted`，`why` 写原因）、`category_fix`。
+- **P2 本轮面板加的**（`src/coach/actions.ts` 的 `planBegin`、`planEvent`、`planFinish`）：
+  - `round_start` 多了 `entry`：`round` 已有的事打开本轮面板、`quick` 首页直接开始；`mode` 起步方式（`quiet` / `nudge` / `direct` / `self` / `guide`）；`effort` 自评启动难度（选填）；续做时 `parent` 原来那一轮、`resume: true`（续做不算新的一次开始，不进训练）。
+  - `round_end` 多了两种结束：`ended` 本人点“结束本轮”、`parked` 点“稍后继续”；以及 `activeMs` 这一轮的专注毫秒（不算暂停、切到后台）、`burden` 提示量评价（`ok` / `many` / `few`，和完成后的难度反馈分开）、`note` 有没有给下次留话、`queued` 有没有放进稍后做。留话的文字不在这里。
+  - 新类型：`mode_set` 同一轮换了方式、`pause` / `unpause`、`self_step` 写了自拟的第一步（不记文字，不算动手）、`try_start` 限时尝试（`minutes`、`reason`，十分钟、三十秒，和五分钟观察分开）、`quiet_set` 本轮安静、`away` 切到后台又回来（`ms`；第一次动手前切走过的轮次不进训练）。`hint_shown` 的 `kind` 多了 `direct`、`guide`、`resume`。
+  - 服务器（`server/coachCheck.ts`）对 `note`、`queued`、`resume`、`sync`、`on` 只收真假，对 `activeMs`、`minutes`、`ms` 只收非负数字。
+- **本轮面板的文字只在本机**（`<本机键>-round`，`src/coach/session.ts`）：正在进行的这一轮（方式、计时、随手写、自拟的第一步、缺什么）、稍后做队列（任务编号、续做说明）、每件事的草稿和给下次的留话。不进快照、不进行为记录、不上传，换设备看不到；清空当前档案时一起删。
 - **和行为记录的关系**：原来的 `work_started` 仍然记在 activity 里，含义是“接触”；陪跑事件不从 activity 推出来，旧的接触记录不会变成训练样本。
 - **只增不减**：没有更新接口；唯一的删除是本人在“清空当前档案”里选了“账号里的”。
 
