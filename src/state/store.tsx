@@ -7,7 +7,7 @@ import { currentIdentity, currentUser, forgetLocalProfile, isLocalProfile, logou
 import { initialState } from '../data/seed'
 import { useCoach, type CoachApi } from '../coach/useCoach'
 import { useRound, type RoundApi } from '../coach/useRound'
-import { wipePrefix } from '../coach/profiles'
+import { DIRECTORY_KEY, readDirectory, wipePrefix } from '../coach/profiles'
 import type { Identity } from '../coach/types'
 import { aiHelp, draftFor, organize, type OrganizeResult } from '../lib/mockAI'
 import { dayOf, daysFromToday, fromIso, todayKey } from '../lib/dates'
@@ -476,6 +476,11 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     const epochKey = storageKey('coach-epoch')
     const onStorage = (e: StorageEvent) => {
       if (e.key === epochKey || (e.key === stateKey && e.newValue === null)) {
+        location.reload()
+        return
+      }
+      // P7：另一个窗口把这个档案覆盖成了备份（或退回了旧副本）：目录里已经没有这个编号，重新打开现在的档案
+      if (e.key === DIRECTORY_KEY && !readDirectory(localStorage).people.some((p) => p.id === currentIdentity().profile)) {
         location.reload()
         return
       }

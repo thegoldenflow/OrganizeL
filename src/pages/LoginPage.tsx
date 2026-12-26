@@ -15,7 +15,48 @@ import { Button, Spinner, cx } from '../components/ui'
 
 type Mode = 'login' | 'register'
 
-export function LoginPage({ notice, onSignedIn, onLocal }: { notice?: string; onSignedIn: (u: User) => void; onLocal: (p: LocalProfile) => void }) {
+export function LoginPage({ notice, onSignedIn, onLocal, serverless }: { notice?: string; onSignedIn: (u: User) => void; onLocal: (p: LocalProfile) => void; serverless?: boolean }) {
+  if (serverless) return <ServerlessEntry notice={notice} onLocal={onLocal} />
+  return <AccountLogin notice={notice} onSignedIn={onSignedIn} onLocal={onLocal} />
+}
+
+/**
+ * 单文件版本、直接打开的文件（P7，L08）：没有服务器，不能登录账号、不能用演示，只用本机档案。
+ * 换文件位置前先备份：有的浏览器按文件位置分开存数据，换了位置可能看不到原来的档案
+ */
+function ServerlessEntry({ notice, onLocal }: { notice?: string; onLocal: (p: LocalProfile) => void }) {
+  useEffect(() => {
+    document.title = '本机使用 · NextStep 下一步'
+  }, [])
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
+      <div className="w-full max-w-[400px]">
+        <div className="mb-6 flex justify-center">
+          <Logo />
+        </div>
+        <section aria-labelledby="single-title" className="card p-6 sm:p-7">
+          <h1 id="single-title" className="text-[20px] font-semibold tracking-tight text-ink">
+            在这台设备上直接用
+          </h1>
+          <p className="mt-1 text-[13px] leading-relaxed text-muted">
+            这是从本机打开的版本，不连服务器：不用注册，数据只存在这个浏览器里。账号登录、同步和 AI 建议要用网页版。
+          </p>
+          {notice && (
+            <p role="status" className="mt-4 rounded-lg bg-amber-soft px-3 py-2 text-[13px] leading-relaxed text-amber-ink">
+              {notice}
+            </p>
+          )}
+          <p className="mt-4 rounded-lg bg-canvas px-3 py-2 text-[13px] leading-relaxed text-ink-2">
+            移动、改名这个文件，或者换浏览器之前，先到“档案与数据 → 备份与恢复”存一份备份：有的浏览器按文件位置分开存数据，换了位置可能看不到原来的档案。
+          </p>
+        </section>
+        <LocalEntry onLocal={onLocal} disabled={false} startOpen />
+      </div>
+    </main>
+  )
+}
+
+function AccountLogin({ notice, onSignedIn, onLocal }: { notice?: string; onSignedIn: (u: User) => void; onLocal: (p: LocalProfile) => void }) {
   const [mode, setMode] = useState<Mode>(() => (location.hash === '#register' ? 'register' : 'login'))
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -180,8 +221,8 @@ export function LoginPage({ notice, onSignedIn, onLocal }: { notice?: string; on
 }
 
 /** 不注册、只在这台设备上用：选一个已有的本机档案，或者新建一个 */
-function LocalEntry({ onLocal, disabled }: { onLocal: (p: LocalProfile) => void; disabled: boolean }) {
-  const [open, setOpen] = useState(false)
+function LocalEntry({ onLocal, disabled, startOpen = false }: { onLocal: (p: LocalProfile) => void; disabled: boolean; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen)
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const people = readDirectory(localStorage).people

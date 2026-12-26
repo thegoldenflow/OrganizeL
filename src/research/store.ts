@@ -85,7 +85,7 @@ const LOCK_KEYS = ['policy', 'model']
 /** 字符串只能是这些取值或编号：没有任何自由文字 */
 const STRINGS = new Set([
   'paired-writing.v1', 'transfer.1', 'waiting', 'active', 'closed', 'missed', 'cancelled', 'open', 'help', 'shown', 'candidate', 'gap', 'covered',
-  'missing', 'no_edit', 'before_help', 'with_help', 'late', 'hidden', 'no_assignment', 'exit', 'aborted', 'quota', 'self', 'direct', 'adaptive', 'fixed',
+  'missing', 'no_edit', 'before_help', 'with_help', 'late', 'hidden', 'no_assignment', 'exit', 'aborted', 'quota', 'restored', 'self', 'direct', 'adaptive', 'fixed',
   'base', 'practice', 'post', 'retain', 'contextual.2', 'logit.1',
 ])
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/

@@ -11,6 +11,7 @@
     "dev:web": "vite --port 5173",
     "dev:api": "node --watch --watch-preserve-output --env-file-if-exists=.env server/index.ts",
     "build": "tsc --noEmit && tsc -p server --noEmit && vite build",
+    "build:single": "tsc --noEmit && vite build --mode single",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "admin": "node --env-file-if-exists=.env server/admin.ts",
     "db:start": "docker compose up -d --wait",

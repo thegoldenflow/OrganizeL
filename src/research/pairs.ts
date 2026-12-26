@@ -43,7 +43,7 @@ export interface Stage {
   /** 最近一次确认页面还看得见的时刻（只在进行中有意义） */
   seen?: number
   result?: StageResult
-  /** 缺失或取消的原因：late 晚到、hidden 页面看不见、no_assignment A 没分配、exit 本人退出、aborted 不能安全续测 */
+  /** 缺失或取消的原因：late 晚到、hidden 页面看不见、no_assignment A 没分配、exit 本人退出、aborted 不能安全续测、restored 恢复备份时没做完（P7） */
   reason?: string
 }
 export type Action = 'self' | 'direct'

@@ -30,7 +30,7 @@ const clock = (ms: number) => {
 const when = (t: number) => new Date(t).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 const frac = (x: { yes: number; n: number }) => (x.n ? `${x.yes} / ${x.n}` : '—')
 const STATE_TEXT: Record<string, string> = { waiting: '待开始', active: '进行中', closed: '已完成', missed: '缺失', cancelled: '已取消' }
-const REASON_TEXT: Record<string, string> = { late: '晚到', hidden: '页面没在前台', no_assignment: '第一轮没分配', exit: '退出', aborted: '中止', quota: '存储写不进去' }
+const REASON_TEXT: Record<string, string> = { late: '晚到', hidden: '页面没在前台', no_assignment: '第一轮没分配', exit: '退出', aborted: '中止', quota: '存储写不进去', restored: '恢复备份时没做完' }
 
 function stageText(s: Stage) {
   if (s.state === 'closed') {

@@ -21,6 +21,8 @@ import { dropPrior } from '../research/trial'
 import { FAMILY_LABEL } from '../coach/category'
 import { AutoExplain, useAutoAccept } from '../coach/AutoPanels'
 import type { Exclusion } from '../coach/types'
+import { BackupSection } from '../backup/BackupSection'
+import { InstallSection } from '../pwa/InstallSection'
 
 /*
  * 档案与数据：现在是谁、数据存在哪、陪跑记录怎么记、要不要同步到账号、冲突副本、清空当前档案。
@@ -31,6 +33,7 @@ import type { Exclusion } from '../coach/types'
  *   H02/H07/H10 自适应陪跑：看过说明才能启用、帮助上限、随机探索，以及先只试算、不提示的预览
  *   P6：H12–H16 日常策略版本（默认主线，扩展是 V2 1.3）；I01–I04 群体参考（导出摘要、导入群体包、停用并移除）；
  *       研究与实验的入口（M03：日常入口保持简洁，实验从这里和行动回顾进入）
+ *   P7：L09–L11 备份与恢复（backup/BackupSection.tsx）；L12 安装与离线（pwa/InstallSection.tsx）
  */
 
 const card = 'rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]'
@@ -78,6 +81,8 @@ export function DataPage() {
         <ResearchLink />
         <SyncSection />
         <ConflictSection />
+        <BackupSection />
+        <InstallSection />
         <ClearSection />
       </div>
     </div>

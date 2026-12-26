@@ -86,6 +86,8 @@ export interface Trial {
   stopped?: boolean
   /** 本人停用了群体参考，计划里的群体快照随之清掉 */
   priorDropped?: boolean
+  /** P7：从备份恢复时还没做完，在这份副本里停止（一份计划不能在两处各做一次，原设备上的照常由原设备负责） */
+  restored?: boolean
 }
 
 export class TrialError extends Error {}
