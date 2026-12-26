@@ -50,6 +50,19 @@ export type StartMode = 'quiet' | 'nudge' | 'direct' | 'self' | 'guide'
 /** 本轮结束时对提示量的评价（和完成后的难度反馈分开，D10） */
 export type Burden = 'ok' | 'many' | 'few'
 
+/** “前五分钟动手了吗”的更正（G04）：按记录判断 / 明确是 / 明确否 / 不确定（不用于学习） */
+export type OutcomeAnswer = 'detected' | 'yes' | 'no' | 'unsure'
+
+export interface OutcomeFix {
+  id: string
+  answer: OutcomeAnswer
+  at: string
+  /** 被更正的上一版（第一次更正没有） */
+  corrects?: string
+  /** 后来被撤销了 */
+  undone: boolean
+}
+
 /**
  * 一轮怎么结束的：
  *   completed    在这一轮里点了“完成了”
@@ -87,6 +100,16 @@ export type CoachEventType =
   | 'quiet_set'
   /** P2：页面切到后台又回来，中间这段看不到 */
   | 'away'
+  /** P3：更正“前五分钟动手了吗”（detected 按记录 / yes / no / unsure 不确定）。不改原事件，corrects 指向被更正的上一版 */
+  | 'outcome_fix'
+  /** P3：撤销某一次更正（corrects 指向那一次），回到上一个有效版本 */
+  | 'fix_undo'
+  /** P3：回顾里改提示量评价（none 是改回未评价） */
+  | 'burden_fix'
+  /** P3：这一轮用不用于学习（G09 撤回误判、重新纳入） */
+  | 'learn_set'
+  /** P3：计划在第几毫秒自动提示（P4 的自适应才会产生）。计划不等于展示，只有 hint_shown 算曝光 */
+  | 'hint_planned'
 
 export type EventValue = string | number | boolean | null
 
@@ -173,7 +196,20 @@ export interface Round {
   quiet: boolean
   /** 第一次动手之前切到后台过（那段时间看不到） */
   awayBeforeStart: boolean
+  /** 开始时和 UTC 差几分钟（七天回顾按当时的自然日归属，J01） */
+  offsetMin?: number
+  /** P3：第一次实际显示提示（任何 hint_shown）的时间；计划提示的时间单独存 */
+  firstHintAt?: string
+  plannedHintAt?: string
+  /** P3：第一次暂停或切走的时间 */
+  firstBreakAt?: string
+  /** P3：现在有效的“前五分钟动手了吗”（没更正过是 null，按记录判断） */
+  answer: OutcomeAnswer | null
+  /** P3：全部更正，按时间先后（撤销过的也留着） */
+  fixes: OutcomeFix[]
+  /** P3：本人明确设过用不用于学习（没设过是 null） */
+  learn: boolean | null
 }
 
 /** 为什么这一轮不能用来训练 */
-export type Exclusion = 'demo' | 'open' | 'interrupted' | 'unknown_category' | 'clock_back' | 'conflict' | 'resumed' | 'away'
+export type Exclusion = 'demo' | 'open' | 'interrupted' | 'unknown_category' | 'clock_back' | 'conflict' | 'resumed' | 'away' | 'withdrawn'

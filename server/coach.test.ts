@@ -231,6 +231,32 @@ describe('P2 本轮面板的事件（暂停、换方式、结束本轮）', () =
   })
 })
 
+describe('P3 回顾里的更正（前五分钟动手了吗、撤回、提示量）', () => {
+  test('更正追加存进去，原来的事件不动；取值不在白名单里的（包括十几个字的短句）拒收', async () => {
+    const r = await call('POST', '/coach/events', cookies.alice, {
+      owner: ids.alice,
+      items: [
+        ev('p2r:fix-1', { round: 'p2r', seq: 2000000, type: 'outcome_fix', data: { answer: 'unsure' } }),
+        ev('p2r:undo-1', { round: 'p2r', seq: 2000000, type: 'fix_undo', data: undefined, corrects: 'p2r:fix-1' }),
+        ev('p2r:learn-1', { round: 'p2r', seq: 2000000, type: 'learn_set', data: { use: false } }),
+        ev('p2r:bf-1', { round: 'p2r', seq: 2000000, type: 'burden_fix', data: { burden: 'none' } }),
+        ev('p3bad:1', { round: 'p3bad', seq: 2000000, type: 'outcome_fix', data: { answer: '我其实十分钟后才开始写' } }),
+        ev('p3bad:2', { round: 'p3bad', seq: 2000000, type: 'learn_set', data: { use: 'no' } }),
+      ],
+    })
+    assert.equal(r.status, 200)
+    assert.deepEqual(
+      r.json.rejected.map((x: { id: string }) => x.id),
+      ['p3bad:1', 'p3bad:2'],
+    )
+    const back = await call('GET', '/coach/events', cookies.alice)
+    const undo = back.json.items.find((e: { id: string }) => e.id === 'p2r:undo-1')
+    assert.equal(undo.corrects, 'p2r:fix-1')
+    // 原来的结束事件原样还在
+    assert.equal(back.json.items.find((e: { id: string }) => e.id === 'p2r:end').data.status, 'parked')
+  })
+})
+
 describe('L02 演示账号不收', () => {
   test('演示账号不能打开同步，POST 也拒收，GET 是空的', async () => {
     assert.deepEqual((await call('GET', '/coach/prefs', cookies.guest)).json, { sync: false, allowed: false })

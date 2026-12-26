@@ -25,6 +25,8 @@ export interface CoachSettings {
   mode?: StartMode
   /** 首页的“直接开始一件事”（B01 的回退：关掉后入口收起，已有的临时事项照旧在待整理） */
   quickStart?: boolean
+  /** 进展页的“行动回顾”和七天里的启动轮次（P3 的回退：关掉后进展页回到原来的统计） */
+  review?: boolean
 }
 
 export const DEFAULT_SETTINGS: CoachSettings = { record: true, classifier: true, mode: 'direct', quickStart: true }
@@ -221,6 +223,32 @@ export class CoachRecorder {
     const p = planFinish(this.open, taskId, status, this.ctx(), extra)
     this.open = p.open
     this.write(p.events)
+  }
+
+  /**
+   * 回顾里的更正（P3）：更正“前五分钟动手了吗”、撤销某次更正、改提示量、撤回或重新纳入学习。
+   * 不改原来的事件，只追加；可以写给已经结束、别的页面开的轮次。演示账号照样记（来源是 demo，不参与训练）
+   */
+  review(round: string, type: 'outcome_fix' | 'fix_undo' | 'burden_fix' | 'learn_set', data?: Record<string, EventValue>, corrects?: string) {
+    const ctx = this.ctx()
+    const stamp = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    const e: CoachEvent = {
+      id: `${round}:${type}-${stamp}`,
+      round,
+      // 排在这一轮所有事件（包括补写的中断结束）之后
+      seq: 2_000_000,
+      type,
+      at: ctx.now.toISOString(),
+      offsetMin: -ctx.now.getTimezoneOffset(),
+      page: ctx.page,
+      mono: Math.round(ctx.mono),
+      source: ctx.source,
+      ...(ctx.tz ? { tz: ctx.tz } : {}),
+      ...(data ? { data } : {}),
+      ...(corrects ? { corrects } : {}),
+    }
+    this.write([e])
+    return e.id
   }
 
   /** 这一轮在这个页面里是不是暂停着 */

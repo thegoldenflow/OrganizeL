@@ -49,12 +49,31 @@ const DATA_KEYS: Record<string, string[]> = {
   try_start: ['minutes', 'reason'],
   quiet_set: ['on'],
   away: ['ms'],
+  // P3 回顾里的更正
+  outcome_fix: ['answer'],
+  fix_undo: [],
+  burden_fix: ['burden'],
+  learn_set: ['use'],
+  hint_planned: ['kind', 'ms'],
 }
 /** 这些键的值是前端生成的编号（任务、轮次），不是枚举 */
 const ID_KEYS = new Set(['task', 'parent'])
 /** 这些键只能是真假、只能是数字：防止把短文字（例如给下次的留话）塞进来 */
-const BOOL_KEYS = new Set(['sync', 'resume', 'note', 'queued', 'on'])
+const BOOL_KEYS = new Set(['sync', 'resume', 'note', 'queued', 'on', 'use'])
 const NUM_KEYS = new Set(['activeMs', 'minutes', 'ms'])
+/**
+ * 取值固定的键只收这些值。其余短字符串只看格式（ENUM_RE），而格式挡不住十几个汉字的短句，
+ * 所以凡是取值能列全的都列出来（P3 起）
+ */
+const ENUM_VALUES: Record<string, ReadonlySet<string>> = {
+  answer: new Set(['detected', 'yes', 'no', 'unsure']),
+  burden: new Set(['ok', 'many', 'few', 'none']),
+  mode: new Set(['quiet', 'nudge', 'direct', 'self', 'guide']),
+  effort: new Set(['easy', 'normal', 'hard']),
+  status: new Set(['completed', 'ended', 'parked', 'left', 'interrupted']),
+  entry: new Set(['self', 'stuck', 'ai', 'focus', 'round', 'quick']),
+  scope: new Set(['current', 'history']),
+}
 
 export function checkCoachEvent(x: unknown, now = Date.now()): CoachRow | string {
   if (!x || typeof x !== 'object') return '不是对象'
@@ -80,6 +99,7 @@ export function checkCoachEvent(x: unknown, now = Date.now()): CoachRow | string
       if (!allowed.includes(k)) return `data 里不能有 ${k}`
       if (BOOL_KEYS.has(k) && typeof v !== 'boolean') return `data.${k} 只能是 true 或 false`
       if (NUM_KEYS.has(k) && (typeof v !== 'number' || !Number.isFinite(v) || v < 0)) return `data.${k} 只能是不小于 0 的数字`
+      if (ENUM_VALUES[k] && !(typeof v === 'string' && ENUM_VALUES[k].has(v))) return `data.${k} 的值不对`
       if (v === null || typeof v === 'boolean') data[k] = v
       else if (typeof v === 'number' && Number.isFinite(v)) data[k] = v
       else if (typeof v === 'string' && (ID_KEYS.has(k) ? ID_RE.test(v) : ENUM_RE.test(v))) data[k] = v

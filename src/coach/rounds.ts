@@ -1,7 +1,7 @@
 import type { Category } from '../data/types'
 import { FAMILIES } from './category'
 import { isStartMode } from './modes'
-import type { Burden, CategorySnap, CoachEvent, CoachEventType, Exclusion, FamilyOrUnknown, Identity, Round, RoundEndStatus, RoundEntry } from './types'
+import type { Burden, CategorySnap, CoachEvent, CoachEventType, Exclusion, FamilyOrUnknown, Identity, OutcomeAnswer, Round, RoundEndStatus, RoundEntry } from './types'
 
 /*
  * 从陪跑事件推出轮次（纯函数，可以反复算）：
@@ -30,7 +30,15 @@ const TYPES = new Set<CoachEventType>([
   'try_start',
   'quiet_set',
   'away',
+  'outcome_fix',
+  'fix_undo',
+  'burden_fix',
+  'learn_set',
+  'hint_planned',
 ])
+/** 回顾里的更正：这一轮结束之后才写，照样算进这一轮 */
+const REVIEW = new Set<CoachEventType>(['outcome_fix', 'fix_undo', 'burden_fix', 'learn_set'])
+const ANSWERS = new Set<OutcomeAnswer>(['detected', 'yes', 'no', 'unsure'])
 const ENTRIES = new Set<RoundEntry>(['self', 'stuck', 'ai', 'focus', 'round', 'quick'])
 const END = new Set<RoundEndStatus>(['completed', 'ended', 'parked', 'left', 'interrupted'])
 const BURDEN = new Set<Burden>(['ok', 'many', 'few'])
@@ -141,6 +149,7 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
       planning: str(d.planning) as Category | undefined,
       category,
       startedAt: start.at,
+      offsetMin: typeof start.offsetMin === 'number' ? start.offsetMin : undefined,
       status: 'open',
       completedTask: false,
       evidence: { contact: true, started: 'unknown', helpCount: 0, helpReasons: [], pasted: false, aiDraft: false, hintShown: 0 },
@@ -152,6 +161,9 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
       tries: [],
       quiet: false,
       awayBeforeStart: false,
+      answer: null,
+      fixes: [],
+      learn: null,
     }
     const undone = new Set(list.filter((e) => e.type === 'complete_undo' && e.corrects).map((e) => e.corrects!))
     let lastAt = ''
@@ -165,7 +177,7 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
       if (lastAt && e.at < lastAt && round.status === 'open') round.anomalies.push('clock_back')
       if (e.at > lastAt) lastAt = e.at
       if (conflictSet.has(e.id)) round.anomalies.push('conflict')
-      if (round.status !== 'open' && e.type !== 'complete_undo') continue // 结束之后的事件不再计入这一轮
+      if (round.status !== 'open' && e.type !== 'complete_undo' && !REVIEW.has(e.type)) continue // 结束之后的事件不再计入这一轮（更正除外）
       switch (e.type) {
         case 'help_request':
           round.evidence.helpCount++
@@ -178,6 +190,32 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
         }
         case 'hint_shown':
           round.evidence.hintShown++
+          round.firstHintAt ??= e.at
+          break
+        case 'hint_planned': {
+          // 计划在开始后第 ms 毫秒提示：存计划的时刻（不是写下计划的时刻）
+          const delay = typeof e.data?.ms === 'number' ? e.data.ms : 0
+          round.plannedHintAt ??= new Date(Date.parse(round.startedAt) + delay).toISOString()
+          break
+        }
+        case 'outcome_fix': {
+          const a = str(e.data?.answer)
+          if (a && ANSWERS.has(a as OutcomeAnswer)) round.fixes.push({ id: e.id, answer: a as OutcomeAnswer, at: e.at, corrects: e.corrects, undone: false })
+          break
+        }
+        case 'fix_undo': {
+          const f = round.fixes.find((x) => x.id === e.corrects)
+          if (f) f.undone = true
+          break
+        }
+        case 'burden_fix': {
+          const b = str(e.data?.burden)
+          if (b === 'none') delete round.burden
+          else if (b && BURDEN.has(b as Burden)) round.burden = b as Burden
+          break
+        }
+        case 'learn_set':
+          if (typeof e.data?.use === 'boolean') round.learn = e.data.use
           break
         case 'edit':
           action(e, 'edit')
@@ -199,6 +237,7 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
           break
         case 'pause':
           round.pauses++
+          if (round.evidence.started !== 'yes') round.firstBreakAt ??= e.at
           break
         case 'self_step':
           round.selfStep = true
@@ -210,7 +249,13 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
           round.quiet = e.data?.on !== false
           break
         case 'away':
-          if (round.evidence.started !== 'yes') round.awayBeforeStart = true
+          if (round.evidence.started !== 'yes') {
+            round.awayBeforeStart = true
+            // 切走的那段从回来时往前推 ms 毫秒开始
+            const ms = typeof e.data?.ms === 'number' ? e.data.ms : 0
+            const from = new Date(Date.parse(e.at) - ms).toISOString()
+            if (!round.firstBreakAt || from < round.firstBreakAt) round.firstBreakAt = from
+          }
           break
         case 'round_end': {
           const s = str(e.data?.status)
@@ -226,6 +271,9 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
       }
     }
     round.anomalies = [...new Set(round.anomalies)]
+    // 现在有效的更正：没被撤销的最后一次（同一时刻按编号）
+    const live = round.fixes.filter((f) => !f.undone)
+    round.answer = live.length ? live[live.length - 1].answer : null
     rounds.push(round)
   }
   rounds.sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id))
@@ -247,6 +295,8 @@ export function eligibility(round: Round, identity: Pick<Identity, 'scope'>): { 
   // 续做不是一次新的启动（C16）；第一次动手之前切到后台过，那段时间看不到
   if (round.resumed) reasons.push('resumed')
   if (round.awayBeforeStart) reasons.push('away')
+  // 本人在回顾里撤回了这一轮（G09）
+  if (round.learn === false) reasons.push('withdrawn')
   return { trainable: reasons.length === 0, reasons }
 }
 
@@ -259,6 +309,7 @@ export const EXCLUSION_LABEL: Record<Exclusion, string> = {
   conflict: '两个窗口写了不同的内容',
   resumed: '续做（接着上次做，不算新的一次开始）',
   away: '开始动手前切走过，那段时间看不到',
+  withdrawn: '你在回顾里撤回了，不用于学习',
 }
 
 /** 按训练分类分组：同一件任务的不同轮可以落在不同分类里 */

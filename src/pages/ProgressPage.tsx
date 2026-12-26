@@ -13,8 +13,11 @@ import {
 import type { EventKind, Outcome, TimelineEvent } from '../data/types'
 import { useApp } from '../state/store'
 import { hasDirection } from '../data/seed'
-import { dayGroup, relativeTime } from '../lib/dates'
+import { dayGroup, relativeTime, todayKey } from '../lib/dates'
 import { Button, Empty, Pill, SectionHeader, cx } from '../components/ui'
+import { COUNTED, doneItems } from '../state/done'
+import { weekBoard } from '../coach/labels'
+import { ReviewPanel, WeekBoardCard } from '../coach/ReviewPanel'
 
 const KIND: Record<EventKind, { label: string; icon: ReactNode; dot: string }> = {
   action: { label: '完成行动', icon: <CircleCheck size={15} />, dot: 'bg-accent text-on-accent' },
@@ -31,9 +34,41 @@ const OUTCOME_LABEL: Record<Outcome['status'], { text: string; tone: 'amber' | '
   negative: { text: '没有通过', tone: 'plum' },
 }
 
+/**
+ * 总览和行动回顾（P3）。行动回顾在“档案与数据”里可以关掉，关掉后进展页回到原来的统计（P3 的回退）
+ */
+function Tabs({ view, setView }: { view: 'overview' | 'review'; setView: (v: 'overview' | 'review') => void }) {
+  return (
+    <div role="tablist" aria-label="进展" className="mb-5 inline-flex rounded-xl bg-sunken p-1">
+      {(
+        [
+          ['overview', '总览'],
+          ['review', '行动回顾'],
+        ] as const
+      ).map(([v, label]) => (
+        <button
+          key={v}
+          role="tab"
+          aria-selected={view === v}
+          onClick={() => setView(v)}
+          className={cx(
+            'h-8 rounded-lg px-4 text-[13px] font-medium transition-colors touch:h-10',
+            view === v ? 'bg-surface text-ink shadow-[var(--shadow-card)]' : 'text-muted hover:text-ink',
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function ProgressPage() {
-  const { state, go } = useApp()
+  const { state, go, coach } = useApp()
+  const reviewOn = coach.settings.review !== false
+  const [view, setView] = useState<'overview' | 'review'>('overview')
   const [filter, setFilter] = useState<EventKind | 'all'>('all')
+  const board = reviewOn ? weekBoard(doneItems(state), coach.rounds, todayKey(), COUNTED) : null
   const weekAgo = Date.now() - 7 * 86400000
   const recent = state.events.filter((e) => new Date(e.at).getTime() > weekAgo)
   const actions = recent.filter((e) => e.kind === 'action').length
@@ -49,6 +84,19 @@ export function ProgressPage() {
   // 现在合成一句话，说清做完第一件事后这里会出现什么，再给一条回首页的路；外部结果照样能记
   const blank = state.events.length === 0 && state.artifacts.length === 0 && state.outcomes.length === 0
 
+  if (reviewOn && view === 'review') {
+    return (
+      <div className="mx-auto w-full max-w-[860px]">
+        <header className="mb-4">
+          <h1 className="text-[26px] font-semibold tracking-tight">进展</h1>
+          <p className="mt-1 text-[14px] leading-relaxed text-muted">每一轮陪跑怎么开始、有没有自己起步。只记发生了什么，不评价你。</p>
+        </header>
+        <Tabs view={view} setView={setView} />
+        <ReviewPanel />
+      </div>
+    )
+  }
+
   if (blank) {
     return (
       <div className="mx-auto w-full max-w-[760px]">
@@ -56,6 +104,7 @@ export function ProgressPage() {
           <h1 className="text-[26px] font-semibold tracking-tight">进展</h1>
           <p className="mt-1 text-[14px] leading-relaxed text-muted">看实际推进了什么。行动是你做完的事；结果是外部世界的回应，两者分开记。</p>
         </header>
+        {reviewOn && coach.rounds.length > 0 && <Tabs view={view} setView={setView} />}
         <section className="card p-5 sm:p-7" aria-labelledby="progress-blank-title">
           <Sprout size={26} aria-hidden className="text-accent" />
           <h2 id="progress-blank-title" className="mt-3 text-[18px] font-semibold leading-snug text-ink">
@@ -79,6 +128,12 @@ export function ProgressPage() {
             {hasDirection(state) ? '回首页，做第一件' : '回首页，先写近期方向'}
           </Button>
         </section>
+        {board && coach.rounds.length > 0 && (
+          <section className="card mt-5 p-5 sm:p-6" aria-label="最近 7 天">
+            <p className="text-[14px] leading-relaxed text-ink-2">还没有做完的事，但已经开始过几轮了：</p>
+            <WeekBoardCard board={board} withSentence={false} />
+          </section>
+        )}
         <div className="mt-5">
           <Outcomes />
         </div>
@@ -92,6 +147,7 @@ export function ProgressPage() {
         <h1 className="text-[26px] font-semibold tracking-tight">进展</h1>
         <p className="mt-1 text-[14px] leading-relaxed text-muted">看实际推进了什么。行动是你做完的事；结果是外部世界的回应，两者分开记。</p>
       </header>
+      {reviewOn && <Tabs view={view} setView={setView} />}
 
       <section className="card p-5 sm:p-6" aria-label="最近 7 天">
         {actions + steps + arts === 0 ? (
@@ -126,6 +182,7 @@ export function ProgressPage() {
             </span>
           </p>
         )}
+        {board && <WeekBoardCard board={board} />}
       </section>
 
       <div className="mt-5 grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_320px]">

@@ -277,6 +277,13 @@ function CoachRecords() {
           onChange={(v) => coach.setSettings({ record: v })}
         />
         <Toggle
+          id="coach-review"
+          label="进展页显示行动回顾"
+          hint="逐轮记录、三种自己起步的统计、七天里的启动轮次。关掉后进展页回到原来的样子，记录照旧保留。"
+          checked={coach.settings.review !== false}
+          onChange={(v) => coach.setSettings({ review: v })}
+        />
+        <Toggle
           id="coach-classifier"
           label="按标题推断陪跑分类"
           hint="关掉后只用你在事项详情里选的分类，没选的记为未分类（未分类的轮次不用于个人学习）。"

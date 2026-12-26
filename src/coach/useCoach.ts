@@ -43,6 +43,8 @@ export interface CoachApi {
   prime: (taskId: string, target: string, value: string) => void
   report: (taskId: string) => boolean
   fixCategory: (taskId: string, family: FamilyOrUnknown, history?: string[]) => void
+  /** 回顾里的更正（P3）：返回写下的那条事件的编号 */
+  review: CoachRecorder['review']
   /** 派发一个操作后调用：返回被另一个窗口占着、这里没开轮的那件事 */
   onAction: (prev: AppState, a: Action, next: AppState) => string | undefined
   /** 清空这个身份在这台设备上的陪跑记录 */
@@ -230,6 +232,11 @@ export function useCoach(opts: { onWriteFail: () => void }): CoachApi {
     fixCategory: (taskId, family, history) => {
       recorder.fixCategory(taskId, family, history)
       afterWrite()
+    },
+    review: (round, type, data, corrects) => {
+      const id = recorder.review(round, type, data, corrects)
+      afterWrite()
+      return id
     },
     onAction: (prev, a, next) => {
       const blocked = recorder.onAction(prev, a, next)
