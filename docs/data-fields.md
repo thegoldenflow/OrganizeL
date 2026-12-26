@@ -150,6 +150,13 @@
   - 新类型 `ai_suggest {ask, result}`：请过一次 AI 建议。`ask` 是 `step`（一步）/ `steps`（三小步）/ `stuck`（针对卡点），`result` 是 `ok` 或失败原因（`offline` / `timeout` / `down` / `stale` / `required` / `bad` / `not_ready` / `off` / `cancelled`）。不记标题和建议原文；不算动手证据、不算提示曝光（`Round.aiSuggest` 只计拿到过几次）。服务器对 `ask`、`result` 只收列出的取值。
   - AI 给的建议本身存在本机会话里（`session.ai`：一步、三小步、针对哪个卡点换的办法、来自哪个服务），不进任务、不上传；本人确认“写进步骤清单”才写回 `Task.steps`。
   - 本机设置 `aiOff`：关掉陪跑里的 AI 建议（不影响许可）。
+- **P6 群体参考和扩展策略**（`src/coach/cohort.ts`、`bandit.ts` 的 `daily`、`model.ts` 的 `trackChange`）：
+  - `decision` 多了：`pooled`（选中方案的估计里混进了群体参考）、`poolW` / `poolWN` / `poolWB`（本轮启动、下次自主、提示负担三项各自的群体权重）、`people`（贡献人数）、`exp0`–`exp9`（各专家的占比，键里的数字是专家偏好的方案）、`pkg`（当时导入着的群体包指纹，`c1-` 或 `c2-` 加 8 位十六进制；没有群体包就没有这个键）、`prefix`（`pool_wait` 暂停群体参考、`mismatch` 群体预测和近期表现不符）和 `poolWait`（暂停还剩几次）；扩展策略另有复核摘要 `chFrom`（原方案）、`chTo`（核对通过的新方案，没通过就没有这个键）、`chAge`（复核了几轮）、`chW`（临时估计的权重）、`chCand` / `chNeed` / `chGotW` / `chGotN`（候选、需要的新成功次数、提名后的新成功和新次数）。
+  - `reason` 多了 `pooled`、`pool_experts`、`pool_miss`、`pool_back`、`pool_retry`、`follow`、`keep`、`recheck`、`search_uncovered`、`search_new`、`change_search`、`change_to`；`policy` 多了 `contextual.3`（主线拿到带匹配度的群体参考）和 `contextual.8`（扩展策略）。服务器对这些键只收数字、真假或列出的取值，指纹按格式收。
+  - 复核状态（轨迹、复核、冷却）和群体匹配用的“最近八条标签”都在重建出来的模型里，不存。
+  - 本机设置 `policy`：`main`（默认）或 `ext`。
+- **P6 群体包和档案码只在本机**（`src/coach/cohortStore.ts`）：`<本机键>-cohort` 是导入的群体包（`{v, importedAt, model}`；`model` 是 `cohort.1` 或 `cohort.2`：贡献档案码 `donors`、按“类别/方案”的三项（平滑后的比例, 贡献人数）`cells`、`cohort.2` 另有按行为分的专家 `experts`）；`<本机键>-cohort-donor` 是本档案的随机档案码（第一次导出摘要时才生成）。都不上传、不进快照；“停用并移除”删掉群体包，清空当前档案时两个都删。本人导出的摘要（`contribution.1`：档案码和每个单元的（成功次数, 次数））只下载到本机。
+- **P6 研究记录只在本机**（`<本机键>-research`，`src/research/store.ts`）：`pairs`（配对练习：分配 `assignment`、A 和 B 两轮的开始时刻、状态、事件 `{kind, ms}`、结果、缺失原因）、`trial`（十六天计划：登记时刻、材料轮换、帮助上限、锁定的策略和模型 `lock`、群体快照 `prior`、计划自己的练习模型、分组、十二轮的状态和事件）、`pausedNew`（暂停新入组）。和陪跑事件分开存，日常模型读不到；不上传、不进快照；清空当前档案时删掉。写的文字不存。导出走白名单（`checkExport`）：配对导出 `{schema: 1, exportedAt, pairs}`，验证记录 `{schema: 1, exportedAt, trial}`（只有相对时刻，没有模型）。
 - **本轮面板的文字只在本机**（`<本机键>-round`，`src/coach/session.ts`）：正在进行的这一轮（方式、计时、随手写、自拟的第一步、缺什么）、稍后做队列（任务编号、续做说明）、每件事的草稿和给下次的留话。不进快照、不进行为记录、不上传，换设备看不到；清空当前档案时一起删。
 - **和行为记录的关系**：原来的 `work_started` 仍然记在 activity 里，含义是“接触”；陪跑事件不从 activity 推出来，旧的接触记录不会变成训练样本。
 - **只增不减**：没有更新接口；唯一的删除是本人在“清空当前档案”里选了“账号里的”。
