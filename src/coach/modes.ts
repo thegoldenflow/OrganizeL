@@ -9,6 +9,7 @@ import type { Burden, Family, FamilyOrUnknown, Round, StartMode } from './types'
  * 不调用模型：断网、没有授权时照样能给出可以动手的一步（C10）。模型给的建议在 P5 接进来，失败时退回这里。
  */
 
+/** 五种固定方式。自适应陪跑（auto）另算：要先看说明、本人选了才用（P4） */
 export const MODES: StartMode[] = ['quiet', 'nudge', 'direct', 'self', 'guide']
 
 export const MODE_LABEL: Record<StartMode, string> = {
@@ -17,6 +18,7 @@ export const MODE_LABEL: Record<StartMode, string> = {
   direct: '给我一步',
   self: '我来想一步',
   guide: '逐步引导',
+  auto: '自适应陪跑',
 }
 
 /** 为什么这样提示（A07：和“为什么做这件事”分开说） */
@@ -26,12 +28,13 @@ export const MODE_NOTE: Record<StartMode, string> = {
   direct: '根据任务给出一个具体动作，做完再决定要不要继续。',
   self: '自己选出最容易下手的一步，写下来或直接去做。',
   guide: '依次看三个小动作，按自己的节奏推进。',
+  auto: '先留时间让你自己开始；还没动手时，按同类记录决定要不要提示、等多久、给几步。每轮最多主动提示一次。',
 }
 
 /** 这几种方式一开始就给了具体动作：之后的动手不算“提示前”（G06 在 P3 用） */
 export const ASSIST_MODES = new Set<StartMode>(['direct', 'guide'])
 
-export const isStartMode = (v: unknown): v is StartMode => typeof v === 'string' && (MODES as string[]).includes(v)
+export const isStartMode = (v: unknown): v is StartMode => typeof v === 'string' && (v === 'auto' || (MODES as string[]).includes(v))
 
 /** 每类事三个小动作（“逐步引导”依次给；“给我一步”给第一个） */
 const PLANS: Record<Family, [string, string, string]> = {
@@ -60,7 +63,8 @@ export function familyOf(task: Pick<Task, 'title' | 'category'>, manual: FamilyO
  * guide 用类别的三个小动作，按“下一步”依次显示，不勾掉、不改动正式的步骤清单（C13）
  */
 export function promptFor(mode: StartMode, task: Pick<Task, 'title' | 'category' | 'steps' | 'stepsDone'>, family: FamilyOrUnknown, guideStep = 0): { text: string; from: 'steps' | 'rule' | 'none' } {
-  if (mode === 'quiet') return { text: '', from: 'none' }
+  // 自适应的提示由决策和计时决定（RoundView），这里不给固定的开头
+  if (mode === 'quiet' || mode === 'auto') return { text: '', from: 'none' }
   if (mode === 'nudge') return { text: '时间留给你了，准备好就开始。', from: 'none' }
   if (mode === 'self') return { text: '你最想先动手做哪一小处？', from: 'none' }
   const plan = startSteps(task.title, family)
@@ -105,7 +109,8 @@ export interface Recommendation {
  */
 export function recommend(rounds: Round[], family: FamilyOrUnknown, fallback: StartMode): Recommendation {
   const sample = rounds
-    .filter((r) => r.category.family === family && r.mode && !r.resumed && r.status !== 'open' && r.status !== 'interrupted')
+    // 和 V2 一样只看固定方式的轮次：自适应轮次由个人模型学，不混进这个建议
+    .filter((r) => r.category.family === family && r.mode && r.mode !== 'auto' && !r.resumed && r.status !== 'open' && r.status !== 'interrupted')
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
   if (sample.length < 3) return { mode: fallback, why: '先用你偏好的方式。同类的事做过几次之后，再给你建议。', fallback: true }
   const last = sample.slice(0, 3)

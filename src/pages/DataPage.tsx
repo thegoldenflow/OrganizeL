@@ -7,6 +7,12 @@ import { relativeTime } from '../lib/dates'
 import { createProfile, nameProblem, readDirectory, renameProfile } from '../coach/profiles'
 import { eligibility, EXCLUSION_LABEL } from '../coach/rounds'
 import { MODE_LABEL, MODE_NOTE, MODES } from '../coach/modes'
+import { ARMS, CAP_LABEL, CAPS, type Cap } from '../coach/adaptive'
+import { choose } from '../coach/bandit'
+import { contextOf, rebuild } from '../coach/model'
+import { reasonText } from '../coach/autopilot'
+import { FAMILY_LABEL } from '../coach/category'
+import { AutoExplain, useAutoAccept } from '../coach/AutoPanels'
 import type { Exclusion } from '../coach/types'
 
 /*
@@ -15,6 +21,7 @@ import type { Exclusion } from '../coach/types'
  *   L06 冲突副本                         L07 / L02 哪些轮次能用于个人学习
  *   L13 清空当前档案（写明清除范围）
  *   C14 默认起步方式（本轮面板里单次切换不改它）  B01 首页“直接开始一件事”的开关
+ *   H02/H07/H10 自适应陪跑：看过说明才能启用、帮助上限、随机探索，以及先只试算、不提示的预览
  */
 
 const card = 'rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]'
@@ -54,6 +61,7 @@ export function DataPage() {
         </section>
         {identity.scope === 'local' && <LocalProfiles />}
         <StartPrefs />
+        <AutoSection />
         <CoachRecords />
         <SyncSection />
         <ConflictSection />
@@ -188,18 +196,21 @@ function Toggle({ id, label, hint, checked, onChange, disabled }: { id: string; 
 /** 默认起步方式（C14）、首页的“直接开始一件事”入口；随手写和稍后做只在本机 */
 function StartPrefs() {
   const { coach, round, showToast } = useApp()
-  const current = coach.settings.mode ?? 'direct'
+  const current = coach.settings.mode === 'auto' && !coach.settings.autoOk ? 'direct' : (coach.settings.mode ?? 'direct')
   const drafts = Object.keys(round.data.drafts).length
+  const [explain, setExplain] = useState(false)
+  const accept = useAutoAccept()
   return (
     <section aria-labelledby="start-title" className={card}>
       <SectionHeader title={<span id="start-title">起步方式</span>} hint="点“先做五分钟”时默认用哪种方式开始。每一轮里还能单次换，单次换不改这里。" />
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="默认起步方式">
-        {MODES.map((m) => (
+        {[...MODES, 'auto' as const].map((m) => (
           <button
             key={m}
             role="radio"
             aria-checked={current === m}
             onClick={() => {
+              if (m === 'auto' && !coach.settings.autoOk) return setExplain(true)
               coach.setSettings({ mode: m })
               showToast(`默认起步方式改成了「${MODE_LABEL[m]}」，下次开始时生效`)
             }}
@@ -212,6 +223,16 @@ function StartPrefs() {
           </button>
         ))}
       </div>
+      {explain && (
+        <AutoExplain
+          once={false}
+          onAccept={() => {
+            accept(true)
+            setExplain(false)
+          }}
+          onCancel={() => setExplain(false)}
+        />
+      )}
       <p className="mt-2 text-[13px] leading-relaxed text-muted">{MODE_NOTE[current]} 同类的事做过几次之后，开始时会给一条建议，换不换由你决定。</p>
       <div className="mt-3 border-t border-line pt-2">
         <Toggle
@@ -226,6 +247,104 @@ function StartPrefs() {
         本轮的随手写、给下次的留话、稍后做队列只存在这台设备上，不上传、不进行为记录
         {drafts || round.data.queue.length ? `（现在有 ${drafts} 份草稿、稍后做 ${round.data.queue.length} 件）` : ''}。换设备看不到；清空当前档案时一起清掉。
       </p>
+    </section>
+  )
+}
+
+/**
+ * 自适应陪跑（P4）：帮助上限（H07）、随机探索（H10）；先只试算、不提示（按现有记录现在会选什么）；关掉后只剩固定方式（H08 的回退）
+ */
+function AutoSection() {
+  const { coach, round, showToast } = useApp()
+  const on = !!coach.settings.autoOk
+  const cap = (coach.settings.cap ?? 5) as Cap
+  const [explain, setExplain] = useState(false)
+  const accept = useAutoAccept()
+  const model = rebuild(coach.rounds, coach.identity)
+  const fams = [...new Set(coach.rounds.map((r) => r.category.family))].filter((f) => f !== 'unknown')
+  const ctx = contextOf(Date.now())
+  return (
+    <section aria-labelledby="auto-title" className={card}>
+      <SectionHeader
+        title={<span id="auto-title">自适应陪跑</span>}
+        hint="每个档案单独学习，只用这个档案的记录，在这台设备上算。主动求助一直可用。"
+      />
+      <p className="text-[14px] text-ink-2">{on ? '已启用：选“自适应陪跑”开始的轮次，由个人模型决定要不要提示、等多久、给几步。' : '还没启用：现在只做试算（下面），不会在陪跑时提示你。'}</p>
+      {fams.length > 0 && (
+        <div className="mt-3 rounded-xl bg-canvas px-3.5 py-3 text-[13px] text-ink-2">
+          <p className="font-medium text-ink">试算：按现有记录，现在开始会选</p>
+          <ul className="mt-1 space-y-1">
+            {fams.map((f) => {
+              const m = model.byFamily[f]
+              const c = choose(m, ctx, cap, null, false)
+              return (
+                <li key={f}>
+                  {FAMILY_LABEL[f]}：{ARMS[c.arm].label}
+                  <span className="text-muted">
+                    {' '}
+                    · {reasonText(c.reason)} 已训练：启动 {m?.start.n ?? 0} 次、下次自主 {m?.next.n ?? 0} 次、提示负担 {m?.burden.n ?? 0} 次
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="mt-1 text-[12px] text-muted">只有用“自适应陪跑”开始的轮次才会训练模型；固定方式的轮次会切断“下次自主”的关联。</p>
+        </div>
+      )}
+      <label className="mt-3 flex flex-wrap items-center gap-2 text-[14px] text-ink">
+        自动帮助的上限
+        <select
+          value={cap}
+          onChange={(e) => {
+            coach.setSettings({ cap: Number(e.target.value) as Cap })
+            showToast('上限已保存，下一轮生效；正在进行的一轮也不会超过它')
+          }}
+          className="h-9 rounded-lg border border-line bg-surface px-2 text-[14px] text-ink-2 touch:h-11"
+        >
+          {CAPS.map((c) => (
+            <option key={c} value={c}>
+              {CAP_LABEL[c]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="mt-1 border-t border-line pt-2">
+        <Toggle
+          id="auto-explore"
+          label="偶尔试试其他帮助方式"
+          hint="符合条件时有 15% 机会试得更晚或更轻，不会提高强度、不会提前打扰。关掉后个人模型仍会从反馈中学习。"
+          checked={!!coach.settings.explore}
+          onChange={(v) => coach.setSettings({ explore: v })}
+        />
+      </div>
+      <div className="mt-2">
+        {on ? (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              coach.setSettings({ autoOk: false, ...(coach.settings.mode === 'auto' ? { mode: 'direct' as const } : {}) })
+              // 正在进行的自适应轮次：计划作废，之后重新打开也不补发（H08 的回退）
+              round.cancelAuto()
+              showToast('自适应陪跑关掉了：只剩五种固定方式，记录和模型都留着')
+            }}
+          >
+            关掉自适应陪跑
+          </Button>
+        ) : explain ? (
+          <AutoExplain
+            onceLabel="启用，默认方式不变"
+            onAccept={(asDefault) => {
+              accept(asDefault)
+              setExplain(false)
+            }}
+            onCancel={() => setExplain(false)}
+          />
+        ) : (
+          <Button variant="soft" onClick={() => setExplain(true)}>
+            看看说明，再决定要不要用
+          </Button>
+        )}
+      </div>
     </section>
   )
 }

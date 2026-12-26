@@ -279,7 +279,16 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
     dispatch,
     startNow: (taskId) => startNow(taskId, 'round'),
     setNowView,
-    defaultMode: () => coachRef.current.settings.mode ?? 'direct',
+    // 默认方式是自适应、但已经关掉了（没看说明或者本人关了）：退回“给我一步”
+    defaultMode: () => {
+      const st = coachRef.current.settings
+      const m = st.mode ?? 'direct'
+      return m === 'auto' && !st.autoOk ? 'direct' : m
+    },
+    autoSettings: () => {
+      const st = coachRef.current.settings
+      return { cap: st.cap ?? 5, explore: !!st.explore, classifier: st.classifier }
+    },
     toast: (text) => setToast({ id: Date.now(), text }),
   })
   roundRef.current = round

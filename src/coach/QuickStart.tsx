@@ -5,6 +5,7 @@ import { Button, cx } from '../components/ui'
 import { familyOf, MODE_LABEL, MODE_NOTE, MODES, recommend } from './modes'
 import type { Session } from './session'
 import type { StartMode } from './types'
+import { AutoExplain, useAutoAccept } from './AutoPanels'
 
 /*
  * 直接开始一件事（B01、C01）：不用先定长期目标，输入一件事就先做五分钟。
@@ -27,13 +28,15 @@ export function QuickStart({ prominent = false }: { prominent?: boolean }) {
   const [title, setTitle] = useState('')
   const [mode, setMode] = useState<StartMode | null>(null)
   const [effort, setEffort] = useState<Session['effort'] | ''>('')
+  const [explain, setExplain] = useState(false)
+  const accept = useAutoAccept()
   const requestId = useRef(uid('q'))
   const inputRef = useRef<HTMLInputElement>(null)
   // 关掉“直接开始”入口（B01 的回退）：已经建的临时事项照旧在待整理里
   if (coach.settings.quickStart === false) return null
   if (round.session) return null
 
-  const fallback = coach.settings.mode ?? 'direct'
+  const fallback = coach.settings.mode === 'auto' && !coach.settings.autoOk ? 'direct' : (coach.settings.mode ?? 'direct')
   const chosen = mode ?? fallback
   const family = familyOf({ title, category: '其他' }, null, coach.settings.classifier)
   const rec = title.trim() ? recommend(coach.rounds, family, fallback) : null
@@ -133,13 +136,18 @@ export function QuickStart({ prominent = false }: { prominent?: boolean }) {
       <div className="mt-4 border-t border-line pt-3">
         <p className="text-[13px] font-medium text-ink-2">起步方式</p>
         <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="这一次的起步方式">
-          {MODES.map((m) => (
+          {[...MODES, 'auto' as const].map((m) => (
             <button
               key={m}
               type="button"
               role="radio"
               aria-checked={chosen === m}
-              onClick={() => setMode(m)}
+              onClick={() => {
+                // 自适应陪跑要先看说明、本人选了才用（P4）
+                if (m === 'auto' && !coach.settings.autoOk) return setExplain(true)
+                setExplain(false)
+                setMode(m)
+              }}
               className={cx(
                 'min-h-8 rounded-full border px-3 text-[13px] transition-colors touch:min-h-11',
                 chosen === m ? 'border-accent bg-accent-softer text-accent-ink' : 'border-line bg-surface text-ink-2 hover:border-accent/50',
@@ -149,8 +157,18 @@ export function QuickStart({ prominent = false }: { prominent?: boolean }) {
             </button>
           ))}
         </div>
+        {explain && (
+          <AutoExplain
+            onAccept={(asDefault) => {
+              accept(asDefault)
+              setExplain(false)
+              setMode(asDefault ? null : 'auto')
+            }}
+            onCancel={() => setExplain(false)}
+          />
+        )}
         <p className="mt-2 text-[12px] leading-relaxed text-muted">
-          {rec && !rec.fallback && rec.mode !== chosen ? (
+          {rec && !rec.fallback && rec.mode !== chosen && chosen !== 'auto' ? (
             <>
               {rec.why}{' '}
               <button type="button" onClick={() => setMode(rec.mode)} className="hit font-medium text-accent hover:underline">

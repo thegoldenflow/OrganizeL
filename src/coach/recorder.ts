@@ -5,6 +5,7 @@ import type { InputKind } from './evidence'
 import type { CoachLog, KV, WriteResult } from './log'
 import { projectRounds, taskOverride } from './rounds'
 import type { CoachEvent, CoachEventType, EventValue, FamilyOrUnknown, Identity, Round, RoundEndStatus, StartMode } from './types'
+import type { Cap } from './adaptive'
 
 /*
  * 一个页面里的陪跑记录：拿着这个页面开着的轮次，把操作翻译成事件（coach/actions.ts）写进本机记录（coach/log.ts）。
@@ -27,6 +28,12 @@ export interface CoachSettings {
   quickStart?: boolean
   /** 进展页的“行动回顾”和七天里的启动轮次（P3 的回退：关掉后进展页回到原来的统计） */
   review?: boolean
+  /** 自适应陪跑（P4）：看过说明、自己选择启用。关掉（false）后只剩五种固定方式 */
+  autoOk?: boolean
+  /** 自动帮助的上限（H07），默认 5（可以逐步引导） */
+  cap?: Cap
+  /** 随机探索（H10），默认关 */
+  explore?: boolean
 }
 
 export const DEFAULT_SETTINGS: CoachSettings = { record: true, classifier: true, mode: 'direct', quickStart: true }

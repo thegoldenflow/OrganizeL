@@ -257,6 +257,28 @@ describe('P3 回顾里的更正（前五分钟动手了吗、撤回、提示量�
   })
 })
 
+describe('P4 自适应陪跑的决策快照', () => {
+  test('快照存进账号再读回来，三项预测的小数一位不差；理由只收代码', async () => {
+    const data = { arm: 8, best: 3, cap: 5, n: 7, nNext: 4, nBurden: 2, reason: 'explore', period: 'evening', effort: 'unknown', pStart: 0.6180339887498949, pNext: 0.41421356237309503, pBurden: 0.123456789012345, unc: 0.0123, eps: 0.15, draw: 0.0731, explored: true, policy: 'contextual.2', model: 'logit.1', version: 'coach.2' }
+    const r = await call('POST', '/coach/events', cookies.alice, {
+      owner: ids.alice,
+      items: [
+        ev('p4r:start', { round: 'p4r', type: 'round_start', data: { task: 't-p4', entry: 'quick', mode: 'auto', family: 'writing', catSource: 'rule', catVersion: 'family.1', sync: true } }),
+        ev('p4r:decision', { round: 'p4r', seq: 1, type: 'decision', data }),
+        ev('p4r:planned', { round: 'p4r', seq: 2, type: 'hint_planned', data: { kind: 'guide', ms: 45000 } }),
+        ev('p4bad:decision', { round: 'p4bad', seq: 1, type: 'decision', data: { ...data, reason: '你最近写得很顺，所以少提示' } }),
+      ],
+    })
+    assert.equal(r.status, 200)
+    assert.deepEqual(
+      r.json.rejected.map((x: { id: string }) => x.id),
+      ['p4bad:decision'],
+    )
+    const back = await call('GET', '/coach/events', cookies.alice)
+    assert.deepEqual(back.json.items.find((e: { id: string }) => e.id === 'p4r:decision').data, data)
+  })
+})
+
 describe('L02 演示账号不收', () => {
   test('演示账号不能打开同步，POST 也拒收，GET 是空的', async () => {
     assert.deepEqual((await call('GET', '/coach/prefs', cookies.guest)).json, { sync: false, allowed: false })

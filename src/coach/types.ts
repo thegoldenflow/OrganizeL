@@ -44,11 +44,36 @@ export interface CategorySnap {
  */
 export type RoundEntry = 'self' | 'stuck' | 'ai' | 'focus' | 'round' | 'quick'
 
-/** P2 的五种固定起步方式（C11）。自适应陪跑在 P4 */
-export type StartMode = 'quiet' | 'nudge' | 'direct' | 'self' | 'guide'
+/** P2 的五种固定起步方式（C11），加上 P4 的自适应陪跑（auto：由个人模型在十个方案里选，H02） */
+export type StartMode = 'quiet' | 'nudge' | 'direct' | 'self' | 'guide' | 'auto'
 
 /** 本轮结束时对提示量的评价（和完成后的难度反馈分开，D10） */
 export type Burden = 'ok' | 'many' | 'few'
+
+/** 自适应陪跑的决策快照（P4，H11）：开始时写下，之后不随模型更新而改 */
+export interface Decision {
+  arm: number
+  best: number
+  cap: number
+  /** 当时同类有效记录几轮（启动、下次自主、提示负担三项各自的训练次数） */
+  n: number
+  nNext: number
+  nBurden: number
+  reason: string
+  period: string
+  effort: string
+  /** 当时对选中方案的三项预测和不确定度 */
+  pStart: number
+  pNext: number
+  pBurden: number
+  unc: number
+  epsilon: number
+  draw?: number
+  explored: boolean
+  policy: string
+  model: string
+  version: string
+}
 
 /** “前五分钟动手了吗”的更正（G04）：按记录判断 / 明确是 / 明确否 / 不确定（不用于学习） */
 export type OutcomeAnswer = 'detected' | 'yes' | 'no' | 'unsure'
@@ -110,6 +135,10 @@ export type CoachEventType =
   | 'learn_set'
   /** P3：计划在第几毫秒自动提示（P4 的自适应才会产生）。计划不等于展示，只有 hint_shown 算曝光 */
   | 'hint_planned'
+  /** P4：自适应陪跑开始时的决策快照（方案、上限、理由代码、当时的情境和三项预测）。之后只读，回看“为什么”用它 */
+  | 'decision'
+  /** P4：这一轮的自动提示计划作废（关掉自适应、换成固定方式），之后不再补发 */
+  | 'plan_cancel'
 
 export type EventValue = string | number | boolean | null
 
@@ -209,6 +238,12 @@ export interface Round {
   fixes: OutcomeFix[]
   /** P3：本人明确设过用不用于学习（没设过是 null） */
   learn: boolean | null
+  /** P4：自适应陪跑的决策快照（固定方式的轮次没有） */
+  decision?: Decision
+  /** P4：第一次暂停或切走的时间（不管有没有动手）：自适应按 V2 的规则，前五分钟里中断过就不学习 */
+  firstAnyBreakAt?: string
+  /** P4：自动提示计划作废了 */
+  planCancelled: boolean
 }
 
 /** 为什么这一轮不能用来训练 */

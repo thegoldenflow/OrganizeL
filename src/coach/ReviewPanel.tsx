@@ -6,6 +6,9 @@ import { FAMILY_LABEL } from './category'
 import { familyStats, finalStarted, NO_LABEL_TEXT, outcomes, overall, type Rate, type RoundOutcome, type WeekBoard } from './labels'
 import { MODE_LABEL, recommend } from './modes'
 import type { Burden, OutcomeAnswer, Round, RoundEndStatus, RoundEntry } from './types'
+import { rebuild } from './model'
+import { ARMS } from './adaptive'
+import { AutoWhy } from './AutoPanels'
 
 /*
  * 行动回顾（P3，在“进展”里）：
@@ -63,6 +66,7 @@ export function ReviewPanel() {
   const list = useMemo(() => outcomes(rounds, coach.identity), [rounds, coach.identity])
   const byRound = useMemo(() => new Map(list.map((o) => [o.round, o])), [list])
   const stats = useMemo(() => familyStats(list), [list])
+  const model = useMemo(() => rebuild(rounds, coach.identity), [rounds, coach.identity])
   const all = overall(list)
 
   // 按事情分组，最近做过的在前
@@ -131,6 +135,11 @@ export function ReviewPanel() {
                   <p className="mt-1 text-[13px] text-ink-2">
                     本轮启动 {pct(f.start)} · 下次自主 {pct(f.next)} · 觉得提示多 {pct(f.burden)}
                   </p>
+                  {model.byFamily[f.family] && (
+                    <p className="mt-1 text-[12px] text-muted">
+                      自适应模型已训练：启动 {model.byFamily[f.family]!.start.n} 次 · 下次自主 {model.byFamily[f.family]!.next.n} 次 · 提示负担 {model.byFamily[f.family]!.burden.n} 次
+                    </p>
+                  )}
                   {Object.keys(f.modes).length > 0 && (
                     <p className="mt-1 text-[12px] text-muted">
                       最近 40 轮：
@@ -249,6 +258,7 @@ function TaskRounds({
 function RoundRow({ r, o }: { r: Round; o: RoundOutcome; taskId: string }) {
   const { coach, showToast } = useApp()
   const [open, setOpen] = useState(false)
+  const [why, setWhy] = useState(false)
   const live = r.fixes.filter((f) => !f.undone)
   const lastFix = live[live.length - 1]
   const fix = (answer: OutcomeAnswer) => {
@@ -276,6 +286,14 @@ function RoundRow({ r, o }: { r: Round; o: RoundOutcome; taskId: string }) {
             {r.burden ? { ok: '刚好', many: '有点多', few: '还想多一些' }[r.burden] : '未评价'}
           </p>
           <p className="text-muted">{labelText(o)}</p>
+          {r.decision && (
+            <div>
+              <button onClick={() => setWhy(!why)} aria-expanded={why} className="hit text-[12px] font-medium text-accent hover:underline">
+                为什么这样提示（{ARMS[r.decision.arm]?.label ?? '方案'}）
+              </button>
+              {why && <AutoWhy d={r.decision} />}
+            </div>
+          )}
           {r.status !== 'open' && (
             <>
               <div role="radiogroup" aria-label="前五分钟动手了吗" className="flex flex-wrap items-center gap-1.5">

@@ -3,7 +3,11 @@ import type { AppState, Task } from '../data/types'
 import { storageKey } from '../lib/account'
 import type { Action } from '../state/reducer'
 import type { KV } from './log'
-import type { HelpReason } from './modes'
+import { familyOf, type HelpReason } from './modes'
+import { ARMS } from './adaptive'
+import { decide, type AutoSettings } from './autopilot'
+import { contextOf } from './model'
+import { taskOverride } from './rounds'
 import type { CoachRecorder } from './recorder'
 import {
   RoundStore,
@@ -48,6 +52,10 @@ export interface RoundApi {
    * fresh 是明确的“从头再做一次”，开一轮新的观察
    */
   begin: (taskId: string, opts?: { mode?: StartMode; fresh?: boolean; effort?: Session['effort']; entry?: 'round' | 'quick' }) => BeginResult
+  /** 自适应陪跑：这一轮的提示到点了，显示出来（每轮最多一次） */
+  showAuto: () => void
+  /** 关掉自适应：正在进行的这一轮的提示计划作废，之后重新打开也不补发（H08 的回退） */
+  cancelAuto: () => void
   /** 首页直接开始一件事：用一次性的编号建一件待整理的事（双击、重试都只建一件），再开始本轮 */
   quickStart: (requestId: string, title: string, opts?: { mode?: StartMode; effort?: Session['effort'] }) => BeginResult
   /** 把一件新想到的事放进稍后做（同样用一次性的编号建在待整理） */
@@ -88,6 +96,8 @@ interface Opts {
   setNowView: (v: 'home' | 'round') => void
   defaultMode: () => StartMode
   toast: (text: string) => void
+  /** 自适应陪跑的设置（上限、探索）和要不要按标题推断分类 */
+  autoSettings: () => AutoSettings & { classifier: boolean }
 }
 
 export function useRound(o: Opts): RoundApi {
@@ -129,12 +139,29 @@ export function useRound(o: Opts): RoundApi {
       // 放进稍后做、之前做过一轮的：接着做（续做，不是新的一次开始）。明确“从头再做一次”才开新的观察
       const parent = !opts.fresh && queued ? draft?.lastRound : undefined
       const hint = !opts.fresh && !!(queued?.resume ?? draft?.next)
-      const r = rec.begin(task, { mode, entry: opts.entry ?? 'round', parent, resume: !!parent, effort: opts.effort, resumeHint: hint })
+      // 自适应陪跑：续做不学习，也不另做决定（V2：带续做线索的会话不提示）
+      let auto: ReturnType<typeof decide> | null = null
+      if (mode === 'auto' && !parent) {
+        const s = optsRef.current.autoSettings()
+        const family = familyOf(task, taskOverride(rec.events(), task.id), s.classifier)
+        const draw = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296
+        auto = decide(rec.rounds(), rec.identity, family, contextOf(Date.now(), opts.effort), s, draw)
+      }
+      const r = rec.begin(task, {
+        mode,
+        entry: opts.entry ?? 'round',
+        parent,
+        resume: !!parent,
+        effort: opts.effort,
+        resumeHint: hint,
+        ...(auto ? { decision: auto.data, plannedMs: auto.plannedMs, plannedKind: ARMS[auto.decision.arm].mode } : {}),
+      })
       if (r.blocked) return 'blocked'
       commit((x) => {
         if (x.session) return false
         x.session = newSession(x, { task: taskId, title: task.title, mode, round: r.round, page, now: Date.now(), resumed: !!parent, effort: opts.effort })
         if (opts.fresh) delete x.session.resume
+        if (auto) x.session.auto = { arm: auto.decision.arm, reason: auto.decision.reason }
         queueRemove(x, taskId)
       })
       startNow(taskId)
@@ -384,12 +411,30 @@ export function useRound(o: Opts): RoundApi {
     setMode: (mode) => {
       const s = current()
       const task = s ? taskOf(s.task) : undefined
-      if (!s || !task || s.mode === mode) return
-      // 单次切换：只改这一轮，不改默认方式（C14）
+      if (!s || !task || s.mode === mode || mode === 'auto') return
+      // 单次切换：只改这一轮，不改默认方式（C14）。从自适应换成固定方式：自动提示的计划作废
+      if (s.mode === 'auto') ev('plan_cancel', undefined, 'plan_cancel')
       optsRef.current.recorder.begin(task, { mode, entry: 'round' })
       patch((x) => {
         x.mode = mode
         x.guide = 0
+        if (x.auto) x.auto.cancelled = true
+      })
+    },
+    showAuto: () => {
+      const s = current()
+      if (!s?.auto || s.auto.shown) return
+      ev('hint_shown', { kind: ARMS[s.auto.arm]?.mode ?? 'direct' }, 'auto-shown')
+      patch((x) => {
+        if (x.auto) x.auto.shown = true
+      })
+    },
+    cancelAuto: () => {
+      const s = current()
+      if (!s?.auto || s.auto.cancelled) return
+      ev('plan_cancel', undefined, 'plan_cancel')
+      patch((x) => {
+        if (x.auto) x.auto.cancelled = true
       })
     },
     help: (reason) => {

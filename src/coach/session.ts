@@ -57,6 +57,8 @@ export interface Session {
   /** 限时尝试（十分钟、三十秒……）：从什么时候开始、几分钟 */
   trial?: { at: number; minutes: number; reason: string }
   effort?: 'easy' | 'normal' | 'hard'
+  /** 自适应陪跑（P4）：这次会话选中的方案（编号）和理由代码；提示有没有显示过 */
+  auto?: { arm: number; reason: string; shown?: boolean; cancelled?: boolean }
 }
 
 export interface QueueItem {

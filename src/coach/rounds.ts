@@ -1,7 +1,7 @@
 import type { Category } from '../data/types'
 import { FAMILIES } from './category'
 import { isStartMode } from './modes'
-import type { Burden, CategorySnap, CoachEvent, CoachEventType, Exclusion, FamilyOrUnknown, Identity, OutcomeAnswer, Round, RoundEndStatus, RoundEntry } from './types'
+import type { Burden, CategorySnap, CoachEvent, CoachEventType, Decision, Exclusion, FamilyOrUnknown, Identity, OutcomeAnswer, Round, RoundEndStatus, RoundEntry } from './types'
 
 /*
  * 从陪跑事件推出轮次（纯函数，可以反复算）：
@@ -35,6 +35,8 @@ const TYPES = new Set<CoachEventType>([
   'burden_fix',
   'learn_set',
   'hint_planned',
+  'decision',
+  'plan_cancel',
 ])
 /** 回顾里的更正：这一轮结束之后才写，照样算进这一轮 */
 const REVIEW = new Set<CoachEventType>(['outcome_fix', 'fix_undo', 'burden_fix', 'learn_set'])
@@ -88,6 +90,35 @@ export function dedupe(events: unknown[]): { events: CoachEvent[]; conflicts: st
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+
+/** 决策快照（P4）：缺了必需的字段就当没有 */
+function decisionOf(d: CoachEvent['data']): Decision | undefined {
+  if (!d) return undefined
+  const arm = num(d.arm)
+  if (arm === undefined || !Number.isInteger(arm)) return undefined
+  return {
+    arm,
+    best: num(d.best) ?? arm,
+    cap: num(d.cap) ?? 5,
+    n: num(d.n) ?? 0,
+    nNext: num(d.nNext) ?? 0,
+    nBurden: num(d.nBurden) ?? 0,
+    reason: str(d.reason) ?? '',
+    period: str(d.period) ?? 'unknown',
+    effort: str(d.effort) ?? 'unknown',
+    pStart: num(d.pStart) ?? 0.5,
+    pNext: num(d.pNext) ?? 0.5,
+    pBurden: num(d.pBurden) ?? 0.5,
+    unc: num(d.unc) ?? 0,
+    epsilon: num(d.eps) ?? 0,
+    ...(num(d.draw) !== undefined ? { draw: num(d.draw) } : {}),
+    explored: d.explored === true,
+    policy: str(d.policy) ?? '',
+    model: str(d.model) ?? '',
+    version: str(d.version) ?? '',
+  }
+}
 
 /** 本人对某件事选的分类（最近的一次），影响之后开始的轮次 */
 export function taskOverride(events: CoachEvent[], taskId: string): FamilyOrUnknown | null {
@@ -164,6 +195,7 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
       answer: null,
       fixes: [],
       learn: null,
+      planCancelled: false,
     }
     const undone = new Set(list.filter((e) => e.type === 'complete_undo' && e.corrects).map((e) => e.corrects!))
     let lastAt = ''
@@ -238,6 +270,13 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
         case 'pause':
           round.pauses++
           if (round.evidence.started !== 'yes') round.firstBreakAt ??= e.at
+          round.firstAnyBreakAt ??= e.at
+          break
+        case 'decision':
+          round.decision ??= decisionOf(e.data)
+          break
+        case 'plan_cancel':
+          round.planCancelled = true
           break
         case 'self_step':
           round.selfStep = true
@@ -248,7 +287,11 @@ export function projectRounds(input: unknown[]): { rounds: Round[]; conflicts: s
         case 'quiet_set':
           round.quiet = e.data?.on !== false
           break
-        case 'away':
+        case 'away': {
+          const back = typeof e.data?.ms === 'number' ? e.data.ms : 0
+          const left = new Date(Date.parse(e.at) - back).toISOString()
+          if (!round.firstAnyBreakAt || left < round.firstAnyBreakAt) round.firstAnyBreakAt = left
+        }
           if (round.evidence.started !== 'yes') {
             round.awayBeforeStart = true
             // 切走的那段从回来时往前推 ms 毫秒开始

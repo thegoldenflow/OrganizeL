@@ -10,6 +10,10 @@ import { useEditEvidence } from './useEvidence'
 import { familyOf, HELP, HELP_REASONS, MODE_LABEL, MODE_NOTE, MODES, OBSERVE_MS, promptFor, type HelpReason } from './modes'
 import { taskOverride } from './rounds'
 import { elapsed, type Session } from './session'
+import { ARMS, autoDue, HORIZON_MS } from './adaptive'
+import { reasonText } from './autopilot'
+import { AutoWhy } from './AutoPanels'
+import type { StartMode } from './types'
 import { EndRoundPanel } from './EndRoundPanel'
 import { whereLabel } from './LaterQueue'
 
@@ -61,7 +65,11 @@ export function RoundView() {
   const [helpOpen, setHelpOpen] = useState(false)
   const [modesOpen, setModesOpen] = useState(false)
   const [ending, setEnding] = useState(false)
+  const [whyOpen, setWhyOpen] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  // 自适应陪跑（P4）：最近一次输入、输入法是否在选字，到点检查时用（正在输入就推迟提示，M04、H08）
+  const lastInput = useRef<number | undefined>(undefined)
+  const composingRef = useRef(false)
   useBackHandler(true, () => setNowView('home'))
 
   // 显示出来就接着记：刷新、从缓存回来、另一个窗口关掉之后（开一轮带父轮的续做）
@@ -77,7 +85,35 @@ export function RoundView() {
 
   const readOnly = !round.mine
   const family = task ? familyOf(task, taskOverride(coach.events, task.id), coach.settings.classifier) : 'unknown'
-  const prompt = task && !s.quiet ? promptFor(s.mode, task, family, s.guide) : { text: '', from: 'none' as const }
+  // 自适应：到点显示前一直安静；显示后按选中的方案给提示。本轮安静、求助过、计划作废后不再给
+  const auto = s.mode === 'auto' && s.auto && !s.auto.cancelled ? s.auto : undefined
+  const autoArm = auto ? ARMS[auto.arm] : undefined
+  const showing = !!auto?.shown && !s.quiet && s.help === 0
+  const mode: StartMode = auto ? (showing ? autoArm!.mode : 'quiet') : s.mode === 'auto' ? 'quiet' : s.mode
+  const prompt = task && !s.quiet ? promptFor(mode, task, family, s.guide) : { text: '', from: 'none' as const }
+  const decision = s.auto ? coach.rounds.find((r) => s.rounds.includes(r.id) && r.decision)?.decision : undefined
+  const thisRound = coach.rounds.find((r) => r.id === s.round)
+  const interrupted = !!thisRound?.firstAnyBreakAt && Date.parse(thisRound.firstAnyBreakAt) < Date.parse(thisRound.startedAt) + HORIZON_MS
+
+  // 到点检查：每秒看一次；显示前重新核对暂停、页面可见、输入法、帮助上限（autoDue）
+  useEffect(() => {
+    if (!auto || auto.shown || !round.mine) return
+    const timer = window.setInterval(() => {
+      const r = coach.recorder.rounds().find((x) => x.id === s.round)
+      if (!r) return
+      const due = autoDue(r, {
+        now: Date.now(),
+        paused: s.pausedAt !== null,
+        visible: document.visibilityState === 'visible',
+        composing: composingRef.current,
+        lastInputAt: lastInput.current,
+        cap: coach.settings.cap ?? 5,
+      })
+      if (due) round.showAuto()
+    }, 1000)
+    return () => window.clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto?.arm, auto?.shown, s.round, s.pausedAt, round.mine, coach.settings.cap])
   const started = coach.version >= 0 && coach.recorder.started(s.task)
   const paused = s.pausedAt !== null
   const alt = round.data.drafts[s.task]?.alt
@@ -114,6 +150,7 @@ export function RoundView() {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
         <span className="inline-flex items-center gap-1.5 font-medium text-accent-ink">
           <Timer size={14} aria-hidden /> 本轮 · {MODE_LABEL[s.mode]}
+          {auto && autoArm ? ` · ${autoArm.label}` : ''}
         </span>
         {!readOnly && (
           <>
@@ -153,6 +190,36 @@ export function RoundView() {
         </div>
       )}
 
+      {s.mode === 'auto' && !readOnly && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted" role="status">
+          <span>
+            {s.auto?.cancelled
+              ? '自动提示已关掉，本轮不再主动提示。'
+              : s.resumed
+                ? '接着上次的线索继续，本轮不学习。'
+                : interrupted
+                  ? '观测已中断，本轮不再主动提示或学习。'
+                  : s.quiet
+                    ? '本轮不再提示。'
+                    : s.help > 0
+                      ? '已按你的请求提供帮助。'
+                      : auto?.shown
+                        ? '已提示一次。'
+                        : coach.recorder.started(s.task)
+                          ? '已动手，保持安静。'
+                          : auto?.arm === 0
+                            ? '保持安静，需要时随时求助。'
+                            : '先自己试试，动手后就不提醒。'}
+          </span>
+          {decision && (
+            <button onClick={() => setWhyOpen((v) => !v)} aria-expanded={whyOpen} className="hit font-medium text-accent hover:underline">
+              为什么？
+            </button>
+          )}
+        </div>
+      )}
+      {whyOpen && decision && <AutoWhy d={decision} />}
+
       <h1 ref={headingRef} tabIndex={-1} className="wrap-anywhere mt-2 text-balance text-[24px] font-semibold leading-snug tracking-tight text-ink outline-none">
         {task?.title ?? s.title}
       </h1>
@@ -187,19 +254,19 @@ export function RoundView() {
             <div className="mt-4 rounded-xl border border-accent/25 bg-accent-softer px-4 py-3">
               <p className="flex items-center gap-1.5 text-[12px] font-medium text-accent-ink-2">
                 <Sparkles size={13} aria-hidden />
-                {s.mode === 'guide' ? `第 ${s.guide + 1} / 3 步` : prompt.from === 'steps' ? '你步骤清单里的下一步' : '给自己一个起点'}
+                {mode === 'guide' ? `第 ${s.guide + 1} / 3 步` : prompt.from === 'steps' ? '你步骤清单里的下一步' : '给自己一个起点'}
               </p>
               <p className="mt-1 text-[16px] font-medium leading-relaxed text-ink">{prompt.text}</p>
-              {s.mode === 'guide' && s.guide < 2 && (
+              {mode === 'guide' && s.guide < 2 && (
                 <button onClick={round.nextGuide} className="hit mt-1 inline-flex items-center gap-1 rounded-md text-[13px] font-medium text-accent hover:underline">
                   下一步 <ArrowRight size={14} aria-hidden />
                 </button>
               )}
               {/* A07：为什么这样提示（和“为什么做这件事”分开） */}
-              <p className="mt-1.5 text-[12px] text-accent-ink-2">为什么这样提示：{MODE_NOTE[s.mode]}</p>
+              <p className="mt-1.5 text-[12px] text-accent-ink-2">为什么这样提示：{auto ? reasonText(auto.reason) : MODE_NOTE[s.mode]}</p>
             </div>
           )}
-          {s.mode === 'self' && !s.quiet && (
+          {mode === 'self' && !s.quiet && (
             <div className="mt-3">
               <label htmlFor="round-mystep" className="text-[13px] text-muted">
                 自己定的第一步（选填，写不写都可以直接去做）
@@ -220,7 +287,13 @@ export function RoundView() {
 
           {(helpOpen || s.reason) && task && <HelpPanel task={task} s={s} onClose={() => setHelpOpen(false)} />}
 
-          <Pad s={s} />
+          <Pad
+            s={s}
+            onActivity={() => {
+              lastInput.current = Date.now()
+            }}
+            composingRef={composingRef}
+          />
 
           {alt && <AltDraft taskId={s.task} text={alt.text} />}
 
@@ -298,11 +371,12 @@ export function RoundView() {
 
 /* ---------------- 随手写（只在这台设备上，C09） ---------------- */
 
-function Pad({ s }: { s: Session }) {
+function Pad({ s, onActivity, composingRef }: { s: Session; onActivity?: () => void; composingRef?: { current: boolean } }) {
   const { round } = useApp()
   const [text, setText] = useState(s.text)
   const ref = useRef<HTMLTextAreaElement>(null)
-  const composing = useRef(false)
+  const own = useRef(false)
+  const composing = composingRef ?? own
   const evidence = useEditEvidence(s.task, 'pad')
 
   // 别的窗口改了、选用了另一份草稿：正在输入（有焦点、输入法选字中）时不换，避免丢字、抢光标（M04）
@@ -338,6 +412,7 @@ function Pad({ s }: { s: Session }) {
         placeholder={s.reason === 'afraid' ? '只给自己看的草稿，写得粗糙也没关系' : '写第一句、列个要点，或者直接去做'}
         onChange={(e) => {
           setText(e.target.value)
+          onActivity?.()
           if (!composing.current) save(e.currentTarget)
         }}
         onFocus={evidence.onFocus}

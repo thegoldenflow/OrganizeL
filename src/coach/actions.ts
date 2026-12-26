@@ -298,6 +298,11 @@ export interface BeginOpts {
   replay?: boolean
   /** 接着记的时候这一轮正暂停着：不按“30 分钟没动静”结束 */
   paused?: boolean
+  /** 自适应陪跑（P4）：决策快照，和计划在第几毫秒提示（全程安静没有） */
+  decision?: Record<string, EventValue>
+  plannedMs?: number | null
+  /** 计划提示的方式（self / direct / guide） */
+  plannedKind?: string
 }
 
 /**
@@ -336,6 +341,14 @@ export function planBegin(openIn: OpenRound[], task: Task, opts: BeginOpts, ctx:
     events.push(s.event)
   }
   if (opts.paused) o.paused = true
+  if (opts.decision && !opts.replay) {
+    // 快照只写一次（固定编号）；计划提示不算曝光，真正显示时另记 hint_shown（G06）
+    if (!o.once?.includes('decision')) {
+      o.once = [...(o.once ?? []), 'decision']
+      events.push(make(o, 'decision', ctx, opts.decision, 'decision'))
+      if (opts.plannedMs != null) events.push(make(o, 'hint_planned', ctx, { kind: opts.plannedKind ?? 'direct', ms: opts.plannedMs }, 'planned'))
+    }
+  }
   if (!opts.replay && ASSIST_MODES.has(opts.mode)) events.push(make(o, 'hint_shown', ctx, { kind: opts.mode }))
   if (!opts.replay && opts.resumeHint) events.push(make(o, 'hint_shown', ctx, { kind: 'resume' }))
   return { events, open, round: o.round }

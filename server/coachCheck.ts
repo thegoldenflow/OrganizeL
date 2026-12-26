@@ -55,12 +55,15 @@ const DATA_KEYS: Record<string, string[]> = {
   burden_fix: ['burden'],
   learn_set: ['use'],
   hint_planned: ['kind', 'ms'],
+  // P4 自适应陪跑的决策快照：只有数字、枚举和真假，理由是代码不是文字
+  decision: ['arm', 'best', 'cap', 'n', 'nNext', 'nBurden', 'reason', 'period', 'effort', 'pStart', 'pNext', 'pBurden', 'unc', 'eps', 'draw', 'explored', 'policy', 'model', 'version'],
+  plan_cancel: [],
 }
 /** 这些键的值是前端生成的编号（任务、轮次），不是枚举 */
 const ID_KEYS = new Set(['task', 'parent'])
 /** 这些键只能是真假、只能是数字：防止把短文字（例如给下次的留话）塞进来 */
-const BOOL_KEYS = new Set(['sync', 'resume', 'note', 'queued', 'on', 'use'])
-const NUM_KEYS = new Set(['activeMs', 'minutes', 'ms'])
+const BOOL_KEYS = new Set(['sync', 'resume', 'note', 'queued', 'on', 'use', 'explored'])
+const NUM_KEYS = new Set(['activeMs', 'minutes', 'ms', 'arm', 'best', 'cap', 'n', 'nNext', 'nBurden', 'pStart', 'pNext', 'pBurden', 'unc', 'eps', 'draw'])
 /**
  * 取值固定的键只收这些值。其余短字符串只看格式（ENUM_RE），而格式挡不住十几个汉字的短句，
  * 所以凡是取值能列全的都列出来（P3 起）
@@ -68,8 +71,13 @@ const NUM_KEYS = new Set(['activeMs', 'minutes', 'ms'])
 const ENUM_VALUES: Record<string, ReadonlySet<string>> = {
   answer: new Set(['detected', 'yes', 'no', 'unsure']),
   burden: new Set(['ok', 'many', 'few', 'none']),
-  mode: new Set(['quiet', 'nudge', 'direct', 'self', 'guide']),
-  effort: new Set(['easy', 'normal', 'hard']),
+  mode: new Set(['quiet', 'nudge', 'direct', 'self', 'guide', 'auto']),
+  reason: new Set(['unknown', 'too_big', 'distracted', 'afraid', 'boring', 'tired', 'missing', 'cap0', 'too_much', 'fast', 'more', 'cold', 'ranked', 'explore', 'fallback']),
+  period: new Set(['night', 'morning', 'afternoon', 'evening', 'unknown']),
+  policy: new Set(['contextual.2', 'fallback']),
+  model: new Set(['logit.1', 'none']),
+  version: new Set(['coach.2', 'coach.1', 'fallback']),
+  effort: new Set(['easy', 'normal', 'hard', 'unknown']),
   status: new Set(['completed', 'ended', 'parked', 'left', 'interrupted']),
   entry: new Set(['self', 'stuck', 'ai', 'focus', 'round', 'quick']),
   scope: new Set(['current', 'history']),
