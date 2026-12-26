@@ -45,8 +45,15 @@ interface Opts {
   onTell: (list: Task[], channels: ('page' | 'system')[]) => void
 }
 
-/** 实验期间（配对练习、独立启动验证）先不提醒。实验在 P6 接入，到时由实验模块登记 */
+/** 实验期间（配对练习、独立启动验证的计时中）先不提醒。研究页（src/research/LabPage.tsx）在计时开始、结束时登记 */
 export const experimentRunning = { current: false }
+
+/** 登记实验开始、结束（P6）。结束时马上看一次有没有到点的约定，不用等下一个 15 秒；每版约定仍然最多提醒一次 */
+export function setExperimentRunning(on: boolean) {
+  if (experimentRunning.current === on) return
+  experimentRunning.current = on
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') window.dispatchEvent(new Event('ns-experiment'))
+}
 
 const read = (key: string) => {
   try {
@@ -104,10 +111,14 @@ export function useReminders(o: Opts): RemindersApi {
     tick()
     const timer = window.setInterval(tick, 15_000)
     const onVis = () => document.visibilityState === 'visible' && tick()
+    // 实验结束（P6）：马上看一次
+    const onExperiment = () => !experimentRunning.current && tick()
     document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('ns-experiment', onExperiment)
     return () => {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('ns-experiment', onExperiment)
     }
   }, [enabled, tick])
 

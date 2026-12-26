@@ -19,9 +19,11 @@ import { AllTasksPage } from './pages/AllTasksPage'
 const AiSettingsPage = lazy(() => import('./ai/AiSettingsPage').then((m) => ({ default: m.AiSettingsPage })))
 // 档案与数据也不常用，同样按需加载
 const DataPage = lazy(() => import('./pages/DataPage').then((m) => ({ default: m.DataPage })))
+// 研究与实验（P6）：自愿参加，不在日常导航里，同样按需加载
+const LabPage = lazy(() => import('./research/LabPage').then((m) => ({ default: m.LabPage })))
 
 /** 页面在导航里的先后：往后的页从右边滑进来，往前的页从左边 */
-const PAGE_ORDER: Record<Page, number> = { now: 0, plan: 1, inbox: 2, progress: 3, done: 4, all: 5, ai: 6, data: 7 }
+const PAGE_ORDER: Record<Page, number> = { now: 0, plan: 1, inbox: 2, progress: 3, done: 4, all: 5, ai: 6, data: 7, lab: 8 }
 
 function Shell() {
   const { page, assistantOpen, wide, drawer, focusMode } = useApp()
@@ -90,6 +92,11 @@ function Shell() {
               {page === 'data' && (
                 <Suspense fallback={<p className="text-[14px] text-muted">正在打开…</p>}>
                   <DataPage />
+                </Suspense>
+              )}
+              {page === 'lab' && (
+                <Suspense fallback={<p className="text-[14px] text-muted">正在打开…</p>}>
+                  <LabPage />
                 </Suspense>
               )}
             </main>

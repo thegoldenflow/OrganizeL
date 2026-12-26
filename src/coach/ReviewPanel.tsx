@@ -9,6 +9,8 @@ import type { Burden, OutcomeAnswer, Round, RoundEndStatus, RoundEntry } from '.
 import { rebuild } from './model'
 import { ARMS } from './adaptive'
 import { AutoWhy } from './AutoPanels'
+import { storageKey } from '../lib/account'
+import { retestText } from '../research/retest'
 
 /*
  * 行动回顾（P3，在“进展”里）：
@@ -68,6 +70,8 @@ export function ReviewPanel() {
   const stats = useMemo(() => familyStats(list), [list])
   const model = useMemo(() => rebuild(rounds, coach.identity), [rounds, coach.identity])
   const all = overall(list)
+  // 研究里的静默复测（P6，K05）：单独存、单独算，只在这里显示一个数
+  const retest = useMemo(() => retestText(localStorage.getItem(storageKey('research'))), [])
 
   // 按事情分组，最近做过的在前
   const tasks = useMemo(() => {
@@ -106,8 +110,15 @@ export function ReviewPanel() {
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <Metric title="本轮：提示或求助之前" value={pct(all.independent)} hint="动手早于任何实际显示的提示和你的求助" />
           <Metric title="下次：同类事七天内" value={pct(all.delayed)} hint="紧挨着的下一轮同类事，前 20 秒、求助前自己动手" />
-          <Metric title="独立复测" value="—" hint="研究里的静默复测，在实验（P6）里单独计分" />
+          <Metric title="独立复测" value={retest} hint="十六天验证里第 15 天的静默复测，在研究与实验里单独计分，不混进上面两项" />
         </div>
+        <p className="mt-2 text-[13px] text-ink-2">
+          想单独测一测撤掉提示后能不能自己开始？可以参加自愿的
+          <button type="button" onClick={() => go('lab')} className="mx-1 font-medium text-accent-ink underline underline-offset-2">
+            研究与实验
+          </button>
+          ，日常使用不需要它。
+        </p>
         <p className="mt-3 text-[13px] text-ink-2">
           一共 {rounds.length} 轮，已结束 {ended.length} 轮，其中 {started.length} 轮启动过（包括你确认的）。
         </p>

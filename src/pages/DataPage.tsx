@@ -1,18 +1,23 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { CloudUpload, Copy, HardDrive, Sparkles, Trash2, UserRound } from 'lucide-react'
+import { CloudUpload, Copy, FlaskConical, HardDrive, Sparkles, Trash2, UserRound, Users } from 'lucide-react'
 import { Button, SectionHeader, cx } from '../components/ui'
 import { useApp } from '../state/store'
 import { rememberLocalProfile } from '../lib/account'
 import { relativeTime } from '../lib/dates'
-import { planAbsolute } from '../lib/plan'
+import { downloadFile, planAbsolute } from '../lib/plan'
 import { notifyNote, upcoming } from '../lib/remind'
 import { createProfile, nameProblem, readDirectory, renameProfile } from '../coach/profiles'
 import { eligibility, EXCLUSION_LABEL } from '../coach/rounds'
 import { MODE_LABEL, MODE_NOTE, MODES } from '../coach/modes'
 import { ARMS, CAP_LABEL, CAPS, type Cap } from '../coach/adaptive'
-import { choose } from '../coach/bandit'
-import { contextOf, rebuild } from '../coach/model'
-import { reasonText } from '../coach/autopilot'
+import { choose, daily, type PolicyName } from '../coach/bandit'
+import { contextOf, observationsOf, rebuild } from '../coach/model'
+import { decisionReason } from '../coach/autopilot'
+import { CohortError, lookup, match, summary as cohortSummary } from '../coach/cohort'
+import { ensureDonor, exportContribution, importFiles, importedAt, readDonor } from '../coach/cohortStore'
+import { storageKey } from '../lib/account'
+import { mutate } from '../research/store'
+import { dropPrior } from '../research/trial'
 import { FAMILY_LABEL } from '../coach/category'
 import { AutoExplain, useAutoAccept } from '../coach/AutoPanels'
 import type { Exclusion } from '../coach/types'
@@ -24,6 +29,8 @@ import type { Exclusion } from '../coach/types'
  *   L13 清空当前档案（写明清除范围）
  *   C14 默认起步方式（本轮面板里单次切换不改它）  B01 首页“直接开始一件事”的开关
  *   H02/H07/H10 自适应陪跑：看过说明才能启用、帮助上限、随机探索，以及先只试算、不提示的预览
+ *   P6：H12–H16 日常策略版本（默认主线，扩展是 V2 1.3）；I01–I04 群体参考（导出摘要、导入群体包、停用并移除）；
+ *       研究与实验的入口（M03：日常入口保持简洁，实验从这里和行动回顾进入）
  */
 
 const card = 'rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]'
@@ -64,9 +71,11 @@ export function DataPage() {
         {identity.scope === 'local' && <LocalProfiles />}
         <StartPrefs />
         <AutoSection />
+        <CohortSection />
         <RemindSection />
         <AiSection />
         <CoachRecords />
+        <ResearchLink />
         <SyncSection />
         <ConflictSection />
         <ClearSection />
@@ -293,6 +302,158 @@ function AiSection() {
   )
 }
 
+/**
+ * 群体参考（P6，I01–I04）：默认不用。本人主动导出训练摘要（只下载到本机）、导入群体包或几份摘要当场汇总、
+ * 随时“停用并移除”。停用后个人学习和历史都在，新决定不再有群体贡献；已有轮次的“为什么”照旧读当时的快照
+ */
+function CohortSection() {
+  const { coach, identity, showToast } = useApp()
+  const [confirm, setConfirm] = useState(false)
+  const [error, setError] = useState('')
+  const pkg = coach.cohort
+  const info = pkg ? cohortSummary(pkg) : null
+  const at = pkg ? importedAt(localStorage, storageKey('cohort')) : null
+  const demo = identity.scope === 'demo'
+  const doExport = () => {
+    setConfirm(false)
+    setError('')
+    try {
+      const donor = ensureDonor(localStorage, storageKey('cohort-donor'))
+      const c = exportContribution(observationsOf(coach.rounds, coach.identity), donor)
+      downloadFile(`contribution-${Date.now()}.json`, JSON.stringify(c, null, 2), 'application/json')
+      showToast('摘要已下载到这台设备。要不要交给别人由你决定')
+    } catch (e) {
+      setError(e instanceof CohortError ? e.message : '没导出成')
+    }
+  }
+  const doImport = async (list: FileList | null) => {
+    setError('')
+    if (!list?.length) return
+    try {
+      const files = await Promise.all([...list].map(async (f) => JSON.parse(await f.text()) as unknown))
+      const model = importFiles(files, readDonor(localStorage, storageKey('cohort-donor')))
+      coach.setCohort(model)
+      const sum = cohortSummary(model)
+      showToast(`群体参考已启用：${sum.donors} 份贡献${sum.experts ? `，${sum.experts} 个行为分组` : ''}，下一轮生效`)
+    } catch (e) {
+      setError(e instanceof CohortError ? e.message : '文件读不出来，或者不是群体文件')
+    }
+  }
+  return (
+    <section aria-labelledby="cohort-title" className={card}>
+      <SectionHeader
+        title={
+          <span id="cohort-title" className="flex items-center gap-2">
+            <Users size={16} aria-hidden className="text-accent" />
+            群体参考
+          </span>
+        }
+        hint="默认不用，只靠你自己的记录。导入别人自愿提供的群体文件后，记录还少时会参考同类任务的群体经验；你的记录越多，群体影响越小。"
+      />
+      {demo ? (
+        <p className="text-[13px] leading-relaxed text-muted">演示账号的记录不参与个人学习，也不能导出或导入群体文件。</p>
+      ) : (
+        <>
+          <div className="rounded-xl bg-canvas p-4 text-[13px] leading-relaxed text-ink-2">
+            {pkg && info ? (
+              <>
+                <p>
+                  已启用 · <span className="font-medium text-ink">{info.donors}</span> 份贡献，覆盖 {info.cells} 种任务和方案组合
+                  {at ? `（${relativeTime(at)}导入）` : ''}。
+                </p>
+                <p className="mt-1">
+                  {info.experts
+                    ? `含 ${info.experts} 个按行为分的组。用扩展策略时，会按你最近的同类表现调整各组权重；用主线策略时只用总体统计。`
+                    : '只有总体统计（旧格式或人数不够分组），不会凭空分组。'}
+                  群体预测和你的记录对不上、或同一个群体方案连续两次没成功时，会减少或暂停参考。
+                </p>
+              </>
+            ) : (
+              <p>现在只用你自己的记录。没有别人授权给你的群体文件时，不需要设置。</p>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink-2 hover:bg-sunken focus-within:ring-4 focus-within:ring-accent/15 touch:h-11">
+              导入群体文件
+              <input
+                type="file"
+                accept=".json,application/json"
+                multiple
+                className="sr-only"
+                onChange={(e) => {
+                  void doImport(e.target.files)
+                  e.target.value = ''
+                }}
+              />
+            </label>
+            <Button size="sm" variant="soft" onClick={() => setConfirm(true)}>
+              导出我的训练摘要
+            </Button>
+            {pkg && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  coach.setCohort(null)
+                  // 已登记的独立启动计划里的群体快照也清掉：收紧权限优先于研究计划（V2 同样处理）
+                  mutate(localStorage, storageKey('research'), (d) => (d.trial?.prior ? dropPrior(d.trial) : false))
+                  showToast('群体参考已停用并移除：下一轮起只用你自己的记录，以前的记录和“为什么”都在')
+                }}
+              >
+                停用并移除
+              </Button>
+            )}
+          </div>
+          <p className="mt-2 text-[12px] leading-relaxed text-muted">导入可以选一个群体包，也可以一次选几份别人的摘要当场汇总：同一类任务和方案至少要有五份不同档案，档案码重复、或含有你自己贡献的文件都会被拒收。</p>
+          {confirm && (
+            <div role="dialog" aria-labelledby="donate-title" className="mt-3 animate-rise rounded-xl border border-accent/25 bg-accent-softer p-4 text-[13px] leading-relaxed text-ink-2">
+              <h3 id="donate-title" className="text-[14px] font-semibold text-ink">
+                导出训练摘要？
+              </h3>
+              <p className="mt-1">包含一个随机档案码、任务类别、提示方案和三项结果的次数。不含标题、正文、名字或时间。</p>
+              <p className="mt-1">摘要仍可能透露你的习惯，请当作敏感信息。只下载到这台设备，交不交给研究者由你决定。</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" variant="primary" onClick={doExport}>
+                  导出摘要
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
+                  取消
+                </Button>
+              </div>
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="mt-2 rounded-xl bg-amber-soft px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-ink">
+              {error}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+/** 研究与实验的入口（P6，K01–K10）：自愿参加，日常不要求 */
+function ResearchLink() {
+  const { go } = useApp()
+  return (
+    <section aria-labelledby="research-title" className={card}>
+      <SectionHeader
+        title={
+          <span id="research-title" className="flex items-center gap-2">
+            <FlaskConical size={16} aria-hidden className="text-accent" />
+            研究与实验
+          </span>
+        }
+        hint="自愿的本机练习：双任务写作和十六天独立启动验证。只用虚构材料，记录只存在这台设备，不参与日常学习。"
+      />
+      <Button size="sm" variant="secondary" onClick={() => go('lab')}>
+        打开研究与实验
+      </Button>
+    </section>
+  )
+}
+
 /** 到点提醒（P5，E01、E04）：关掉后定时器撤掉，每件事的约定照旧都在 */
 function RemindSection() {
   const { state, reminders } = useApp()
@@ -399,6 +560,7 @@ function AutoSection() {
   const model = rebuild(coach.rounds, coach.identity)
   const fams = [...new Set(coach.rounds.map((r) => r.category.family))].filter((f) => f !== 'unknown')
   const ctx = contextOf(Date.now())
+  const policy: PolicyName = coach.settings.policy ?? 'main'
   return (
     <section aria-labelledby="auto-title" className={card}>
       <SectionHeader
@@ -412,13 +574,13 @@ function AutoSection() {
           <ul className="mt-1 space-y-1">
             {fams.map((f) => {
               const m = model.byFamily[f]
-              const c = choose(m, ctx, cap, null, false)
+              const c = policy === 'ext' ? daily(m, ctx, cap, null, false, match(coach.cohort, f, m)) : choose(m, ctx, cap, null, false, lookup(coach.cohort, f))
               return (
                 <li key={f}>
                   {FAMILY_LABEL[f]}：{ARMS[c.arm].label}
                   <span className="text-muted">
                     {' '}
-                    · {reasonText(c.reason)} 已训练：启动 {m?.start.n ?? 0} 次、下次自主 {m?.next.n ?? 0} 次、提示负担 {m?.burden.n ?? 0} 次
+                    · {decisionReason(c)} 已训练：启动 {m?.start.n ?? 0} 次、下次自主 {m?.next.n ?? 0} 次、提示负担 {m?.burden.n ?? 0} 次
                   </span>
                 </li>
               )
@@ -444,6 +606,31 @@ function AutoSection() {
           ))}
         </select>
       </label>
+      <fieldset className="mt-3 border-t border-line pt-3">
+        <legend className="text-[14px] font-medium text-ink">策略版本</legend>
+        <p className="mt-0.5 text-[13px] leading-relaxed text-muted">下一轮生效。扩展策略会在同类事持续不顺时复核、比较没试过的方式，并要求新方式连续成功才采用。它只在合成数据上比较过，部分稳定场景反而变差，不能说明对真人更好。可以随时切回主线，记录和模型都不动。</p>
+        <div className="mt-2 flex flex-col gap-1.5">
+          {(['main', 'ext'] as const).map((p) => (
+            <label key={p} className="flex items-start gap-2 text-[14px] text-ink">
+              <input
+                type="radio"
+                name="auto-policy"
+                value={p}
+                checked={policy === p}
+                onChange={() => {
+                  coach.setSettings({ policy: p })
+                  showToast(p === 'ext' ? '下一轮起用扩展策略 1.3；随时可以切回主线' : '下一轮起用主线策略')
+                }}
+                className="mt-1 h-4 w-4 accent-accent"
+              />
+              <span>
+                {p === 'main' ? '主线（contextual.2）' : '扩展 1.3（contextual.8，实验性）'}
+                <span className="block text-[12px] text-muted">{p === 'main' ? '默认。三项预测加权，不越过帮助上限。' : '在主线基础上加：持续失利时复核、稳定方式优先保留、比较没覆盖的方式、缩短无效复核。'}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="mt-1 border-t border-line pt-2">
         <Toggle
           id="auto-explore"

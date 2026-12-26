@@ -218,7 +218,7 @@ export interface AppState {
  * done 是“做到了”：做完的事都列在这里，计划外做成的也能记上。
  * all 是“全部事项”：不在主导航里（侧栏下方、规划页和待整理页有入口），日常只看首页那一件
  */
-export type Page = 'now' | 'plan' | 'inbox' | 'progress' | 'done' | 'all' | 'ai' | 'data'
+export type Page = 'now' | 'plan' | 'inbox' | 'progress' | 'done' | 'all' | 'ai' | 'data' | 'lab'
 
 /** 完成一件事后，用户对难度的反馈 */
 export type Feedback = 'ok' | 'hard' | 'more'

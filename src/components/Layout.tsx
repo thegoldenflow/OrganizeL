@@ -39,7 +39,7 @@ export const NAV: { id: Page; label: string; icon: ReactNode; iconSm: ReactNode 
   { id: 'done', label: '做到了', icon: <Trophy size={18} aria-hidden />, iconSm: <Trophy size={22} aria-hidden /> },
 ]
 
-export const PAGE_TITLE: Record<Page, string> = { now: '现在', plan: '规划', inbox: '待整理', progress: '进展', done: '做到了', all: '全部事项', ai: 'AI 模型', data: '档案与数据' }
+export const PAGE_TITLE: Record<Page, string> = { now: '现在', plan: '规划', inbox: '待整理', progress: '进展', done: '做到了', all: '全部事项', ai: 'AI 模型', data: '档案与数据', lab: '研究与实验' }
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
