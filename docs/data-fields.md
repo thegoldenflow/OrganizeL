@@ -174,7 +174,30 @@
 
 - 每个账号、每种用途一行（现在只有 `coach`）：`conn_id` 当时的模型连接、`dest` 当时连接的实际地址（协议 + 主机 + 端口）、`fields` 允许发送的字段（`title,reason,current`）、`version` 许可说明的版本、`granted_at`。
 - 只有本人选了“以后都直接发送”才有这一行；“改回每次询问”删掉它。连接换了、地址改了、版本升了就对不上，等于没有许可。
-- 不随任务快照同步，不进备份；模型连接本身仍在 `ai_connections`（全站共用，见 `server/ai/README.md`）。
+- 不随任务快照同步，不进备份（P7 的备份文件里也没有）；模型连接本身仍在 `ai_connections`（全站共用，见 `server/ai/README.md`）。
+
+## 备份、恢复和离线副本（整合 P7）
+
+- **备份文件**（`src/backup/format.ts`，本人在“档案与数据 → 备份与恢复”下载到自己的设备，不上传）：`{app: "nextstep", kind: "backup", schema: 1, id, exportedAt, stateVersion, note, contains, excludes, profiles}`。`id` 是这份备份的随机编号；`note`、`contains`、`excludes` 写给人看（含什么、不含什么、没有加密、不是研究摘要）。每个档案 `{name, source: {scope: account | local, id}, data}`，`data` 里：
+  - `state` 任务快照（原样，恢复时按字段白名单重拼、升级到当前版本；`null` 表示还没存过任务）
+  - `coach` 陪跑事件（和 `coach_events` 同一套检查，演示来源的整份拒收）
+  - `round` 本轮草稿和稍后做（`session` 进行中的那一轮恢复时不搬，写的内容转成这件事的草稿）
+  - `settings` 陪跑设置（**不含** `syncFrom`、`includeEarlier`：同步到账号的许可不继承；`aiOff`、上限这类收紧照旧）
+  - `cohort`、`donor` 群体包和档案码（群体包再校验一次；档案码跟着记录走，防止同一个人被汇总两次）
+  - `research` 研究记录（结束的轮次恢复时按事件重新计分；没做完的配对两轮记 `cancelled`，原因 `restored`；十六天计划停止，`trial.restored = true`；分配原样，不重抽；计划自己的练习模型清空）
+  - `remind` 约定提醒记录（恢复时已经到点的约定也记进 `told`，换设备不再提醒）
+  - `activity` 本机档案的行为记录（`activity-local`；账号的行为记录在服务器上，不进备份）
+  - 不进备份：密码、AI 连接和 Key、`coach_ai_consent`、通知权限、`acked`（哪些事件存进了账号）、个人模型（恢复后从事件重建）
+- **恢复时补的事件**：没结束的轮次补一条 `round_end {status: "interrupted", why: "restore"}`，编号 `轮次编号:end`（和关页面后补写的同一种写法），不用于个人学习。
+- **本机键**：
+  - `nextstep-local-restores`：导入批次 `imports`（`batch` 批次编号、`file` 备份编号、`at`、`mode` 是 `new` 或 `overwrite`、`profiles` 每个档案的来源 `from`、`scope` 和恢复成的新编号 `to`、名字）和覆盖时留下的旧副本 `retired`（旧编号 `id`、名字、时间、批次、换成了哪个编号 `by`）。同一份备份（`file`）恢复过、目标档案还在，就不再恢复。不放进档案目录（旧版本页面重写目录时会丢掉不认识的字段）。
+  - `<本机键>-backup-at`：这个身份上次导出备份的时间（只用来显示“上次备份”）。
+  - `<本机键>-coach-seg-restore`：恢复写进去的陪跑记录（一段标成已关闭的段，第一次打开这个档案时并进页面自己的那一段）。
+  - `nextstep-file-path`：单文件版本上次从哪个位置打开（换了位置先提示）。
+  - `nextstep-offline-off`：本人删掉了离线副本（之后不再注册）。
+- **覆盖当前本机档案**：新内容写到一个新的档案编号下，档案目录里把当前档案换成新编号（名字不变），旧编号的数据原封不动留着，记在 `retired` 里；“退回到这份”把目录换回旧编号，覆盖后的那份也留作旧副本。
+- **离线副本**（`dist/sw.js`，`src/pwa/swSource.ts` 生成）：缓存名 `nextstep-shell-<版本>`，只存页面、脚本、样式、图标和清单；`/api/` 一律不缓存，任务和记录照旧在浏览器存储里。
+- **单文件版本**（`dist-single/NextStep.html`）：数据存在浏览器给本机文件的那块存储里（Chrome、Edge 里同一个浏览器的本机文件共用一块；有的浏览器按文件位置分开），键和网页版一样。
 
 ## 旧数据和演示数据
 
