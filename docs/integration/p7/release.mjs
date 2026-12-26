@@ -36,9 +36,13 @@ const head = git('rev-parse', 'HEAD')
 if (git('status', '--porcelain') && !args['allow-dirty']) fail('工作区不干净：报告要在干净的候选提交上生成')
 
 const reporter = './docs/integration/p7/reporter.mjs'
+mkdirSync(args.out, { recursive: true })
 function run(label, cmd, cmdArgs) {
   process.stdout.write(`运行 ${label} … `)
   const r = spawnSync(cmd, cmdArgs, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, shell: false, env: process.env })
+  // 原始结果（含失败原因）和标准错误留在报告目录里，失败时好查
+  writeFileSync(join(args.out, `raw-${label}.jsonl`), r.stdout)
+  writeFileSync(join(args.out, `raw-${label}.stderr.txt`), r.stderr ?? '')
   const lines = r.stdout.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l))
   const failed = lines.filter((l) => l.status === 'failed').length
   console.log(`${lines.length} 条，失败 ${failed}`)
