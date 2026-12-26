@@ -134,6 +134,13 @@
   - `round_end` 多了两种结束：`ended` 本人点“结束本轮”、`parked` 点“稍后继续”；以及 `activeMs` 这一轮的专注毫秒（不算暂停、切到后台）、`burden` 提示量评价（`ok` / `many` / `few`，和完成后的难度反馈分开）、`note` 有没有给下次留话、`queued` 有没有放进稍后做。留话的文字不在这里。
   - 新类型：`mode_set` 同一轮换了方式、`pause` / `unpause`、`self_step` 写了自拟的第一步（不记文字，不算动手）、`try_start` 限时尝试（`minutes`、`reason`，十分钟、三十秒，和五分钟观察分开）、`quiet_set` 本轮安静、`away` 切到后台又回来（`ms`；第一次动手前切走过的轮次不进训练）。`hint_shown` 的 `kind` 多了 `direct`、`guide`、`resume`。
   - 服务器（`server/coachCheck.ts`）对 `note`、`queued`、`resume`、`sync`、`on` 只收真假，对 `activeMs`、`minutes`、`ms` 只收非负数字。
+- **P3 回顾里的更正**（`src/coach/recorder.ts` 的 `review`；推算在 `src/coach/rounds.ts`，标签在 `src/coach/labels.ts`）：都排在这一轮所有事件之后（`seq` 2000000），这一轮结束后照样算进去，原来的事件一条不改。
+  - `outcome_fix {answer}`：前五分钟动手了吗（`detected` 按记录 / `yes` / `no` / `unsure`），`corrects` 指向被更正的上一版；`fix_undo`（`corrects` 指向被撤销的那次）回到上一个有效版本。
+  - `burden_fix {burden}`：改提示量（`ok` / `many` / `few` / `none` 改回未评价）。`learn_set {use}`：撤回（`false`）或重新纳入（`true`）学习。
+  - `hint_planned {kind, ms}`：计划在开始后第 `ms` 毫秒提示（P4 的自适应才会写）。计划不算曝光，只有 `hint_shown` 算。
+  - 服务器对 `answer`、`burden`、`mode`、`effort`、`status`、`entry`、`scope` 只收列出的取值（调试案例 18）。
+- **三项标签不存，每次从全部轮次重新算**：本轮启动（五分钟内含第 300 秒、没追加求助）、提示前启动（早于任何实际提示和求助）、下次自主（紧挨着的下一轮同类事在七天内含整七天、前 20 秒不含 20 秒、求助前动手）。没证据、不确定、中断、续做、稍后继续、观察中途暂停或切走、撤回的轮次没有标签，并切断下次自主的关联。规则对照 V2 的 `policy.js`。
+- **七天回顾的两种日界**：“做到了”按任务日（`dayOf`，凌晨 5 点换天）；启动轮次按 `round_start` 的 `offsetMin` 算当时所在时区的自然日，没有偏移量的不归日（不拿现在的时区去猜）。
 - **本轮面板的文字只在本机**（`<本机键>-round`，`src/coach/session.ts`）：正在进行的这一轮（方式、计时、随手写、自拟的第一步、缺什么）、稍后做队列（任务编号、续做说明）、每件事的草稿和给下次的留话。不进快照、不进行为记录、不上传，换设备看不到；清空当前档案时一起删。
 - **和行为记录的关系**：原来的 `work_started` 仍然记在 activity 里，含义是“接触”；陪跑事件不从 activity 推出来，旧的接触记录不会变成训练样本。
 - **只增不减**：没有更新接口；唯一的删除是本人在“清空当前档案”里选了“账号里的”。
