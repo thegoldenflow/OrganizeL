@@ -157,13 +157,19 @@ describe('P0 样例：已有账号里的特殊事项', () => {
 describe('P0 原版行为（整合方案第 5 节记下的对照事实）', () => {
   const s: State = load('v1-existing').state
 
-  test('切换当前行动会取消原来那件的预约（P5 的 E01 要改成按任务各自保留）', () => {
+  // 原版事实：切换当前行动会取消原来那件（以及新设的这件）的预约。
+  // P5 的 E01 有意改掉了：约定按任务各自保留，换当前行动不取消任何一件（整合 P5，编号 E01）
+  test('E01（P5 改）：切换当前行动不再取消原来那件的预约，新设的这件原有的预约也保留', () => {
     const future = new Date(Date.now() + 86_400_000).toISOString()
+    const later = new Date(Date.now() + 2 * 86_400_000).toISOString()
     let x = reducer(s, { type: 'set_plan', taskId: s.focusTaskId!, at: future })
     assert.equal(taskById(x, s.focusTaskId!)!.planAt, future)
     const other = s.tasks.find((t) => t.bucket === 'plan' && t.status !== 'done' && t.id !== s.focusTaskId && !t.planAt)!
+    x = reducer(x, { type: 'set_plan', taskId: other.id, at: later })
     x = reducer(x, { type: 'set_focus', taskId: other.id })
-    assert.equal(taskById(x, s.focusTaskId!)!.planAt, undefined)
+    assert.equal(x.focusTaskId, other.id)
+    assert.equal(taskById(x, s.focusTaskId!)!.planAt, future)
+    assert.equal(taskById(x, other.id)!.planAt, later)
   })
 
   test('第一次点“卡住了”就会记 work_started（P1 的 G01 把它当作“接触”，不当作“动手”）', () => {

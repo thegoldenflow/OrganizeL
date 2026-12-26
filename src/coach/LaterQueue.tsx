@@ -29,7 +29,7 @@ export function whereLabel(state: AppState, task: Task) {
 }
 
 export function LaterQueue() {
-  const { state, round, dispatch, showToast } = useApp()
+  const { state, round, dispatch, showToast, openTask } = useApp()
   const [open, setOpen] = useState<string | null>(null)
   const queue = round.data.queue
   if (!queue.length) return null
@@ -95,6 +95,12 @@ export function LaterQueue() {
                   {task && !done && (
                     <Button size="sm" variant="ghost" className="bg-sunken/60" onClick={() => start(q.task, true)}>
                       从头再做一次
+                    </Button>
+                  )}
+                  {/* P5（E01）：稍后做里的每件事都能各自约时间，在事情详情里约、改约、取消、加到日历 */}
+                  {task && !done && (
+                    <Button size="sm" variant="ghost" className="bg-sunken/60" onClick={() => openTask(q.task)}>
+                      {plan ? '改约 · 加到日历' : '约个时间'}
                     </Button>
                   )}
                   <Button

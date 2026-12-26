@@ -27,7 +27,9 @@ import type { Bucket, Task } from '../data/types'
 import { BUCKET_LABEL, MOVE_VERB, artifactById, focusTask, needsBreakdown, parseSteps, planAddNote, stageTasks, taskById, uid, useApp, useBackHandler } from '../state/store'
 import { adoptLabel, breakdownFor, withStarter } from '../lib/mockAI'
 import { dueLabel, relativeTime } from '../lib/dates'
-import { planLabel } from '../lib/plan'
+import { downloadFile, planIcs, planLabel } from '../lib/plan'
+import { calNote, envNow, movePlanNote } from '../lib/remind'
+import { PlanPicker } from '../pages/NowPage'
 import { track } from '../lib/activity'
 import { compareDraft } from '../lib/diff'
 import { useDialog, useExitGhost, useMedia, useMenu, useSheetDrag } from '../lib/hooks'
@@ -451,7 +453,7 @@ function NewNumbers({ before, after, draft }: { before: string; after: string; d
 const MOVE_OPTIONS: Exclude<Bucket, 'inbox'>[] = ['plan', 'maintain', 'later', 'archived']
 
 function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; drag: Drag }) {
-  const { state, dispatch, closeDrawer, openArtifact, go, showToast, say, cancelPlan } = useApp()
+  const { state, dispatch, closeDrawer, openArtifact, go, showToast, say } = useApp()
   const task = taskById(state, id)
   const [editing, setEditing] = useState(editSteps)
   // 从首页“改步骤”打开时，焦点直接落在第一步；之后在抽屉里再点“改步骤”，由编辑器自己放焦点
@@ -482,7 +484,7 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
   const move = (b: Exclude<Bucket, 'inbox'>) => {
     const snap = state
     dispatch({ type: 'move', id: task.id, bucket: b })
-    showToast(b === 'archived' ? `已归档“${task.title}”` : `已${MOVE_VERB[b]}${b === 'plan' ? planAddNote(task) : ''}`, () => {
+    showToast(b === 'archived' ? `已归档“${task.title}”${movePlanNote(task, b)}` : `已${MOVE_VERB[b]}${b === 'plan' ? planAddNote(task) : movePlanNote(task, b)}`, () => {
       dispatch({ type: 'load', state: snap })
       showToast('已撤销')
     })
@@ -499,15 +501,15 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
   }
 
   const setFocus = () => {
-    // 原来的当前行动如果约了时间，换掉它，约定也就不成立了：说清楚
+    // 整合 P5（E01）：换当前行动不取消任何约定。原来那件约了时间的，说一句“约定还在”
     const prev = focusTask(state)
     const prevBooked = !!prev && prev.id !== task.id && !!prev.planAt && new Date(prev.planAt).getTime() > Date.now()
     dispatch({ type: 'set_focus', taskId: task.id })
     closeDrawer()
     go('now')
-    showToast(prevBooked ? '首页已换成这件事，原来约的时间取消了' : '首页已换成这件事')
+    showToast(prevBooked ? `首页已换成这件事，“${prev!.title}”约的时间还在` : '首页已换成这件事')
     say(
-      `好，把“${task.title}”设为当前行动。原来的行动保留在规划里${prevBooked ? `，给它约的时间取消了${prev!.planCal ? '；日历里那条提醒需要你自己删掉' : ''}` : ''}。`,
+      `好，把“${task.title}”设为当前行动。原来的行动保留在规划里${prevBooked ? `，给它约的${planLabel(new Date(prev!.planAt!))}也还在，到点会提醒你` : ''}。`,
     )
   }
   const markDone = () => {
@@ -640,16 +642,7 @@ function TaskView({ id, editSteps, drag }: { id: string; editSteps: boolean; dra
               {dueLabel(task.due)}
             </Row>
           )}
-          {!done && task.planAt && new Date(task.planAt).getTime() > Date.now() && (
-            <Row icon={<AlarmClock size={15} aria-hidden />} label="约在">
-              <span className="flex flex-wrap items-center gap-x-3">
-                <span className="text-ink">{planLabel(new Date(task.planAt))}</span>
-                <button onClick={() => cancelPlan(task.id, 'cancel')} className="hit text-[13px] text-muted hover:text-ink">
-                  取消
-                </button>
-              </span>
-            </Row>
-          )}
+          {!done && !task.rest && task.bucket !== 'archived' && <PlanRow task={task} />}
           {task.schedule && (
             <Row icon={<Repeat size={15} aria-hidden />} label="安排">
               {task.schedule}
@@ -1133,6 +1126,66 @@ function StepRow({
         )}
       </div>
     </li>
+  )
+}
+
+/**
+ * 任务详情里的“约在”（整合 P5，E01–E04）：任何一件没做完的事都能约、改约、取消、加到日历，
+ * 每件事的约定各自保留。原版只有首页的当前行动能约
+ */
+function PlanRow({ task }: { task: Task }) {
+  const { state, dispatch, cancelPlan, showToast, reminders } = useApp()
+  const [picking, setPicking] = useState(false)
+  const planAt = task.planAt ? new Date(task.planAt) : null
+  const booked = !!planAt && planAt.getTime() > Date.now()
+  const note = booked ? reminders.ledger.booked[task.id] : undefined
+  const here = envNow()
+  const where = state.resume?.taskId === task.id ? state.resume.where : undefined
+  const cal = calNote(task)
+  const calStale = cal.stale
+  const addToCalendar = () => {
+    if (!planAt) return
+    downloadFile('nextstep-plan.ics', planIcs(task, planAt, where), 'text/calendar;charset=utf-8')
+    dispatch({ type: 'plan_cal', taskId: task.id })
+    showToast('日历文件已生成。之后在这里改约，日历不会自动跟着改，要再加一次')
+  }
+  return (
+    <Row icon={<AlarmClock size={15} aria-hidden />} label="约在">
+      {booked ? (
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-ink">{planLabel(planAt!)}</span>
+          <button onClick={() => setPicking((v) => !v)} aria-expanded={picking} className="hit text-[13px] text-accent hover:underline">
+            改
+          </button>
+          <button onClick={addToCalendar} className="hit text-[13px] text-accent hover:underline">
+            加到日历
+          </button>
+          <button onClick={() => cancelPlan(task.id, 'cancel')} className="hit text-[13px] text-muted hover:text-ink">
+            取消
+          </button>
+        </span>
+      ) : (
+        <span className="flex flex-wrap items-center gap-x-3">
+          <span className="text-muted">没有约时间</span>
+          <button onClick={() => setPicking((v) => !v)} aria-expanded={picking} className="hit text-[13px] text-accent hover:underline">
+            约个时间
+          </button>
+        </span>
+      )}
+      {booked && (calStale || task.planCal) && (
+        <span className={cx('mt-1 block text-[12px] leading-relaxed', calStale ? 'text-amber-ink' : 'text-muted')}>
+          {cal.text}
+        </span>
+      )}
+      {booked && note && note.tz !== here.tz && (
+        <span className="mt-1 block text-[12px] leading-relaxed text-muted">约的时候在 {note.tz}，上面显示的是你现在所在地的时间。</span>
+      )}
+      {picking && (
+        <div className="mt-1">
+          <PlanPicker task={task} refocus={false} onBooked={() => setPicking(false)} onClose={() => setPicking(false)} />
+        </div>
+      )}
+    </Row>
   )
 }
 

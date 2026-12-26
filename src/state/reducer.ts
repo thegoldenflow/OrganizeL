@@ -551,10 +551,8 @@ function baseReducer(s: AppState, a: Action): AppState {
             ? moveTask(out, t.id, 'plan', false)
             : patchTask(out, t.id, { bucket: 'plan', prevBucket: t.bucket, bucketAt: now(), stageId: undefined, suggestion: undefined, organizing: false })
       }
-      // 约定只跟着“当前行动”：换成别的事，原来的约定就不再成立；设为当前行动的这件也是“现在就做”
-      const prev = focusTask(s)
-      if (prev && prev.id !== t.id && prev.planAt) out = patchTask(out, prev.id, { planAt: undefined, planEventId: undefined, planCal: undefined })
-      out = patchTask(out, t.id, { planAt: undefined, planEventId: undefined, planCal: undefined })
+      // 整合 P5（E01）：约定按任务各自保留。换当前行动只是换首页上放哪一件，不取消任何一件事的约定；
+      // 原版这里会取消原来那件和新设的这件的约定（P0 基线测试记下过）。改约、明确取消、真正开始或完成才处理那一件的约定
       return {
         ...out,
         focusTaskId: t.id,

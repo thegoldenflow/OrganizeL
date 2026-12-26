@@ -4,6 +4,8 @@ import { Button, SectionHeader, cx } from '../components/ui'
 import { useApp } from '../state/store'
 import { rememberLocalProfile } from '../lib/account'
 import { relativeTime } from '../lib/dates'
+import { planAbsolute } from '../lib/plan'
+import { notifyNote, upcoming } from '../lib/remind'
 import { createProfile, nameProblem, readDirectory, renameProfile } from '../coach/profiles'
 import { eligibility, EXCLUSION_LABEL } from '../coach/rounds'
 import { MODE_LABEL, MODE_NOTE, MODES } from '../coach/modes'
@@ -62,6 +64,7 @@ export function DataPage() {
         {identity.scope === 'local' && <LocalProfiles />}
         <StartPrefs />
         <AutoSection />
+        <RemindSection />
         <CoachRecords />
         <SyncSection />
         <ConflictSection />
@@ -190,6 +193,42 @@ function Toggle({ id, label, hint, checked, onChange, disabled }: { id: string; 
         <span className="block text-[13px] leading-relaxed text-muted">{hint}</span>
       </span>
     </label>
+  )
+}
+
+/** 到点提醒（P5，E01、E04）：关掉后定时器撤掉，每件事的约定照旧都在 */
+function RemindSection() {
+  const { state, reminders } = useApp()
+  const now = Date.now()
+  const list = upcoming(state.tasks, now)
+  const permission = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
+  return (
+    <section aria-labelledby="remind-title" className={card}>
+      <SectionHeader
+        title={<span id="remind-title">约好的时间</span>}
+        hint="每件事的约定各自保留，换当前行动不会取消。页面开着时到点会提醒一次；改约之后按新的时间再提醒一次。"
+      />
+      <Toggle
+        id="remind-on"
+        label="到点提醒"
+        hint={`${notifyNote(permission)}正在做的这一轮前五分钟、简洁视图里、实验期间和选了“今天到这里”时先不打断，结束后再提醒。`}
+        checked={reminders.enabled}
+        onChange={(v) => reminders.setEnabled(v)}
+      />
+      <h3 className="mt-2 text-[13px] font-medium text-ink-2">还没到点的约定（{list.length}）</h3>
+      {list.length ? (
+        <ul className="mt-1 space-y-1 text-[13px] text-ink-2">
+          {list.map((t) => (
+            <li key={t.id} className="flex justify-between gap-3">
+              <span className="wrap-anywhere min-w-0">{t.title}</span>
+              <span className="shrink-0 tabular-nums text-muted">{planAbsolute(new Date(t.planAt!))}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-[13px] text-muted">现在没有约好的事。</p>
+      )}
+    </section>
   )
 }
 

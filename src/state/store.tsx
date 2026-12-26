@@ -16,6 +16,7 @@ import { focusPrimary } from '../lib/hooks'
 import { bindActivityPageHide, flushActivityNow, forgetActivityQueue, record, replaceDemoHistory, resumeOutbox, stamp, track } from '../lib/activity'
 import { activitiesFor } from './activityRules'
 import { artifactById, inboxItems, reducer, taskById, uid, withFocusSteps, type Action, type WorkVia } from './reducer'
+import { askNotifyPermission, systemNotify, useReminders, type RemindersApi } from './useReminders'
 
 // 选择器、reducer 都在 reducer.ts（纯函数，可以在 Node 里测），这里接着导出，页面照旧从 store 引
 export * from './reducer'
@@ -113,6 +114,8 @@ interface AppContextValue {
   bookPlan: (taskId: string, at: Date, opts?: { refocus?: boolean }) => boolean
   /** 不按约定来了：start 是现在就做，cancel 是撤回约定 */
   cancelPlan: (taskId: string, reason: 'start' | 'cancel') => void
+  /** 到点提醒（P5，E01、E04、E05）：每件事的约定各自提醒，同一版约定最多一次 */
+  reminders: RemindersApi
   /** 新手引导卡片：first 是第一次打开时自动出现在首页 */
   onboarding: false | 'first'
   setOnboarding: (v: false | 'first') => void
@@ -401,6 +404,19 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
   }, [])
   const hideToast = useCallback(() => setToast(null), [])
 
+  /* -------- 到点提醒（P5）：页面里提示；页面在后台、取得了通知权限时另发系统通知 -------- */
+  const reminders = useReminders({
+    getTasks: () => stateRef.current.tasks,
+    session: round.session,
+    focusMode,
+    restStop: restDecision === 'stop',
+    onTell: (list, channels) => {
+      const first = list[0]
+      setToast({ id: Date.now(), text: `约好的时间到了：${first.title}${list.length > 1 ? `，另外还有 ${list.length - 1} 件` : ''}。在首页可以开始` })
+      if (channels.includes('system')) systemNotify(list)
+    },
+  })
+
   /* -------- 存数据：本机副本 + PostgreSQL（见 lib/sync.ts） -------- */
 
   /** 最近一份已经和数据库一致的状态：是它就不用再存 */
@@ -537,17 +553,19 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
       }
       const eventId = uid('e')
       dispatch({ type: 'set_plan', taskId, at: at.toISOString(), eventId })
+      reminders.noteBooked(taskId, eventId, at.toISOString())
+      askNotifyPermission(() => showToast('没有开启通知，到点时只在页面里提示'))
       showToast(`${prevAt ? '改到了' : '约好了'}：${label}`, () => {
         rawDispatch({ type: 'undo_plan', taskId, prevAt, eventId })
         showToast(prevAt ? '已撤销，恢复原来约的时间' : '已撤销，没有约时间')
         focusPrimary()
       })
       const where = cur.resume?.taskId === taskId ? cur.resume.where : undefined
-      say(`好，${prevAt ? '改到' : '约在'}${label}。到时候先做这一步：${firstStepOf(task, where)}。可以加到日历，到点由日历提醒你。`)
+      say(`好，${prevAt ? '改到' : '约在'}${label}。到时候先做这一步：${firstStepOf(task, where)}。页面开着时到点会提醒你；应用可能关着的话，加到日历更稳妥。`)
       if (refocus) focusPrimary()
       return true
     },
-    [dispatch, showToast, say],
+    [dispatch, showToast, say, reminders],
   )
 
   const cancelPlan = useCallback(
@@ -807,6 +825,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
       setPlanFor,
       bookPlan,
       cancelPlan,
+      reminders,
       onboarding,
       setOnboarding,
       startTour,
@@ -836,7 +855,7 @@ export function AppProvider({ boot, children }: { boot: Boot; children: ReactNod
       reportStarted,
       round,
     }),
-    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, onboarding, setOnboarding, startTour, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage, user, signOut, coach, conflictCopy, restoreConflictCopy, discardConflictCopy, clearProfile, reportStarted, round],
+    [state, dispatch, page, go, drawer, assistantOpen, setAssistantOpen, wide, processing, runAI, organizingAll, runOrganize, nowView, setNowView, focusMode, stuckFor, setStuckFor, planFor, bookPlan, cancelPlan, reminders, onboarding, setOnboarding, startTour, toast, showToast, hideToast, announcement, announce, say, loadScenario, resetDemo, completeWithUndo, canUndo, undoComplete, restDecision, decideRest, registerBack, boot.storage, user, signOut, coach, conflictCopy, restoreConflictCopy, discardConflictCopy, clearProfile, reportStarted, round],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

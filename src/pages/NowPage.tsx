@@ -61,6 +61,8 @@ import { HELP } from '../coach/modes'
 import { RoundView } from '../coach/RoundView'
 import { QuickStart } from '../coach/QuickStart'
 import { LaterQueue } from '../coach/LaterQueue'
+import { DuePlans, OtherPlans } from '../components/PlanCards'
+import { calNote as calNoteOf, notifyNote, planCheck } from '../lib/remind'
 import { RoundBanner } from '../coach/RoundBanner'
 import { EndRoundPanel } from '../coach/EndRoundPanel'
 
@@ -394,9 +396,13 @@ function NowHome() {
       {/* 放在行动卡下面：先看到“这一件事”，再看到怎么用；手机上主按钮不会被挤到屏幕外 */}
       {showGuide && <Onboarding />}
 
+      {/* 当前行动以外的事到点了（P5，E01）：每件事的约定各自提醒 */}
+      <DuePlans />
+
       {/* 临时做一件事、稍后做（P2）：次要信息收起时也看得到快捷入口（B10） */}
       <QuickStart />
       <LaterQueue />
+      <OtherPlans />
 
       <SideInfo quiet={low || resting || restPrompt} />
     </div>
@@ -624,12 +630,8 @@ function BookedCard({ task, at }: { task: Task; at: Date }) {
     dispatch({ type: 'plan_cal', taskId: task.id })
     showToast('日历文件已生成，打开它就能加进日历')
   }
-  const calStale = !!task.planCal && task.planCal !== task.planAt
-  const calNote = calStale
-    ? '日历里还是原来那个时间的提醒：再加一次会更新它，或者把旧的那条删掉。'
-    : task.planCal
-      ? '已经生成过日历文件。之后改了时间，记得再加一次。'
-      : '日历文件只在你的设备上生成，到点由日历提醒你。'
+  // E03：同一个约定只对应日历里的一条（同一个 UID，再加一次是更新它）；导出后在这里改约，日历不会自动跟着改
+  const { stale: calStale, text: calNote } = calNoteOf(task)
 
   return (
     <section className="card animate-rise p-5 sm:p-7" aria-labelledby="booked-title">
@@ -1228,7 +1230,7 @@ function StuckQuestion({ task }: { task: Task }) {
 /* ---------------- 约个时间 ---------------- */
 
 /** 现在不方便时，定好“什么时候”和“先做哪一步”。三个常用时间一点就约好，也可以自己选 */
-function PlanPicker({ task, onClose, onBooked }: { task: Task; onClose: () => void; onBooked?: () => void }) {
+export function PlanPicker({ task, onClose, onBooked, refocus }: { task: Task; onClose: () => void; onBooked?: () => void; refocus?: boolean }) {
   const { state, bookPlan } = useApp()
   // 面板开着时时间也在走：选项每分钟重算，不会约到已经过去的时间
   const now = useNow()
@@ -1240,16 +1242,25 @@ function PlanPicker({ task, onClose, onBooked }: { task: Task; onClose: () => vo
   const [error, setError] = useState('')
   const chosen = value ? new Date(value) : null
   const valid = !!chosen && !Number.isNaN(chosen.getTime())
-  // 选的时间和用户自己定的规矩冲突（休息日、休息时间），提醒一句，仍然可以约
-  const conflict = valid ? ruleConflict(chosen!, rules) : null
+  // 选的时间和用户自己定的规矩冲突（休息日、休息时间）：先提醒，再点一次才约（E02：多件事预约都沿用休息规则，冲突先提示）
+  // 和另一件事约在差不多同一时间：只说一句，不拦
+  const check = valid ? planCheck(chosen!, { now: now.getTime(), conflictWith: (d) => ruleConflict(d, rules), tasks: state.tasks, taskId: task.id }) : null
+  const conflict = check?.ok ? check.conflict : null
+  const overlap = check?.ok ? check.overlap : null
+  const [confirmed, setConfirmed] = useState('')
+  const permission = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
 
   const book = (at: Date) => {
-    if (bookPlan(task.id, at)) onBooked?.()
+    if (bookPlan(task.id, at, refocus === undefined ? undefined : { refocus })) onBooked?.()
   }
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!valid) return setError('先选一个日期和时间')
     if (chosen!.getTime() <= Date.now()) return setError('选一个现在之后的时间')
+    if (conflict && confirmed !== value) {
+      setConfirmed(value)
+      return setError(`这个时间和你定的“${conflict}”冲突。确定的话，再点一次“仍然约这个时间”。`)
+    }
     book(chosen!)
   }
 
@@ -1301,11 +1312,12 @@ function PlanPicker({ task, onClose, onBooked }: { task: Task; onClose: () => vo
               className="h-10 min-w-0 rounded-xl border border-line-strong bg-surface px-3 text-[14px] text-ink outline-none transition-[border-color,box-shadow] focus:border-accent/60 focus:ring-4 focus:ring-accent/10 touch:h-11"
             />
             <Button type="submit" variant="secondary">
-              就这个时间
+              {conflict && confirmed === value ? '仍然约这个时间' : '就这个时间'}
             </Button>
           </div>
           <p id="plan-time-note" aria-live="polite" className={cx('mt-1.5 text-[12px] leading-relaxed', error || conflict ? 'text-amber-ink' : 'text-muted')}>
-            {error || (conflict ? `这个时间和你定的“${conflict}”冲突。确定的话也可以约。` : '')}
+            {error || (conflict ? `这个时间和你定的“${conflict}”冲突。` : '')}
+            {!error && overlap ? `${conflict ? '另外，' : ''}“${overlap}”也约在差不多这个时间。` : ''}
           </p>
         </form>
       ) : (
@@ -1313,6 +1325,8 @@ function PlanPicker({ task, onClose, onBooked }: { task: Task; onClose: () => vo
           选别的时间…
         </button>
       )}
+      {/* E04：到点提醒靠页面开着；拒绝通知也有页面里的提示；应用关着时靠日历 */}
+      <p className="mt-2 text-[12px] leading-relaxed text-muted">{notifyNote(permission)}</p>
     </div>
   )
 }
